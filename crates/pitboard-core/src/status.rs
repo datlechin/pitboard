@@ -505,12 +505,9 @@ fn parked_document(
     }
 }
 
-// An app's login: no store is read and no service asked, and its row says when it was read.
+// No service is asked about the login, so its row says when it was read.
 fn asks_nobody(which: ProviderId) -> bool {
-    match crate::provider::of(which) {
-        LoginKind::Document(_) => false,
-        LoginKind::Folder(_) => true,
-    }
+    which.asks() == crate::provider::Asks::Nobody
 }
 
 /// Which slot this machine's `claude` would read right now.

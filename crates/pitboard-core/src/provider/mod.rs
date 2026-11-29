@@ -88,6 +88,17 @@ pub enum SignsIn {
     InItsApp,
 }
 
+/// Who asks a tool's service about one of its logins: how much is left, and a parked login's
+/// renewal. Declared for each tool rather than read off where its login is kept, because a
+/// login kept as a document need not be one Pitboard sends anywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asks {
+    /// Pitboard, with the login, as the tool's own program would.
+    Pitboard,
+    /// Nobody: the login is read where the tool keeps it, and the tool renews it itself.
+    Nobody,
+}
+
 impl ProviderId {
     /// Every provider Pitboard knows, in the order a listing shows them.
     ///
@@ -154,17 +165,24 @@ impl ProviderId {
     }
 
     pub fn signs_in(self) -> SignsIn {
-        match of(self) {
-            LoginKind::Document(_) => SignsIn::ByItsProgram,
-            LoginKind::Folder(_) => SignsIn::InItsApp,
+        match self {
+            ProviderId::Claude | ProviderId::Codex => SignsIn::ByItsProgram,
+            ProviderId::Desktop => SignsIn::InItsApp,
         }
     }
 
-    // An app's login: no store of it is read and no service asked.
+    pub fn asks(self) -> Asks {
+        match self {
+            ProviderId::Claude | ProviderId::Codex => Asks::Pitboard,
+            ProviderId::Desktop => Asks::Nobody,
+        }
+    }
+
+    // Whether a row of this tool's can say how much is left.
     pub fn reads_usage(self) -> bool {
-        match of(self) {
-            LoginKind::Document(_) => true,
-            LoginKind::Folder(_) => false,
+        match self.asks() {
+            Asks::Pitboard => true,
+            Asks::Nobody => false,
         }
     }
 
@@ -972,11 +990,13 @@ mod tests {
         assert_eq!(ProviderId::Desktop.program(), "Claude");
         assert!(ProviderId::Desktop.cli().is_none());
         assert_eq!(ProviderId::Desktop.signs_in(), SignsIn::InItsApp);
+        assert_eq!(ProviderId::Desktop.asks(), Asks::Nobody);
         assert!(!ProviderId::Desktop.reads_usage());
         assert!(matches!(of(ProviderId::Desktop), LoginKind::Folder(_)));
         for tool in [ProviderId::Claude, ProviderId::Codex] {
             assert!(tool.cli().is_some(), "{tool}");
             assert_eq!(tool.signs_in(), SignsIn::ByItsProgram, "{tool}");
+            assert_eq!(tool.asks(), Asks::Pitboard, "{tool}");
             assert!(tool.reads_usage(), "{tool}");
         }
         assert_eq!(
