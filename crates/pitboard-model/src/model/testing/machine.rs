@@ -59,6 +59,10 @@ pub(crate) struct Stub {
     pub readings: i64,
     /// The tools whose program the app found.
     pub found: Vec<ProviderId>,
+    /// Of those, the tools whose terms are still to be read before a first account.
+    pub terms_due: Vec<ProviderId>,
+    /// Each tool whose terms the model said were read, in order.
+    pub terms_read: Vec<ProviderId>,
     /// What a switch gives.
     pub switched: Result<Switched, Refusal>,
     /// Every account switched to, as the model named it.
@@ -232,6 +236,8 @@ impl Stub {
             changed: 0,
             readings: 0,
             found: vec![claude_code()],
+            terms_due: Vec::new(),
+            terms_read: Vec::new(),
             switched: already_active("work", Vec::new()),
             switched_to: Vec::new(),
             replaced_with: Vec::new(),
@@ -437,7 +443,17 @@ impl Stub {
             Job::Watch => Answer::Unwatched,
             Job::AskInstalled => Answer::Installed {
                 tools: self.found.clone(),
+                terms_due: self.terms_due.clone(),
             },
+            Job::ReadTerms { tool, then } => {
+                self.terms_read.push(tool);
+                self.terms_due.retain(|&due| due != tool);
+                Answer::TermsRead {
+                    tool,
+                    then,
+                    done: Ok(()),
+                }
+            }
             // What holds the login, and quitting an app, by the lanes' own rules over what
             // the test says runs, with no time given to quit: an app quits when asked, or
             // is still running.

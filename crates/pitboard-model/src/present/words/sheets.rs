@@ -6,6 +6,7 @@ use super::{store_in_front, titled};
 use crate::Front;
 use crate::model::state::Recording;
 use pitboard_core::label::Unusable;
+use pitboard_core::provider::ProviderId;
 use pitboard_core::words::listed;
 
 // What the sheet says under the steps while Pitboard waits for `app` to quit signed in, as the
@@ -434,6 +435,37 @@ pub(crate) fn quit_and_start_sign_in(front: Front, name: &str) -> String {
 
 pub(crate) fn quit_and_add(front: Front, name: &str) -> String {
     quit_and(front, name, "Add", "add")
+}
+
+// Before the first account of a tool whose maker restricts using its login with other software,
+// as Google does Antigravity's. Pitboard can't agree to them for anyone, so the button continues.
+pub(crate) fn terms_title(front: Front, tool: ProviderId) -> String {
+    let maker = tool.service();
+    titled(
+        front,
+        &format!("{maker}’s Terms Apply"),
+        &format!("{maker}’s terms apply"),
+    )
+}
+
+pub(crate) fn terms_message(tool: ProviderId) -> String {
+    format!(
+        "{maker}’s terms don’t allow other software to access {name}, and its FAQ doesn’t \
+         support switching between accounts automatically. Pitboard moves {name}’s sign-in on \
+         this computer only when you ask, and sends {maker} nothing itself, but it can’t say \
+         whether {maker} allows that. Read them before you continue.",
+        maker = tool.service(),
+        name = tool.name()
+    )
+}
+
+pub(crate) fn terms_link(front: Front, tool: ProviderId) -> String {
+    let name = tool.name();
+    titled(front, &format!("{name} Terms"), &format!("{name} terms"))
+}
+
+pub(crate) fn faq_link(tool: ProviderId) -> String {
+    format!("{} FAQ", tool.name())
 }
 
 #[cfg(test)]

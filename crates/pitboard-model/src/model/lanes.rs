@@ -99,6 +99,7 @@ impl Job {
             | Job::Abandon
             | Job::Enrol { .. }
             | Job::Rename { .. }
+            | Job::ReadTerms { .. }
             | Job::Forget { .. }
             | Job::UpdateConfig { .. }
             | Job::Stow { .. }
@@ -763,8 +764,19 @@ impl Worker {
                     measured: core.readings_changed_at(),
                 }
             }
-            Job::AskInstalled => Answer::Installed {
-                tools: core.installed(),
+            Job::AskInstalled => {
+                let tools = core.installed();
+                let terms_due = tools
+                    .iter()
+                    .copied()
+                    .filter(|&tool| !tool.terms().is_empty() && core.terms_due(tool))
+                    .collect();
+                Answer::Installed { tools, terms_due }
+            }
+            Job::ReadTerms { tool, then } => Answer::TermsRead {
+                tool,
+                then,
+                done: core.terms_read(tool),
             },
             Job::Holding { account, then } => {
                 let holdings = core.holding(account.provider);

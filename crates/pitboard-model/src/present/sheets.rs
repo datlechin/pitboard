@@ -6,7 +6,7 @@
 use super::words;
 use super::{
     Choice, FailureText, Missing, NameCheck, NextStep, Question, Seen, SheetText, SheetTool,
-    SigningInText, StowText, WindowQuestion, alert_of,
+    SigningInText, StowText, Terms, TermsLink, WindowQuestion, alert_of,
 };
 use crate::Front;
 use crate::Tool;
@@ -174,15 +174,50 @@ fn form_words(seen: &Seen, sheet: &Sheet, tool: ProviderId) -> (String, String, 
 
 fn sheet_tool(seen: &Seen, sheet: &Sheet, tool: ProviderId) -> SheetTool {
     let (message, confirm, steps) = form_words(seen, sheet, tool);
+    let terms = terms(seen, sheet, tool);
     SheetTool {
         tool: tool.into(),
         code: tool.code().into(),
         name: tool.name().into(),
         message,
-        confirm,
+        confirm: if terms.is_some() {
+            words::CONTINUE.into()
+        } else {
+            confirm
+        },
         missing: missing(seen, tool),
         steps,
+        terms,
     }
+}
+
+// Shown only in the Add sheet, and only while the tool's terms are still to be read.
+fn terms(seen: &Seen, sheet: &Sheet, tool: ProviderId) -> Option<Terms> {
+    if !matches!(sheet, Sheet::Add { .. }) || !seen.state.terms_due.contains(&tool) {
+        return None;
+    }
+    let [terms, faq] = tool.terms() else {
+        return None;
+    };
+    Some(Terms {
+        title: words::terms_title(seen.front, tool),
+        message: words::terms_message(tool),
+        links: vec![
+            TermsLink {
+                title: words::terms_link(seen.front, tool),
+                link: (*terms).into(),
+            },
+            TermsLink {
+                title: words::faq_link(tool),
+                link: (*faq).into(),
+            },
+        ],
+        accept: Choice {
+            title: words::CONTINUE.into(),
+            intent: Intent::ReadTerms { tool: tool.into() },
+            enabled: seen.state.signing().is_none(),
+        },
+    })
 }
 
 // What the sheet says under its fields while it records the account an app shows.

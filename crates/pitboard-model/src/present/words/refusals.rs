@@ -420,6 +420,12 @@ pub(crate) fn in_app_refusal(front: Front, error: &Error) -> Option<String> {
             Tool::Desktop => "Claude was opened before the switch finished and wrote its own \
                               sign-in back. Quit Claude, then check which account it shows."
                 .into(),
+            Tool::Agy => format!(
+                "Antigravity, its IDE or an agy was opened before the switch finished and wrote \
+                 its own sign-in back, and {}’s is still saved. Quit Antigravity and every agy, \
+                 then check which account it shows.",
+                bare(to)
+            ),
         },
         Error::SignInInProgress => "Another sign-in is already waiting in a terminal. Finish or \
                                     cancel it there first."
