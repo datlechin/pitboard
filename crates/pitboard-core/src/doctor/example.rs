@@ -83,6 +83,13 @@ pub(crate) fn facts() -> Facts {
         interrupted: false,
         stuck: None,
         codex: no_codex(),
+        agy: super::agy::AgyFacts {
+            program: None,
+            enrolled: 0,
+            login: Ok(None),
+            holding: Some(Vec::new()),
+            terms_read: false,
+        },
         desktop: None,
         desktop_app: Installed {
             folder: None,

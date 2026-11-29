@@ -155,6 +155,18 @@ impl Keychain {
         }
     }
 
+    // A build for tests addresses no item another program keeps a real login under (AGENTS.md).
+    fn allowed(&self, service: &str) -> Result<(), Error> {
+        #[cfg(any(test, feature = "test-support"))]
+        if self.owner == Owner::GoKeyring
+            && let Some(why) = crate::provider::names::refusal(service, &[])
+        {
+            return Err(Error::Unreadable(why));
+        }
+        let _ = service;
+        Ok(())
+    }
+
     fn find(&self, service: &str, with_data: bool) -> Presence {
         let account = self.account.as_str();
         let mut args = vec!["find-generic-password", "-a", account, "-s", service];
@@ -171,10 +183,12 @@ impl RawStore for Keychain {
     }
 
     fn contains(&self, service: &str) -> Result<bool, Error> {
+        self.allowed(service)?;
         answered(self.find(service, false)).map(|found| found.is_some())
     }
 
     fn read(&self, service: &str) -> Result<Option<String>, Error> {
+        self.allowed(service)?;
         answered(self.find(service, true))
     }
 
@@ -184,6 +198,7 @@ impl RawStore for Keychain {
     /// would expose it. Both names are quoted because `security -i` splits on whitespace
     /// and every real service name contains a space.
     fn write(&self, _: Permit, service: &str, contents: &str) -> Result<(), Error> {
+        self.allowed(service)?;
         let account = self.account.as_str();
         if account.contains('"') || service.contains('"') {
             return Err(Error::Write(
@@ -238,6 +253,7 @@ impl RawStore for Keychain {
     }
 
     fn delete(&self, _: Permit, service: &str) -> Result<(), Error> {
+        self.allowed(service)?;
         let account = self.account.as_str();
         match run(
             &["delete-generic-password", "-a", account, "-s", service],
@@ -330,6 +346,13 @@ mod tests {
             ));
         }
         assert!(matches!(answered(Presence::Locked), Err(Error::Locked)));
+    }
+
+    #[test]
+    fn a_build_for_tests_reaches_no_real_antigravity_item() {
+        let item = Keychain::go_keyring("antigravity".into());
+        assert!(matches!(item.read("gemini"), Err(Error::Unreadable(_))));
+        assert!(matches!(item.contains("GEMINI"), Err(Error::Unreadable(_))));
     }
 
     // go-keyring writes no empty item, so one that answers empty is not read as no login.
