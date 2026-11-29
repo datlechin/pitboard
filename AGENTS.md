@@ -34,6 +34,9 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
   [the Linux session machines](#the-linux-session-machines) are the exceptions.
 - Never check a branch build against a real Claude on a macOS account that holds logins.
   Use a user account made for it: with `HOME` elsewhere, a build finds no Claude Desktop.
+- Measure Antigravity on macOS only in a user account made for it, which holds throwaway
+  Google accounts and nothing else, never one that has held a real login. Only the owner signs
+  in there, at the console, and records what the session machines record.
 - Never start an app you built outside a fixture. Run a debug build's executable with
   `PITBOARD_FIXTURE` and those four homes set, as
   [Run the debug build](CONTRIBUTING.md#run-the-debug-build) shows. A release build reads no
