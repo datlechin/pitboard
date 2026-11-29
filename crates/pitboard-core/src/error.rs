@@ -1056,6 +1056,7 @@ impl Error {
                 ProviderId::Claude => "claude_program_missing",
                 ProviderId::Codex => "codex_program_missing",
                 ProviderId::Desktop => "desktop_program_missing",
+                ProviderId::Agy => "agy_program_missing",
             },
             CredentialTooLarge { .. } => "credential_too_large",
             CustomOauthEndpoint => "custom_oauth_endpoint",
@@ -1131,6 +1132,7 @@ impl Error {
                 ProviderId::Claude => "claude_not_found",
                 ProviderId::Codex => "codex_not_found",
                 ProviderId::Desktop => "desktop_not_found",
+                ProviderId::Agy => "agy_not_found",
             },
             SignInIncomplete => "sign_in_incomplete",
             LeftLoginChanged { .. } => "left_login_changed",
@@ -1534,6 +1536,15 @@ fn make_readable(os: Os, tool: ProviderId) -> &'static str {
         },
         ProviderId::Codex => "Make Codex's auth.json readable to you again",
         ProviderId::Desktop => "Quit Claude",
+        // The item comes first, where agy reads one (`agy_login_item_on_macos`, `agy_token_files`).
+        ProviderId::Agy => match os {
+            Os::MacOs => "Unlock the keychain",
+            Os::Linux => {
+                "Unlock the login keyring, and make Antigravity's token files in .gemini readable \
+                 to you again"
+            }
+            Os::Windows => "Make Antigravity's token files in .gemini readable to you again",
+        },
     }
 }
 
@@ -1566,7 +1577,9 @@ fn smaller(tool: ProviderId) -> &'static str {
         ProviderId::Claude => {
             "Unset it, or sign out of MCP servers you no longer use to make the login smaller."
         }
-        ProviderId::Codex | ProviderId::Desktop => "Unset it to let Pitboard write it.",
+        ProviderId::Codex | ProviderId::Desktop | ProviderId::Agy => {
+            "Unset it to let Pitboard write it."
+        }
     }
 }
 
@@ -1594,6 +1607,13 @@ fn after_it_did_not_hold(tool: ProviderId, program: &str, from: &str, to: &str) 
                                 login back. Quit Claude, then run `pitboard` to see which \
                                 account it holds."
             .into(),
+        // As Codex's: agy takes no lock, and the likeliest writer renews the outgoing account.
+        ProviderId::Agy => format!(
+            "agy takes no lock, so the Antigravity App, its IDE or an agy still running from \
+             before the switch wrote its own login back over it. `{to}` is still parked. \
+             `{from}`'s park may hold a token that renewal spent. Quit Antigravity and every \
+             `{program}`, then run `pitboard` to see what is signed in."
+        ),
     }
 }
 
@@ -1719,7 +1739,7 @@ fn in_doubt(tool: ProviderId, why: &LoginDoubt) -> String {
 fn not_enrolled(tool: ProviderId, who: &str) -> String {
     let enroll = Key::new(tool, "<label>").typed();
     match tool {
-        ProviderId::Claude | ProviderId::Codex => format!(
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
             "{who} is signed in but not enrolled, so it cannot be parked. Run `pitboard enroll \
              {enroll}` for it first."
         ),
@@ -1738,7 +1758,7 @@ fn already_enrolled(
     waited: bool,
 ) -> String {
     match tool {
-        ProviderId::Claude | ProviderId::Codex => format!(
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
             "{email} is already enrolled as `{label}`. To add a different account, run \
              `pitboard enroll {} --sign-in`.",
             Key::new(tool, "<label>").typed()
@@ -1846,6 +1866,10 @@ fn warm_up_unsupported(tool: ProviderId, label: &str) -> String {
             "`{label}` is a Claude Desktop account, and Pitboard sends no request for one, so it \
              warms up none."
         ),
+        ProviderId::Agy => format!(
+            "`{label}` is an Antigravity account, and Pitboard warms up none: it runs agy only \
+             to read what an account has left."
+        ),
     }
 }
 
@@ -1866,7 +1890,7 @@ fn recovery_undetermined(
     detail: &str,
 ) -> String {
     match tool {
-        ProviderId::Claude | ProviderId::Codex => format!(
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
             "an earlier switch {} was interrupted, and Pitboard cannot yet \
              tell whether it finished ({detail}). Nothing was changed. {} once so its session \
              is current, then try again.",
@@ -1883,7 +1907,7 @@ fn recovery_undetermined(
 
 fn recovery_elsewhere(tool: ProviderId, from: &str, to: &str, slot: &str) -> String {
     match tool {
-        ProviderId::Claude | ProviderId::Codex => format!(
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
             "an earlier switch of {} {} was interrupted while its login was at {slot}, and \
              this run reads it from somewhere else, so it cannot tell what that switch did. \
              Nothing was changed. {} to finish it, or `pitboard abandon` to keep every login \

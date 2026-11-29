@@ -71,6 +71,10 @@ impl Host for MacOs {
         )))
     }
 
+    fn go_keyring(&self, _ctx: &Context, user: &str) -> Option<Box<dyn RawStore>> {
+        Some(Box::new(keychain::Keychain::go_keyring(user.to_owned())))
+    }
+
     fn file(&self, path: PathBuf) -> Box<dyn RawStore> {
         Box::new(PlainFile::at(path))
     }

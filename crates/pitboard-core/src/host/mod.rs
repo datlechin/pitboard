@@ -977,6 +977,12 @@ pub(crate) trait Host: Send + Sync + std::fmt::Debug {
     /// claimed to be an operating-system abstraction.
     fn foreign_secrets(&self, ctx: &Context, account: &str) -> Option<Box<dyn RawStore>>;
 
+    /// The item go-keyring (`zalando/go-keyring`) keeps for another program under `user`, by
+    /// the service that program gives it: a keychain item on macOS, a Secret Service item on
+    /// Linux, a Credential Manager target `<service>:<user>` on Windows. `None` where this
+    /// system offers none to this process, and the program keeps its login in a file.
+    fn go_keyring(&self, ctx: &Context, user: &str) -> Option<Box<dyn RawStore>>;
+
     /// The single file at `path`, as a store.
     fn file(&self, path: PathBuf) -> Box<dyn RawStore>;
 

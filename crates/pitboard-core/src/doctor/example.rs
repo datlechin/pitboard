@@ -279,6 +279,7 @@ fn site_account(a: &SiteAccount, provider: ProviderId, park: &ParkFact) -> Accou
             },
             ProviderId::Codex => Detail::Codex { workspace_id: None },
             ProviderId::Desktop => Detail::Desktop {},
+            ProviderId::Agy => Detail::Agy {},
         },
     }
 }

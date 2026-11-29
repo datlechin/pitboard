@@ -249,6 +249,7 @@ pub(crate) enum Detail {
         workspace_id: Option<String>,
     },
     Desktop {},
+    Agy {},
 }
 
 /// Claude Code's own extras, for a caller that has already established it is holding a
@@ -367,6 +368,7 @@ impl Account {
             Detail::Claude { .. } => ProviderId::Claude,
             Detail::Codex { .. } => ProviderId::Codex,
             Detail::Desktop {} => ProviderId::Desktop,
+            Detail::Agy {} => ProviderId::Agy,
         }
     }
 
@@ -380,7 +382,7 @@ impl Account {
                     organization_uuid, ..
                 } => organization_uuid.clone(),
                 Detail::Codex { workspace_id, .. } => workspace_id.clone().unwrap_or_default(),
-                Detail::Desktop {} => String::new(),
+                Detail::Desktop {} | Detail::Agy {} => String::new(),
             },
         }
     }
@@ -402,6 +404,8 @@ impl Account {
                 Detail::Codex { .. } => true,
                 // One claude.ai session covers the person's organisations.
                 Detail::Desktop {} => true,
+                // A Google account is its email.
+                Detail::Agy {} => true,
             }
     }
 
@@ -415,7 +419,7 @@ impl Account {
                 organization_uuid,
                 oauth_account,
             }),
-            Detail::Codex { .. } | Detail::Desktop {} => None,
+            Detail::Codex { .. } | Detail::Desktop {} | Detail::Agy {} => None,
         }
     }
 }
@@ -983,6 +987,8 @@ pub(crate) fn identity_id(provider: ProviderId, identity: &Identity) -> String {
         ProviderId::Claude => format!("{}_{}", identity.account_uuid, identity.organization_uuid),
         ProviderId::Codex => identity.account_uuid.clone(),
         ProviderId::Desktop => format!("desktop_{}", identity.account_uuid),
+        // An email, which is no name for a park or a readings file: a handle on it instead.
+        ProviderId::Agy => format!("agy_{}", crate::store::fingerprint(&identity.account_uuid)),
     }
 }
 

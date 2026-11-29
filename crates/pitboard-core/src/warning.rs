@@ -427,7 +427,10 @@ impl fmt::Display for Warning {
                      Pitboard holds no login for it. Run `pitboard enroll {label} --sign-in` to \
                      sign in to it again."
                 ),
-                (ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop, now) => {
+                (
+                    ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop | ProviderId::Agy,
+                    now,
+                ) => {
                     write!(
                         f,
                         "`{label}`'s login was replaced by a sign-in outside Pitboard"
@@ -461,7 +464,7 @@ impl fmt::Display for Warning {
                 asked,
             } => match tool {
                 ProviderId::Desktop => desktop_named(f, named, last),
-                ProviderId::Claude | ProviderId::Codex if !asked => write!(
+                ProviderId::Claude | ProviderId::Codex | ProviderId::Agy if !asked => write!(
                     f,
                     "{name}'s config names {named}, and Pitboard has not asked {service} whose \
                      login {name} has stored since Pitboard was updated, so another login may be \
@@ -471,7 +474,7 @@ impl fmt::Display for Warning {
                     service = tool.service(),
                     last = last.said("none"),
                 ),
-                ProviderId::Claude | ProviderId::Codex => {
+                ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => {
                     write!(
                         f,
                         "{name}'s config has named {named} since Pitboard last asked {service} \
@@ -496,7 +499,7 @@ impl fmt::Display for Warning {
                 in_use,
             } => match tool {
                 ProviderId::Desktop => desktop_named(f, config, in_use),
-                ProviderId::Claude | ProviderId::Codex => {
+                ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => {
                     let config = config.said("no account");
                     write!(
                         f,

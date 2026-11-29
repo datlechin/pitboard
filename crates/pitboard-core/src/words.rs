@@ -684,6 +684,8 @@ pub(crate) fn login(tool: crate::provider::ProviderId, email: &str, shares_email
         // Nobody tells Pitboard a Claude Desktop account's email.
         ProviderId::Desktop if email.is_empty() => return "another Claude Desktop account".into(),
         ProviderId::Desktop => "account",
+        // A Google account is its email, so no two of them share one.
+        ProviderId::Agy => "account",
     };
     if !shares_email {
         return email.to_owned();
@@ -756,6 +758,8 @@ pub(crate) fn sign_in_yourself(
         ProviderId::Claude => format!("Run `{program}`"),
         ProviderId::Codex => format!("Run `{program} login`"),
         ProviderId::Desktop => "Open Claude".into(),
+        // agy signs in as it starts when it holds no login.
+        ProviderId::Agy => format!("Run `{program}`"),
     };
     starting(&said, starts)
 }
@@ -764,7 +768,7 @@ pub(crate) fn sign_in_yourself(
 pub(crate) fn run_it(tool: crate::provider::ProviderId, program: &str, starts: bool) -> String {
     use crate::provider::ProviderId;
     let said = match tool {
-        ProviderId::Claude | ProviderId::Codex => format!("Run `{program}`"),
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!("Run `{program}`"),
         ProviderId::Desktop => "Open Claude".into(),
     };
     starting(&said, starts)
@@ -777,6 +781,7 @@ pub(crate) fn pointing_where_it_did(tool: crate::provider::ProviderId) -> String
         ProviderId::Claude => "Run Pitboard with CLAUDE_CONFIG_DIR pointing where it did",
         ProviderId::Codex => "Run Pitboard with CODEX_HOME pointing where it did",
         ProviderId::Desktop => "Run Pitboard as the account whose Claude that is",
+        ProviderId::Agy => "Run Pitboard with HOME pointing where it did",
     }
     .into()
 }
@@ -799,7 +804,7 @@ pub(crate) fn nothing_signed_in(
 ) -> String {
     use crate::provider::ProviderId;
     match tool {
-        ProviderId::Claude | ProviderId::Codex => format!(
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
             "nothing is signed in to {} right now. {}, sign in, then try again.",
             tool.name(),
             sign_in_yourself(tool, program, true)
@@ -1059,7 +1064,7 @@ pub(crate) fn restricted_way_out(tool: crate::provider::ProviderId) -> &'static 
             "Switch to an account of an organisation the setting names; only whoever manages \
              this computer can change it."
         }
-        ProviderId::Codex | ProviderId::Desktop => {
+        ProviderId::Codex | ProviderId::Desktop | ProviderId::Agy => {
             "Switch to an account the setting allows, or change the setting."
         }
     }
@@ -1187,7 +1192,7 @@ pub fn enrolled_lines(
     use crate::provider::ProviderId;
     use crate::switch::Enrolled;
     let in_its_app = match (tool, enrolled) {
-        (ProviderId::Claude | ProviderId::Codex, _) => None,
+        (ProviderId::Claude | ProviderId::Codex | ProviderId::Agy, _) => None,
         (ProviderId::Desktop, Enrolled::Current { .. }) => Some(format!(
             "Enrolled {name}, the account Claude is signed in to now. Check that Claude shows \
              that account: Pitboard cannot ask claude.ai whose it is.\nAdd another: pitboard \
@@ -1237,7 +1242,7 @@ pub fn enrolled_lines(
 pub fn forget_question(tool: Option<crate::provider::ProviderId>, label: &str) -> String {
     use crate::provider::ProviderId;
     match tool {
-        None | Some(ProviderId::Claude | ProviderId::Codex) => format!(
+        None | Some(ProviderId::Claude | ProviderId::Codex | ProviderId::Agy) => format!(
             "Forget {label} and delete its parked login? Adding it again needs a browser \
              sign-in. [y/N] "
         ),

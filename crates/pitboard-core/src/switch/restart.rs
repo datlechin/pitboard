@@ -110,6 +110,8 @@ fn in_its_home(ctx: &Context, which: ProviderId, command: &mut Command) {
         }
         // Claude Desktop's holder is its app, which no command of its own starts again.
         ProviderId::Desktop => {}
+        // Antigravity's login moves only while nothing holds it, so nothing is started again.
+        ProviderId::Agy => {}
     }
 }
 

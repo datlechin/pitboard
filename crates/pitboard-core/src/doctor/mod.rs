@@ -451,11 +451,13 @@ fn account_code(
     claude: &'static str,
     codex: &'static str,
     desktop: &'static str,
+    agy: &'static str,
 ) -> &'static str {
     match provider {
         ProviderId::Claude => claude,
         ProviderId::Codex => codex,
         ProviderId::Desktop => desktop,
+        ProviderId::Agy => agy,
     }
 }
 

@@ -10,8 +10,8 @@ use crate::store::{Backend, Cost, Error, RawStore};
 use std::io;
 use windows_sys::Win32::Foundation::{ERROR_NO_SUCH_LOGON_SESSION, ERROR_NOT_FOUND};
 use windows_sys::Win32::Security::Credentials::{
-    CRED_PERSIST_ENTERPRISE, CRED_TYPE_GENERIC, CREDENTIALW, CredDeleteW, CredEnumerateW, CredFree,
-    CredReadW, CredWriteW,
+    CRED_PERSIST, CRED_PERSIST_ENTERPRISE, CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
+    CREDENTIALW, CredDeleteW, CredEnumerateW, CredFree, CredReadW, CredWriteW,
 };
 
 fn wide(text: &str) -> Vec<u16> {
@@ -120,6 +120,11 @@ pub(crate) fn held(target: &str) -> io::Result<bool> {
 }
 
 pub(crate) fn write(target: &str, user: &str, blob: &[u8]) -> io::Result<()> {
+    write_kept(target, user, blob, CRED_PERSIST_ENTERPRISE)
+}
+
+// Kept as `persist` says: for the account across its machines, or on this one alone.
+fn write_kept(target: &str, user: &str, blob: &[u8], persist: CRED_PERSIST) -> io::Result<()> {
     let (target, user) = (wide(target), wide(user));
     let credential = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -128,7 +133,7 @@ pub(crate) fn write(target: &str, user: &str, blob: &[u8]) -> io::Result<()> {
         CredentialBlobSize: u32::try_from(blob.len())
             .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?,
         CredentialBlob: blob.as_ptr().cast_mut(),
-        Persist: CRED_PERSIST_ENTERPRISE,
+        Persist: persist,
         ..Default::default()
     };
     // SAFETY: the item's strings and blob outlive the call, which copies them.
@@ -164,8 +169,20 @@ pub(super) fn failed(e: &io::Error, said: impl FnOnce(String) -> Error) -> Error
     said(e.to_string())
 }
 
-// Another program's items under one user name, as the host offers them (`foreign_secrets`).
+// How a program names its items, and how it keeps them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Naming {
+    // `<service>/<user>`, kept for the account, as Bun's secrets keep Claude Code's.
+    ClaudeCode,
+    // `<service>:<user>`, kept on this machine, as go-keyring keeps Antigravity's (agy 1.5.19's
+    // windows-x64 build, read as bytes).
+    GoKeyring,
+}
+
+// Another program's items under one user name, as the host offers them (`foreign_secrets`,
+// `go_keyring`).
 pub(super) struct Generic {
+    naming: Naming,
     account: String,
     // A build for tests addresses only its own scratch slots (AGENTS.md, Credential Manager).
     #[cfg(any(test, feature = "test-support"))]
@@ -178,6 +195,7 @@ impl Generic {
     #[cfg_attr(not(any(test, feature = "test-support")), allow(unused_variables))]
     pub(super) fn of(ctx: &Context, account: &str) -> Generic {
         Generic {
+            naming: Naming::ClaudeCode,
             account: account.to_owned(),
             #[cfg(any(test, feature = "test-support"))]
             own: crate::provider::claude::credman::own_slots_for_tests(ctx),
@@ -186,8 +204,24 @@ impl Generic {
         }
     }
 
+    // A build for tests addresses no name of a family: none is a test's own.
+    #[cfg_attr(not(any(test, feature = "test-support")), allow(unused_variables))]
+    pub(super) fn go_keyring(ctx: &Context, user: &str) -> Generic {
+        Generic {
+            naming: Naming::GoKeyring,
+            account: user.to_owned(),
+            #[cfg(any(test, feature = "test-support"))]
+            own: Vec::new(),
+            #[cfg(any(test, feature = "test-support"))]
+            ctx: ctx.clone(),
+        }
+    }
+
     fn target(&self, service: &str) -> Result<String, Error> {
-        let target = format!("{service}/{}", self.account);
+        let target = match self.naming {
+            Naming::ClaudeCode => format!("{service}/{}", self.account),
+            Naming::GoKeyring => format!("{service}:{}", self.account),
+        };
         #[cfg(any(test, feature = "test-support"))]
         {
             if let Some(why) = crate::provider::names::refusal(&target, &self.own) {
@@ -229,8 +263,14 @@ impl RawStore for Generic {
                 contents.len()
             )));
         }
-        write(&target, &self.account, contents.as_bytes())
-            .map_err(|e| failed(&e, |why| Error::Write(format!("`{target}`: {why}"))))?;
+        let blob = contents.as_bytes();
+        match self.naming {
+            Naming::ClaudeCode => write(&target, &self.account, blob),
+            Naming::GoKeyring => {
+                write_kept(&target, &self.account, blob, CRED_PERSIST_LOCAL_MACHINE)
+            }
+        }
+        .map_err(|e| failed(&e, |why| Error::Write(format!("`{target}`: {why}"))))?;
         match self.read(service)? {
             Some(back) if back == contents => Ok(()),
             Some(_) => Err(Error::NotDurable(format!(
@@ -267,6 +307,29 @@ mod tests {
         assert_eq!(
             names("pitboard-citest-w21-nothing-*").expect("listed"),
             Vec::<String>::new()
+        );
+    }
+
+    // As go-keyring writes Antigravity's: `<service>:<user>`, the user name, kept on this machine.
+    #[test]
+    fn a_go_keyring_item_is_named_and_kept_as_go_keyring_keeps_one() {
+        let ctx = Context::for_unit_test();
+        let service = format!("pitboard-citest-w24-{}", std::process::id());
+        let store = Generic::go_keyring(&ctx, "antigravity");
+        let target = format!("{service}:antigravity");
+        let _ = delete(&target);
+        store
+            .write(Permit::for_a_test(), &service, "{\"token\":{}}")
+            .expect("written");
+        let found = item(&target).expect("read").expect("there");
+        let gone = delete(&target).expect("deleted");
+        assert!(gone);
+        assert_eq!(found.persist, CRED_PERSIST_LOCAL_MACHINE);
+        assert_eq!(found.user, "antigravity");
+        assert_eq!(found.blob, b"{\"token\":{}}");
+        assert!(
+            store.read("gemini").is_err(),
+            "a live login's name is refused"
         );
     }
 

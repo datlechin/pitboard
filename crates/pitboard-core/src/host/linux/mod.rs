@@ -79,6 +79,10 @@ impl Host for Linux {
         None
     }
 
+    fn go_keyring(&self, ctx: &Context, user: &str) -> Option<Box<dyn RawStore>> {
+        Some(Box::new(secret_service::Vault::go_keyring(ctx, user)))
+    }
+
     fn file(&self, path: PathBuf) -> Box<dyn RawStore> {
         Box::new(PlainFile::at(path))
     }

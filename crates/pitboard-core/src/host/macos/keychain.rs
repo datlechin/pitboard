@@ -24,6 +24,8 @@ const INTERACTION_NOT_ALLOWED: i32 = 36;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Owner {
     ClaudeCode,
+    // An item go-keyring keeps for another program, which never writes an empty one.
+    GoKeyring,
     Pitboard,
 }
 
@@ -46,6 +48,17 @@ impl Keychain {
             owner: Owner::ClaudeCode,
             account,
             argv_fallback: ctx.argv_fallback(),
+        }
+    }
+
+    /// The item go-keyring keeps for another program under `user`, by the service the program
+    /// gives it. Never written on the argument line: go-keyring keeps a login past the stdin
+    /// limit in its program's own file, which is the program's choice to make, not Pitboard's.
+    pub(super) fn go_keyring(user: String) -> Keychain {
+        Keychain {
+            owner: Owner::GoKeyring,
+            account: user,
+            argv_fallback: false,
         }
     }
 
@@ -305,7 +318,7 @@ mod tests {
     /// what to do about it is to unlock it, which no other failure calls for.
     #[test]
     fn a_locked_keychain_is_locked_whoever_owns_the_item() {
-        for owner in [Owner::ClaudeCode, Owner::Pitboard] {
+        for owner in [Owner::ClaudeCode, Owner::GoKeyring, Owner::Pitboard] {
             assert!(matches!(
                 classify(
                     owner,
@@ -317,6 +330,20 @@ mod tests {
             ));
         }
         assert!(matches!(answered(Presence::Locked), Err(Error::Locked)));
+    }
+
+    // go-keyring writes no empty item, so one that answers empty is not read as no login.
+    #[test]
+    fn an_empty_go_keyring_item_is_a_failure_not_an_absence() {
+        assert!(matches!(
+            classify(Owner::GoKeyring, Some(0), "\n", ""),
+            Presence::Failed(_)
+        ));
+        assert!(matches!(
+            classify(Owner::GoKeyring, Some(ITEM_NOT_FOUND), "", ""),
+            Presence::Absent
+        ));
+        assert!(!Keychain::go_keyring("antigravity".into()).argv_fallback);
     }
 
     #[test]

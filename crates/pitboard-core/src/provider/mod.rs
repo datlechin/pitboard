@@ -43,6 +43,7 @@
 //! config-file identity cache, its supervisor daemon, its status line hook. A method most
 //! implementations no-op is a sign it does not belong on a shared trait.
 
+pub(crate) mod agy;
 pub(crate) mod claude;
 pub(crate) mod codex;
 pub(crate) mod desktop;
@@ -70,6 +71,7 @@ pub enum ProviderId {
     Claude,
     Codex,
     Desktop,
+    Agy,
 }
 
 // What a tool that is a program a person runs has, which an app's login has not.
@@ -95,6 +97,9 @@ pub enum SignsIn {
 pub enum Asks {
     /// Pitboard, with the login, as the tool's own program would.
     Pitboard,
+    /// The tool's own program, which Pitboard runs with the login in a home of its own and
+    /// sends nothing itself.
+    ItsProgram,
     /// Nobody: the login is read where the tool keeps it, and the tool renews it itself.
     Nobody,
 }
@@ -117,6 +122,7 @@ impl ProviderId {
             ProviderId::Claude => "claude",
             ProviderId::Codex => "codex",
             ProviderId::Desktop => "desktop",
+            ProviderId::Agy => "agy",
         }
     }
 
@@ -129,6 +135,7 @@ impl ProviderId {
         match self {
             ProviderId::Claude | ProviderId::Desktop => "Anthropic",
             ProviderId::Codex => "OpenAI",
+            ProviderId::Agy => "Google",
         }
     }
 
@@ -138,6 +145,7 @@ impl ProviderId {
             ProviderId::Claude => "Claude Code",
             ProviderId::Codex => "Codex",
             ProviderId::Desktop => "Claude Desktop",
+            ProviderId::Agy => "Antigravity",
         }
     }
 
@@ -147,6 +155,7 @@ impl ProviderId {
             ProviderId::Claude => "claude",
             ProviderId::Codex => "codex",
             ProviderId::Desktop => "Claude",
+            ProviderId::Agy => "agy",
         }
     }
 
@@ -161,12 +170,16 @@ impl ProviderId {
                 install_places: codex::paths::install_places,
             }),
             ProviderId::Desktop => None,
+            ProviderId::Agy => Some(Cli {
+                program_variable: "PITBOARD_AGY",
+                install_places: agy::paths::install_places,
+            }),
         }
     }
 
     pub fn signs_in(self) -> SignsIn {
         match self {
-            ProviderId::Claude | ProviderId::Codex => SignsIn::ByItsProgram,
+            ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => SignsIn::ByItsProgram,
             ProviderId::Desktop => SignsIn::InItsApp,
         }
     }
@@ -174,6 +187,7 @@ impl ProviderId {
     pub fn asks(self) -> Asks {
         match self {
             ProviderId::Claude | ProviderId::Codex => Asks::Pitboard,
+            ProviderId::Agy => Asks::ItsProgram,
             ProviderId::Desktop => Asks::Nobody,
         }
     }
@@ -181,7 +195,7 @@ impl ProviderId {
     // Whether a row of this tool's can say how much is left.
     pub fn reads_usage(self) -> bool {
         match self.asks() {
-            Asks::Pitboard => true,
+            Asks::Pitboard | Asks::ItsProgram => true,
             Asks::Nobody => false,
         }
     }
@@ -190,6 +204,7 @@ impl ProviderId {
         use crate::host::Os;
         match (self, os) {
             (ProviderId::Claude | ProviderId::Codex, _) => true,
+            (ProviderId::Agy, _) => true,
             (ProviderId::Desktop, Os::MacOs) => true,
             (ProviderId::Desktop, Os::Linux | Os::Windows) => false,
         }
@@ -891,7 +906,7 @@ fn behind_npms_shim(
     }
     match tool {
         ProviderId::Codex => codex::paths::npm_native(&target),
-        ProviderId::Claude | ProviderId::Desktop => None,
+        ProviderId::Claude | ProviderId::Desktop | ProviderId::Agy => None,
     }
 }
 
@@ -908,6 +923,7 @@ pub(crate) fn of(tool: ProviderId) -> LoginKind {
         ProviderId::Claude => LoginKind::Document(&claude::engine::Claude),
         ProviderId::Codex => LoginKind::Document(&codex::engine::Codex),
         ProviderId::Desktop => LoginKind::Folder(&desktop::Desktop),
+        ProviderId::Agy => LoginKind::Document(&agy::engine::Agy),
     }
 }
 
@@ -978,6 +994,8 @@ mod tests {
         for &id in ProviderId::ALL {
             match id {
                 ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop => {}
+                // Listed once Antigravity's register is measured on every system.
+                ProviderId::Agy => panic!("{id} is not listed yet"),
             }
         }
         assert_eq!(ProviderId::ALL.len(), 3, "add the new provider to ALL");

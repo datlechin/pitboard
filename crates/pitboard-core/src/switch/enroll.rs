@@ -1194,6 +1194,7 @@ fn detail(which: ProviderId, owner: &Owner) -> state::Detail {
             workspace_id: Some(owner.organization_uuid.clone()).filter(|id| !id.is_empty()),
         },
         ProviderId::Desktop => state::Detail::Desktop {},
+        ProviderId::Agy => state::Detail::Agy {},
     }
 }
 
