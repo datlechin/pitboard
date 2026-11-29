@@ -3,7 +3,7 @@
 //! Every Linux has `/proc`, where `/bin/ps` is not on every one: a slim container or NixOS
 //! has none, and the warning this feeds would quietly vanish.
 
-use crate::host::Process;
+use crate::host::{Listed, Process};
 use std::os::unix::fs::MetadataExt;
 use std::path::PathBuf;
 
@@ -30,6 +30,50 @@ pub(super) fn processes(program: &str) -> Option<Vec<Process>> {
     Some(found)
 }
 
+/// Every process of this user's, with the one that started it: where `/proc/<pid>/exe` does not
+/// read, its name stands in for its path and it is not placed.
+pub(super) fn listing() -> Result<Vec<Listed>, String> {
+    let me = std::fs::metadata("/proc/self")
+        .map_err(|e| format!("/proc could not be read ({e})"))?
+        .uid();
+    let entries =
+        std::fs::read_dir("/proc").map_err(|e| format!("/proc could not be read ({e})"))?;
+    let mut listed: Vec<Listed> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let pid: u32 = entry.file_name().to_str()?.parse().ok()?;
+            if entry.metadata().ok()?.uid() != me {
+                return None;
+            }
+            let stat = std::fs::read_to_string(entry.path().join("stat")).ok()?;
+            let parent = parent_in(&stat)?;
+            let (path, placed) = match std::fs::read_link(entry.path().join("exe")) {
+                Ok(path) => (path, true),
+                Err(_) => {
+                    let name = std::fs::read_to_string(entry.path().join("comm")).ok()?;
+                    (PathBuf::from(name.trim()), false)
+                }
+            };
+            Some(Listed {
+                pid,
+                parent,
+                path,
+                package: None,
+                placed,
+            })
+        })
+        .collect();
+    listed.sort_unstable_by_key(|one| one.pid);
+    Ok(listed)
+}
+
+// `stat` is `<pid> (<comm>) <state> <ppid> ...`, and a name may hold spaces and parentheses, so
+// the fields are read after the last `)`.
+fn parent_in(stat: &str) -> Option<u32> {
+    let (_, after) = stat.rsplit_once(')')?;
+    after.split_whitespace().nth(1)?.parse().ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,6 +98,22 @@ mod tests {
             .find(|p| p.pid == std::process::id())
             .unwrap_or_else(|| panic!("{name} is running: {found:?}"));
         assert_eq!(mine.path.file_name(), me.file_name());
+    }
+
+    #[test]
+    fn the_listing_holds_this_test_with_the_process_that_started_it() {
+        let listed = listing().expect("readable");
+        let mine = listed
+            .iter()
+            .find(|one| one.pid == std::process::id())
+            .expect("this test");
+        assert_eq!(mine.parent, std::os::unix::process::parent_id());
+        assert!(mine.placed);
+        assert_eq!(
+            mine.path.file_name(),
+            std::env::current_exe().unwrap().file_name()
+        );
+        assert_eq!(parent_in("42 (a (b) c) S 7 42 42"), Some(7));
     }
 
     /// Another user's processes use another user's login, which a switch here never

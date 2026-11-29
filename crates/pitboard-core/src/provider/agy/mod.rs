@@ -4,6 +4,7 @@
 pub(crate) mod assumptions;
 pub(crate) mod document;
 pub(crate) mod engine;
+pub(crate) mod holders;
 pub(crate) mod live;
 pub(crate) mod paths;
 

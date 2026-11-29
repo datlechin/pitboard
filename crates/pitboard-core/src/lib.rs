@@ -102,6 +102,7 @@ pub(crate) mod park;
 pub(crate) mod pending;
 pub(crate) mod permit;
 pub(crate) mod proxy;
+pub(crate) mod quiet;
 pub(crate) mod sessions;
 /// The program the tests start in place of a tool, reached as `testing::stand_in`. Its own
 /// tests run with the core's.

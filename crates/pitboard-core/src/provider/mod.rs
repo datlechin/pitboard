@@ -692,6 +692,13 @@ pub(crate) trait Provider: Send + Sync + std::fmt::Debug {
     /// switch writes. A fact about the tool, not a setting.
     fn adoption(&self, behind: Option<&Behind>) -> Adoption;
 
+    /// Whether a process of this tool's, running, holds its login and would write it back over
+    /// a switch, so the login moves only while none runs. `None` for a tool whose sessions keep
+    /// the login they started with and pick a switch up when started again.
+    fn held_by(&self) -> Option<fn(crate::host::Os, &crate::host::Listed) -> bool> {
+        None
+    }
+
     // The processes this tool recorded by id as ones it started in the background, which its
     // holders can name wherever they run from.
     fn recorded(&self, _ctx: &Context) -> Vec<u32> {

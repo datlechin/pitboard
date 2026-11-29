@@ -880,6 +880,13 @@ pub enum Error {
     )]
     AppStateUnknown { app: &'static str, why: String },
 
+    // Each running thing that holds the login, as `agy (pid 812)`.
+    #[error("{}", login_held(*tool, holding))]
+    LoginHeld {
+        tool: ProviderId,
+        holding: Vec<String>,
+    },
+
     #[error(
         "{}'s data folder {what}, so Pitboard moves no {} login. {}Nothing has changed.",
         tool.program(),
@@ -1149,6 +1156,7 @@ impl Error {
             AppOpen { .. } => "app_open",
             PitboardOpen { .. } => "pitboard_open",
             AppStateUnknown { .. } => "app_state_unknown",
+            LoginHeld { .. } => "login_held",
             LoginFolderUnknown { .. } => "login_folder_unknown",
             LoginFolderUnreadable { .. } => "login_folder_unreadable",
             SignInUnfinished { .. } => "sign_in_unfinished",
@@ -1691,6 +1699,18 @@ fn pitboard_open(os: Os, home: &std::path::Path) -> String {
         "the Pitboard app is open, and it would make {} again once it was gone. {quit}, then \
          run this again. Nothing has changed.",
         home.display()
+    )
+}
+
+// Every one of them renews the login from memory and writes it back over a switch.
+fn login_held(tool: ProviderId, holding: &[String]) -> String {
+    format!(
+        "{name}'s login is in use by {}, and Pitboard switches it only while nothing holds it, \
+         since each would write its own login back. Quit {name} and its IDE and close every \
+         `{program}`, then run this again. Nothing has changed.",
+        crate::words::listed(holding.to_vec()),
+        name = tool.name(),
+        program = tool.program(),
     )
 }
 

@@ -352,6 +352,8 @@ pub(crate) fn ready_to_sign_in(ctx: &Context, driver: &'static dyn Provider) -> 
     }
     state::load(ctx)?;
     super::live_store(ctx, driver)?;
+    // Asked before a browser opens: the login it brings could not be put in place meanwhile.
+    super::unheld(ctx, driver)?;
     // A scratch home that does not isolate the tool would have a sign-in write over the login.
     if let provider::Isolation::NotIsolated { reason } = driver.private_signin_isolation(ctx) {
         return Err(Error::SignInNotIsolated { reason });
@@ -970,6 +972,7 @@ fn install_signed_in(
         .slice(login.document)
         .map_err(|e| super::shape(which, e))?;
     super::kept(ctx, tool, &name, login.document, owner)?;
+    super::unheld(ctx, tool)?;
     let guard = super::write_lock(ctx, permit, tool)?;
     let Readied {
         before_raw,

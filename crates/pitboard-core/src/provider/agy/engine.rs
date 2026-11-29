@@ -191,6 +191,12 @@ impl Provider for Agy {
         None
     }
 
+    // The App's language server, the IDE and every agy renew the login from memory and write
+    // it back, so a switch waits for every one of them to close (`agy_holders`).
+    fn held_by(&self) -> Option<fn(Os, &crate::host::Listed) -> bool> {
+        Some(super::holders::holds)
+    }
+
     fn adoption(&self, _behind: Option<&Behind>) -> Adoption {
         Adoption::NextOpen {
             app: ProviderId::Agy.name(),

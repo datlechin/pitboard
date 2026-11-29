@@ -366,11 +366,31 @@ enum OnRefusal {
     Replace,
 }
 
+/// Whether the login of `tool` may move now: refused while a process that would write its own
+/// back runs, and while whether one does cannot be told.
+pub(crate) fn unheld(ctx: &Context, tool: &dyn Provider) -> Result<()> {
+    let Some(holds) = tool.held_by() else {
+        return Ok(());
+    };
+    match crate::quiet::open(ctx, |one, _| holds(ctx.os, one)) {
+        crate::quiet::Open::No => Ok(()),
+        crate::quiet::Open::Yes(listed) => Err(Error::LoginHeld {
+            tool: tool.id(),
+            holding: crate::quiet::named(&listed),
+        }),
+        crate::quiet::Open::Unknown(why) => Err(Error::AppStateUnknown {
+            app: tool.id().name(),
+            why,
+        }),
+    }
+}
+
 fn switch_as(settled: Settled, key: &Key, refused: OnRefusal) -> Result<(Outcome, Vec<Warning>)> {
     let tool = match provider::of(key.provider) {
         LoginKind::Document(tool) => tool,
         LoginKind::Folder(app) => return folder::switch(settled, key, app),
     };
+    unheld(&settled.ctx, tool)?;
     let Settled {
         _exclusive,
         mut state,

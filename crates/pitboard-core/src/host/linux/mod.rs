@@ -116,7 +116,7 @@ impl Host for Linux {
 
     // Nothing asks: Claude Desktop's data folder is refused here first.
     fn listing(&self) -> Result<Vec<Listed>, String> {
-        Err("this system's process list is not read for Claude Desktop".into())
+        procfs::listing()
     }
 
     // By `comm`, the name a script runs as, where `/proc/<pid>/exe` is its interpreter.
