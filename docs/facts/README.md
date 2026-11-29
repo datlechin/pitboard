@@ -4,7 +4,8 @@ What Pitboard's code rests on about the systems, frameworks, libraries and sites
 each as it was measured or read, with the build, run or date it comes from. Measure a fact
 again, as [AGENTS.md](../../AGENTS.md) allows, before changing code that rests on it.
 
-What Pitboard rests on about Claude Code, Codex and Claude Desktop is in each tool's register,
+What Pitboard rests on about Claude Code, Codex, Claude Desktop and Antigravity is in each
+tool's register,
 `crates/pitboard-core/src/provider/<tool>/assumptions.rs`, which `pitboard-conformance` reads.
 These pages are for contributors: `docs/.mintignore` keeps them off the site.
 
@@ -17,6 +18,8 @@ These pages are for contributors: `docs/.mintignore` keeps them off the site.
 - [The session machine](windows-session.md): what the session of 18 October 2026 measured.
 - [The Linux session machines](linux-session.md): what the sessions of 30 October 2026 measured
   on Fedora with GNOME and with KDE Plasma, Ubuntu 26.04 and Debian 13.
+- [The Antigravity session](antigravity-session.md): how what is not measured about Antigravity
+  is measured with throwaway Google accounts, and what it found.
 - [Documented, not measured](windows-documented.md): what Microsoft documents and nothing has
   measured yet.
 - [What the Windows app's glue rests on](windows-app.md): WinUI, WebView2, the Windows App SDK,

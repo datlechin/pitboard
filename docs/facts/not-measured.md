@@ -60,9 +60,10 @@ not measured, and the register cannot hold them, since every fact in it is read 
 
 ## Antigravity
 
-Antigravity is not among the tools Pitboard lists until these are measured on the session
-machines, with throwaway Google accounts. Its register holds what agy 1.5.19, the App 2.36.0
-and the IDE 2.8.0 say read as bytes; none of them was run.
+Pitboard lists Antigravity on what agy 1.5.19, the App 2.36.0 and the IDE 2.8.0 say read as
+bytes, in its register; none of them was run. These need a running Antigravity and a Google
+account, so they are measured on the session machines with throwaway accounts, as
+[the Antigravity session](antigravity-session.md) sets out.
 
 - Whether `AGY_CLI_CDE_AUTH_ACTION=login` in a private home, with
   `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, leaves the login in `.gemini/jetski-standalone-oauth-token`
