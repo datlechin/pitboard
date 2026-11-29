@@ -160,6 +160,10 @@ pub mod testing {
         crate::context::variables()
     }
 
+    pub fn agy_login(email: &str, access: &str, refresh: &str) -> serde_json::Value {
+        crate::provider::agy::login_for_a_test(email, access, refresh)
+    }
+
     pub fn codex_login(
         account: &str,
         email: &str,

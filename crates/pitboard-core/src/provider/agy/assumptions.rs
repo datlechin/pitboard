@@ -126,6 +126,45 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
         ],
         absent: &[],
     },
+    Assumption {
+        name: "agy_sign_in",
+        fact: "`agy` with no argument and `AGY_CLI_CDE_AUTH_ACTION=login` signs in and stops: it \
+               prints `Please visit the following URL to authorize the application:` and the \
+               address to standard output, then `Enter the authorization code:`, reads one code \
+               from standard input, keeps the login in the language server's token storage and \
+               prints `Successfully authenticated as` the account. A code it cannot exchange \
+               ends it, exit 1. agy has no login subcommand.",
+        read_from: "`auth.RunAuthActionWithOptions` and `authclient.TerminalTokenAcquirer`, read \
+                    on 29 November 2026",
+        verified_against: VERIFIED_AGAINST,
+        depends: "`Agy::sign_in` sets the variable and runs agy with no argument, \
+                  `Agy::read_sign_in` offers the address and a field for the code, and \
+                  `login_from_sign_in` reads the language server's file",
+        probe: &[
+            "Please visit the following URL to authorize the application:",
+            "Enter the authorization code:",
+            "AGY_CLI_CDE_AUTH_ACTION",
+        ],
+        absent: &[],
+    },
+    Assumption {
+        name: "agy_usage_command",
+        fact: "`agy -p \"/usage\" --output-format json` asks Google for the account's quota and \
+               prints one JSON object whose `command.data` holds `groups`, each with `buckets` \
+               of a `name`, a `window`, `remaining_fraction` or `remaining_amount`, and \
+               `reset_time` in RFC 3339; it spends no quota, and exits 1 signed out and 2 under \
+               a Gemini API key.",
+        read_from: "`printmode.usageReport`, the `quotaJSON`, `groupJSON` and `bucketJSON` \
+                    types and `printmode.ExitCode`, read on 29 November 2026",
+        verified_against: VERIFIED_AGAINST,
+        depends: "Pitboard reads an Antigravity account's usage only from this run of agy",
+        probe: &[
+            "remaining_fraction",
+            "reset_time",
+            "retrieveUserQuotaSummary",
+        ],
+        absent: &[],
+    },
 ];
 
 pub(crate) const PER_SYSTEM: &[PerSystem] = &[
@@ -151,4 +190,6 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     everywhere("agy_split_login"),
     everywhere("agy_stored_token"),
     everywhere("agy_files_only"),
+    everywhere("agy_sign_in"),
+    everywhere("agy_usage_command"),
 ];

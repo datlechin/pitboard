@@ -29,7 +29,7 @@ pub(crate) fn program_for_a_test(home: &std::path::Path) -> std::path::PathBuf {
 }
 
 // What every test's Antigravity login is made from, in the shape agy stores one.
-#[cfg(test)]
+#[cfg(any(test, feature = "test-support"))]
 pub(crate) fn login_for_a_test(email: &str, access: &str, refresh: &str) -> serde_json::Value {
     serde_json::json!({
         "token": {

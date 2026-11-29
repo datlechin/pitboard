@@ -126,8 +126,9 @@ impl Provider for Agy {
     }
 
     // In `dir` alone: the home moves agy's files, and `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` keeps
-    // its keyring item, which no home moves, out of it (`agy_files_only`). A Gemini API key
-    // would sign in with no account at all.
+    // its keyring item, which no home moves, out of it (`agy_files_only`). `agy` with no
+    // argument and `AGY_CLI_CDE_AUTH_ACTION=login` signs in and stops, keeping the login in the
+    // language server's file (`agy_sign_in`). A Gemini API key would sign in with no account.
     fn sign_in(
         &self,
         ctx: &Context,
@@ -160,13 +161,16 @@ impl Provider for Agy {
     /// Everything a sign-in writes goes inside its home, so the directory is all there is.
     fn discard_signin(&self, _ctx: &Context, _: Permit, _dir: &std::path::Path) {}
 
+    // It prints the address, then asks for the code the browser shows, and reads it from its
+    // standard input (`agy_sign_in`).
     fn read_sign_in(&self, said: &str) -> SignInView {
         SignInView {
             url: crate::provider::https_address(said),
-            wants_code: false,
+            wants_code: said.contains(document::ASKS_FOR_A_CODE),
         }
     }
 
+    // A code it cannot exchange ends the sign-in: it reads no second one.
     fn refused_code(&self, _since: &str) -> bool {
         false
     }
@@ -330,6 +334,22 @@ mod tests {
             Err(ProviderError::Unsupported { .. })
         ));
         assert_eq!(ProviderId::Agy.asks(), crate::provider::Asks::ItsProgram);
+    }
+
+    // As agy 1.5.19 prints it, colours and all.
+    #[test]
+    fn its_sign_in_gives_an_address_then_asks_for_the_code() {
+        let address = "https://accounts.google.com/o/oauth2/v2/auth?client_id=x&prompt=consent";
+        let said = format!(
+            "\u{1b}[1mPlease visit the following URL to authorize the application:\u{1b}[0m\n\
+             \u{1b}[36m{address}\u{1b}[0m\n"
+        );
+        let view = Agy.read_sign_in(&said);
+        assert_eq!(view.url.as_deref(), Some(address));
+        assert!(!view.wants_code);
+        let view = Agy.read_sign_in(&format!("{said}Enter the authorization code: "));
+        assert!(view.wants_code);
+        assert!(!Agy.refused_code("Authentication failed: invalid_grant"));
     }
 
     #[test]

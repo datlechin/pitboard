@@ -6,6 +6,9 @@ use crate::store::Error;
 use base64::Engine as _;
 use serde_json::{Map, Value};
 
+/// What agy's own sign-in prints once it waits for the code the browser shows (`agy_sign_in`).
+pub(crate) const ASKS_FOR_A_CODE: &str = "Enter the authorization code:";
+
 // go-keyring's prefixes on macOS, where `security` passes text: base64, or hex from builds
 // before it (`agy_login_item`).
 const BASE64: &str = "go-keyring-base64:";
