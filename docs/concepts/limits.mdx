@@ -3,12 +3,12 @@ title: "What Pitboard will not do"
 description: "What Pitboard leaves alone, what a switch costs you, and which tools, systems and sign-ins it does not support."
 ---
 
-Pitboard is for one person with several accounts of their own in Claude Code, OpenAI's Codex CLI or Claude Desktop.
+Pitboard is for one person with several accounts of their own in Claude Code, OpenAI's Codex CLI, Claude Desktop or Antigravity.
 
 ## Rules
 
 - Pitboard switches by itself only while [automatic switching](/guides/automatic-switching) is on in the app or `pitboard watch` is running.
-- It switches only Claude Code by itself, for the reasons in [What a switch costs you](#what-a-switch-costs-you) and [What Pitboard does not do for Claude Desktop](/concepts/claude-desktop#what-pitboard-does-not-do-for-claude-desktop).
+- It switches only Claude Code by itself, for the reasons in [What a switch costs you](#what-a-switch-costs-you), [What Pitboard does not do for Claude Desktop](/concepts/claude-desktop#what-pitboard-does-not-do-for-claude-desktop) and [Antigravity and Google terms](#antigravity-and-google-terms).
 - Pitboard never sees a tool's requests, so it never proxies or pools them.
 - Pitboard sends no model request of its own. A [warm-up](/guides/warm-up) is Claude Code's own request, made for an account you turned on while the app or `pitboard watch` runs, or for one you warm up now.
 - It decides an automatic switch from usage it has already read, never from a refused or rate-limited request. [Keep the numbers fresh](/guides/automatic-switching#keep-the-numbers-fresh) says how old that usage can be.
@@ -47,6 +47,17 @@ As read on 23 October 2026:
 Neither names a tool like Pitboard. Whether either counts what Pitboard does under these terms is not known.
 
 A claude.ai [account window](/guides/account-windows) signs in on claude.ai's own pages. On macOS, WebKit keeps the sign-in's cookies under Pitboard's bundle identifier, and on Windows, WebView2 keeps them in Pitboard's app data folder. A Claude Desktop switch renames Claude's files, its session cookie among them, into a folder of Pitboard's and back. Whether Anthropic counts either under those terms is not known.
+
+## Antigravity and Google terms
+
+Google restricts using Antigravity's login with other software, so Pitboard shows its terms before your first Antigravity account and goes on only once you continue. Continuing agrees to nothing: Pitboard cannot agree to Google's terms for you.
+
+As read on 28 November 2026:
+
+- Google's [Antigravity Additional Terms](https://antigravity.google/terms) say that using "third party software, tools, or services to access the Service" is a breach, and "may be grounds for suspension or termination" of your Antigravity and Gemini CLI accounts.
+- Google's [Antigravity FAQ](https://antigravity.google/docs/faq/) says "automating account rotation, is not supported under consumer plans".
+
+Pitboard keeps to what those pages name. It never switches Antigravity by itself, and it sends Google no request of its own: `agy` signs in, renews and reads usage, run by Pitboard in a folder of its own. Pitboard moves Antigravity's login on your computer when you ask. Whether Google counts that under its terms is not known.
 
 ## Tools and sign-ins Pitboard does not support
 

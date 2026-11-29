@@ -11,6 +11,8 @@ Pitboard asks nothing with a login it cannot read or [identify](/concepts/identi
 
 As read in Codex 0.164.0, OpenAI's answer also gives a model's own limits, which Pitboard shows under the model's name.
 
+Pitboard asks Google nothing about an Antigravity account. It runs `agy -p "/usage"` with the login in a folder of its own, and `agy` asks Google, which spends no limit (read in `agy` 1.5.19). For the account in use, Pitboard gives `agy` the access token alone, so only Antigravity itself renews that login. Each limit `agy` names shows under its own name.
+
 ## How often Pitboard asks
 
 Pitboard asks about an account again only after 1% of its shortest limit's period: 3 minutes for a five-hour limit, and 1 minute with no reading yet. It asks about the account in use after 3 minutes at most, whatever limits it has. After a rate limit or an error, it waits longer, as [`asking.json`](/reference/files#the-pitboard-directory) records.

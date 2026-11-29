@@ -50,7 +50,7 @@ On Windows, a message names `claude.cmd` or `codex.cmd` where Pitboard found the
 
 ## Switching
 
-These come from a Claude Code or Codex switch. A Claude Desktop switch has its own, in [Claude Desktop](#claude-desktop).
+These come from a Claude Code, Codex or Antigravity switch. A Claude Desktop switch has its own, in [Claude Desktop](#claude-desktop).
 
 | Code | Exit | Meaning | What to do |
 | --- | --- | --- | --- |
@@ -66,6 +66,7 @@ These come from a Claude Code or Codex switch. A Claude Desktop switch has its o
 | `replace_failed` | 1 | Pitboard could not put the account's login in place of the refused one. The account's login is still parked. | Run the switch again. If it keeps failing, run `pitboard doctor`. In the app, open **Diagnostics**. |
 | `restart_failed` | 1 | Codex: `codex app-server daemon restart` failed, so Codex's background app server may be stopped. The message gives Codex's reason. The switch stands. | Run `codex app-server daemon restart` in a terminal. In the app, click **Restart App Server…** again. |
 | `install_failed` | 1 | Nothing was signed in, and Pitboard could not put the account's login where the tool reads it. The account's login is still parked. | Fix the reason the message gives, then run the switch again. |
+| `login_held` | 1 | Antigravity: the Antigravity app, its IDE or an `agy` runs, each of which would write its own login back over a switch. The message names each. Nothing changed. | Quit each, then try again. See [Something holds the login](/troubleshooting/antigravity#something-holds-the-login). |
 | `session_expired` | 1 | The tool's login in use has expired, so Pitboard cannot identify it. If the message says `cannot be renewed`, Pitboard tried to renew it, and Anthropic no longer accepts it or it has no refresh token. | Run `claude` or `codex` once so it renews its login, then try again. If the message says `cannot be renewed`, run `claude` and sign in. |
 
 ## Signing in
@@ -79,7 +80,7 @@ These come from a Claude Code or Codex switch. A Claude Desktop switch has its o
 | `sign_in_not_installed` | 3 | Pitboard could not confirm the new login replaced the one in use, so it parked it. | Run `pitboard`. If nothing is signed in, sign in to any enrolled account with `claude` or `codex login`. Then run `pitboard use <label>`. In the app, click **Refresh**, then switch to the account. |
 | `sign_in_not_installed` | 3 | The same, and Pitboard could not park it either. | Sign in to the account with `claude` or `codex login`. In the app, click **Sign In Again**. |
 | `sign_in_not_kept` | 1 | The new login could not be put in use, so Pitboard did not keep it. The tool keeps its login. | Run `pitboard enroll <label> --sign-in` again. In the app, click **Sign In Again**. |
-| `claude_program_missing`, `codex_program_missing`, `claude_not_found`, `codex_not_found` | 1 | Pitboard cannot find `claude` or `codex` to sign in with. | Install the tool, put its folder on your `PATH`, or set `PITBOARD_CLAUDE` or `PITBOARD_CODEX` to its full path. For the app, see [Pitboard cannot find a tool](/troubleshooting/accounts#pitboard-cannot-find-a-tool). |
+| `claude_program_missing`, `codex_program_missing`, `agy_program_missing`, `claude_not_found`, `codex_not_found`, `agy_not_found` | 1 | Pitboard cannot find `claude`, `codex` or `agy` to sign in with. | Install the tool, put its folder on your `PATH`, or set `PITBOARD_CLAUDE`, `PITBOARD_CODEX` or `PITBOARD_AGY` to its full path. For the app, see [Pitboard cannot find a tool](/troubleshooting/accounts#pitboard-cannot-find-a-tool). |
 
 ## Interrupted switches
 
@@ -178,7 +179,7 @@ An interrupted Claude Desktop move shows `move_waiting` on each read, as [Warnin
 | `live_store_unsupported` | 3 | Pitboard switches Claude Desktop on macOS only, where `HOME` is your account's own home. | Run Pitboard on macOS with `HOME` unset, or set to your account's home. |
 | `live_store_unsupported` | 3 | Pitboard could not lock Claude's data folder. | Fix the reason the message gives, then try again. |
 | `app_open` | 1 | Claude is open, or part of it still runs after it quit, such as `ShipIt`. Nothing changed. | Quit Claude with Command-Q, then try again. See [Claude is open](/troubleshooting/claude-desktop#claude-is-open). |
-| `app_state_unknown` | 1 | Pitboard could not read the list of processes, so it cannot tell whether Claude is open. Nothing changed. | Try again. |
+| `app_state_unknown` | 1 | Pitboard could not read the list of processes, so it cannot tell whether Claude or Antigravity is open. Nothing changed. | Try again. |
 | `login_folder_busy` | 1 | Another Pitboard directory is changing Claude's login. Nothing changed. | Try again once it has finished. |
 | `login_folder_unknown` | 3 | Claude's data folder is in a state Pitboard moves no login in. The message says which, such as account data in a form Pitboard has not read, an entry it could not look at, a link, a third-party deployment of Claude, Reset App Data waiting, or a cookie store or settings it cannot read. Nothing changed. | Follow the message. For account data Pitboard has not read, see [Account data in a form Pitboard has not read](/troubleshooting/claude-desktop#account-data-in-a-form-pitboard-has-not-read). |
 | `login_folder_unreadable` | 1 | Pitboard could not read Claude's cookie store. Nothing changed. | Open Claude, quit it with Command-Q, then try again. |

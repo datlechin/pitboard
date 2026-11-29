@@ -1,0 +1,25 @@
+---
+title: "Fix Antigravity accounts"
+sidebarTitle: "Antigravity"
+description: "What to do when Pitboard refuses to switch, add or read an Antigravity account."
+---
+
+Each fix starts from the code the message ends with, which [Error and warning codes](/reference/errors) lists.
+
+## Something holds the login
+
+A switch stops with `login_held` while the Antigravity app, its IDE or any `agy` runs, and the message names each. Quit them, then switch again. In the app, click **Try Again**.
+
+If the message names a program you do not know as Antigravity's, Pitboard counts it by its name, `agy`, `antigravity`, `language_server` or `antigravity-ide`, because on Windows and Linux the names the app and IDE run as are not measured.
+
+## Pitboard cannot find agy
+
+Adding an account stops with `agy_program_missing` or `agy_not_found` where Pitboard finds no `agy`. Install it from Google's [Get started](https://antigravity.google/docs/getting-started/) page, or set `PITBOARD_AGY` to its full path. For the app, see [Pitboard cannot find a tool](/troubleshooting/accounts#pitboard-cannot-find-a-tool).
+
+## The command line asks about the terms
+
+`pitboard enroll` asks before your first Antigravity account, and refuses with `confirmation_needed` where nobody can answer, such as in a script or with `--json`. Add `--yes` once you have read the terms.
+
+## No usage shows
+
+Pitboard reads an Antigravity account's usage only from `agy`. A row says why where `agy` gave no answer: `agy` could not reach Google, Google refused, or the account's session has expired. For the account in use, run `agy` once, which renews its login, then read again.

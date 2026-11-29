@@ -172,13 +172,16 @@ fn error_section(code: &str, desktop: bool) -> Option<&'static str> {
         | "replace_failed"
         | "restart_failed"
         | "install_failed"
-        | "session_expired" => "switching",
+        | "session_expired"
+        | "login_held" => "switching",
         // The app's own: the sign-in it started ended under it.
         "sign_in_gone"
         | "claude_program_missing"
         | "codex_program_missing"
         | "claude_not_found"
         | "codex_not_found"
+        | "agy_program_missing"
+        | "agy_not_found"
         | "sign_in_incomplete"
         | "sign_in_not_isolated"
         | "sign_in_in_progress"
