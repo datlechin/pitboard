@@ -200,6 +200,18 @@ impl ProviderId {
         }
     }
 
+    /// The pages of its maker's terms a person reads before the tool's first account is added,
+    /// where its maker restricts using its login with other software: Google's, for Antigravity.
+    pub fn terms(self) -> &'static [&'static str] {
+        match self {
+            ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop => &[],
+            ProviderId::Agy => &[
+                crate::words::ANTIGRAVITY_TERMS_URL,
+                crate::words::ANTIGRAVITY_FAQ_URL,
+            ],
+        }
+    }
+
     pub fn supported_on(self, os: crate::host::Os) -> bool {
         use crate::host::Os;
         match (self, os) {

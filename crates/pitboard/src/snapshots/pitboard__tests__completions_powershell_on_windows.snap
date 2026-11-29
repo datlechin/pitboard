@@ -70,6 +70,8 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
         }
         'pitboard;enroll' {
             [CompletionResult]::new('--sign-in', '--sign-in', [CompletionResultType]::ParameterName, 'Sign in to another account first, through the tool''s own sign-in')
+            [CompletionResult]::new('-y', '-y', [CompletionResultType]::ParameterName, 'Do not ask about Google''s terms before a first Antigravity account; needed without a terminal or with `--json`')
+            [CompletionResult]::new('--yes', '--yes', [CompletionResultType]::ParameterName, 'Do not ask about Google''s terms before a first Antigravity account; needed without a terminal or with `--json`')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON instead of text')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')

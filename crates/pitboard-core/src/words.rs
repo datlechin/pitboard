@@ -404,6 +404,27 @@ pub const TERMS_MAY_COVER_THIS: &str =
 pub const IS_THIS_ALLOWED_URL: &str =
     "https://docs.usepitboard.com/concepts/limits#is-this-allowed";
 
+// Google's own pages on what Antigravity's terms allow, read on 28 November 2026.
+pub const ANTIGRAVITY_TERMS_URL: &str = "https://antigravity.google/terms";
+pub const ANTIGRAVITY_FAQ_URL: &str = "https://antigravity.google/docs/faq/";
+
+/// What the command line asks before the first account of a tool whose maker restricts using
+/// its login with other software, `None` for every other tool. Google's own words, read on 28
+/// November 2026: its terms forbid "third party software, tools, or services to access the
+/// Service", and its FAQ does not support "automating account rotation".
+pub fn terms_question(tool: crate::provider::ProviderId) -> Option<String> {
+    let [terms, faq] = tool.terms() else {
+        return None;
+    };
+    Some(format!(
+        "Google's terms forbid using other software to access {name}, and its FAQ does not \
+         support automating a switch between accounts. Pitboard moves {name}'s login on this \
+         machine only when you ask, and sends Google nothing itself; it cannot say whether \
+         Google allows that. Read them first: {terms} and {faq}\nAdd an {name} account? [y/N] ",
+        name = tool.name()
+    ))
+}
+
 pub(crate) fn past_credential_manager(bytes: usize, limit: usize) -> String {
     format!("{bytes} bytes, past the {limit} Claude Code keeps in Credential Manager")
 }
@@ -1458,7 +1479,24 @@ pub(crate) fn names_what_linux_has_not(said: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
+
+    // Google's own pages, and what Pitboard does and does not do, before the y/N.
+    #[test]
+    fn only_antigravity_asks_about_its_makers_terms() {
+        use crate::provider::ProviderId;
+        for tool in [ProviderId::Claude, ProviderId::Codex, ProviderId::Desktop] {
+            assert_eq!(terms_question(tool), None, "{tool}");
+        }
+        let asked = terms_question(ProviderId::Agy).expect("asked");
+        assert!(asked.contains(ANTIGRAVITY_TERMS_URL) && asked.contains(ANTIGRAVITY_FAQ_URL));
+        assert!(asked.contains("sends Google nothing itself"), "{asked}");
+        assert!(
+            asked.ends_with("Add an Antigravity account? [y/N] "),
+            "{asked}"
+        );
+    }
 
     #[test]
     fn a_figure_is_rounded_to_the_nearest_whole_percent() {

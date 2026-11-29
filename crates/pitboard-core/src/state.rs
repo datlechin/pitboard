@@ -480,6 +480,11 @@ pub struct State {
     /// find them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) vault: Option<Vault>,
+    /// When the person went on past each tool's terms, by the tool's code: Antigravity's, shown
+    /// before its first account is added. An older Pitboard drops this on its next save, and
+    /// the terms are only shown again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) terms_read: BTreeMap<String, i64>,
 }
 
 impl Default for State {
@@ -499,6 +504,7 @@ impl Default for State {
             aside: Vec::new(),
             awaiting: BTreeMap::new(),
             vault: None,
+            terms_read: BTreeMap::new(),
         }
     }
 }

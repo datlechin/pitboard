@@ -303,6 +303,28 @@ expression: command_tree()
           "help": "Sign in to another account first, through the tool's own sign-in"
         },
         {
+          "id": "yes",
+          "long": "yes",
+          "short": "y",
+          "aliases": [],
+          "short_aliases": [],
+          "value_names": [
+            "YES"
+          ],
+          "num_args": "0",
+          "action": "SetTrue",
+          "index": null,
+          "required": false,
+          "global": false,
+          "hidden": false,
+          "possible_values": [],
+          "default_values": [
+            "false"
+          ],
+          "conflicts_with": [],
+          "help": "Do not ask about Google's terms before a first Antigravity account; needed without a terminal or with `--json`"
+        },
+        {
           "id": "json",
           "long": "json",
           "short": null,

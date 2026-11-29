@@ -41,6 +41,7 @@ pub(crate) mod renew;
 mod restart;
 mod settle;
 mod stow;
+pub(crate) mod terms;
 #[cfg(test)]
 mod two_tools;
 mod uninstall;

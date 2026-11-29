@@ -59,6 +59,7 @@ complete -c pitboard -n "__fish_pitboard_using_subcommand use" -s y -l yes -d 'W
 complete -c pitboard -n "__fish_pitboard_using_subcommand use" -l json -d 'Print JSON instead of text'
 complete -c pitboard -n "__fish_pitboard_using_subcommand use" -s h -l help -d 'Print help'
 complete -c pitboard -n "__fish_pitboard_using_subcommand enroll" -l sign-in -d 'Sign in to another account first, through the tool\'s own sign-in'
+complete -c pitboard -n "__fish_pitboard_using_subcommand enroll" -s y -l yes -d 'Do not ask about Google\'s terms before a first Antigravity account; needed without a terminal or with `--json`'
 complete -c pitboard -n "__fish_pitboard_using_subcommand enroll" -l json -d 'Print JSON instead of text'
 complete -c pitboard -n "__fish_pitboard_using_subcommand enroll" -s h -l help -d 'Print help'
 complete -c pitboard -n "__fish_pitboard_using_subcommand rename" -l json -d 'Print JSON instead of text'

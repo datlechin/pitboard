@@ -729,6 +729,23 @@ impl Pitboard {
     }
 
     /// Returns the account's email; `to` stays in the account's own tool.
+    /// Whether `which`'s terms are still to be read before an account of it is added:
+    /// Antigravity's, until the person went on past them, and never once one is enrolled. A
+    /// state file that cannot be read asks again.
+    pub fn terms_due(&self, which: ProviderId) -> bool {
+        state::load(&self.ctx).map_or(!which.terms().is_empty(), |state| {
+            switch::terms::due(&state, which)
+        })
+    }
+
+    /// That the person went on past `which`'s terms, now.
+    pub fn terms_read(&self, which: ProviderId) -> Changing<()> {
+        let permit = self.permitted()?;
+        self.changing(permit, "terms", which.code(), Some(which), |settled| {
+            switch::terms::read(settled, which).map(|()| ((), Vec::new()))
+        })
+    }
+
     pub fn rename(&self, from: &str, to: &str) -> Changing<String> {
         let permit = self.permitted()?;
         let from = self.named(permit, "rename", from)?;
@@ -1025,6 +1042,7 @@ impl Audited for Enrolment {
     }
 }
 impl Audited for String {}
+impl Audited for () {}
 impl Audited for bool {}
 impl Audited for Option<Warning> {}
 impl Audited for crate::duty::warm::Range {}
