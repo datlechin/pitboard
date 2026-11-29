@@ -53,7 +53,7 @@ clap_mangen = "0.3"
 roff = "1"
 hex = "0.4"
 insta = { version = "1.48", features = ["json", "redactions"] }
-jiff = "0.2"
+jiff = "1.0"
 libc = "0.2"
 machine-uid = "0.6"
 # The system's own notice of a write to Pitboard's directory: inotify, FSEvents and
