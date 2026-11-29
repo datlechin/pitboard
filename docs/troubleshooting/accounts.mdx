@@ -74,11 +74,11 @@ error: `claude` is not on this machine, and Pitboard signs in with Claude Code's
 
 The app's **Add Account** dialog says so too, and links how to install the tool.
 
-Install the tool. For Codex, install OpenAI's Codex CLI: Pitboard does not use the copy inside the ChatGPT app. If the tool is installed, add its folder to your `PATH`, or set `PITBOARD_CLAUDE` or `PITBOARD_CODEX` to its path.
+Install the tool. For Codex, install OpenAI's Codex CLI: Pitboard does not use the copy inside the ChatGPT app. For Antigravity, install `agy`, its command line. If the tool is installed, add its folder to your `PATH`, or set `PITBOARD_CLAUDE`, `PITBOARD_CODEX` or `PITBOARD_AGY` to its path.
 
 <Tabs>
   <Tab title="macOS">
-    The app looks on your login shell's `PATH`, then in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. It sees `PITBOARD_CLAUDE` and `PITBOARD_CODEX` only when `launchctl setenv` set them.
+    The app looks on your login shell's `PATH`, then in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. It sees `PITBOARD_CLAUDE`, `PITBOARD_CODEX` and `PITBOARD_AGY` only when `launchctl setenv` set them.
   </Tab>
   <Tab title="Windows">
     The app looks on the `Path` Windows gives a program started from Start, then where each tool's installers put it:
@@ -89,10 +89,10 @@ Install the tool. For Codex, install OpenAI's Codex CLI: Pitboard does not use t
     | Codex | `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin`, or the folder `CODEX_INSTALL_DIR` names |
     | Both | `%APPDATA%\npm`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` and `scoop\shims` in your user folder |
 
-    It sees `PITBOARD_CLAUDE` and `PITBOARD_CODEX` only when they are set for your Windows account, not in one terminal.
+    It sees `PITBOARD_CLAUDE`, `PITBOARD_CODEX` and `PITBOARD_AGY` only when they are set for your Windows account, not in one terminal.
   </Tab>
   <Tab title="Linux">
-    The app looks on your login shell's `PATH`, then in `~/.local/bin` and `/home/linuxbrew/.linuxbrew/bin`. It sees `PITBOARD_CLAUDE` and `PITBOARD_CODEX` only in the environment your desktop starts it with, not from your shell's startup files.
+    The app looks on your login shell's `PATH`, then in `~/.local/bin` and `/home/linuxbrew/.linuxbrew/bin`. It sees `PITBOARD_CLAUDE`, `PITBOARD_CODEX` and `PITBOARD_AGY` only in the environment your desktop starts it with, not from your shell's startup files.
   </Tab>
 </Tabs>
 

@@ -1,23 +1,27 @@
 # Architecture
 
 This file maps Pitboard's code and the rules it keeps. What the code rests on about Claude
-Code, OpenAI's Codex CLI and Claude Desktop is in each tool's [register](#tool-registers), and
+Code, OpenAI's Codex CLI, Claude Desktop and Antigravity is in each tool's
+[register](#tool-registers), and
 what it rests on about the systems, libraries and sites around it is in
 [docs/facts](docs/facts/README.md). How a module works is in its own header. This file changes
 when the layout changes, not with each commit.
 
 ## Bird's eye view
 
-Pitboard switches Claude Code, Codex and, on macOS, Claude Desktop between a person's own
-accounts on one machine. It also shows how much of each Claude Code and Codex account's
-limits is left. A switch parks the login in use and puts another account's parked login in
-its place. For Claude Code and Codex a login is a document in a store. For Claude Desktop it
-is items of Claude's data folder and keys of its `config.json`, moved while Claude is
-closed. A person asks for each switch, unless they asked Pitboard to switch Claude Code by
+Pitboard switches Claude Code, Codex, Antigravity and, on macOS, Claude Desktop between a
+person's own accounts on one machine. It also shows how much of each Claude Code, Codex and
+Antigravity account's limits is left. A switch parks the login in use and puts another
+account's parked login in its place. For Claude Code, Codex and Antigravity a login is a
+document in a store; Antigravity's is moved only while nothing of Antigravity runs, since each
+of its programs writes its own back. For Claude Desktop it is items of Claude's data folder and
+keys of its `config.json`, moved while Claude is closed. A person asks for each switch, unless they asked Pitboard to switch Claude Code by
 itself before the account in use runs out: an app with its setting on, or `pitboard watch`.
 
 One crate, `pitboard-core`, does this for every tool. It reads and writes each tool's login,
 keeps Pitboard's index of accounts, and asks Claude Code's and Codex's services for usage.
+For Antigravity it runs `agy` itself, in a home of Pitboard's, and asks Google nothing: each
+tool says who asks its service (`provider::Asks`).
 
 Four front ends use the core: the command line, `pitboard`; the menu bar app on macOS 14 or
 later; the Windows app in the notification area; and the Linux app, GTK 4 and libadwaita, on
@@ -31,7 +35,7 @@ claude.ai or chatgpt.com, where the site's own pages run in WebKit on macOS and 
 Windows. The windows take the list of accounts from the core, and nothing else.
 
 Pitboard has no server of its own. The core sends requests only to Anthropic, for Claude
-Code, and to OpenAI, for Codex. It sends none for a Claude Desktop account. An account's
+Code, and to OpenAI, for Codex. It sends none for a Claude Desktop or Antigravity account. An account's
 window loads its site, and whatever the site's pages load, as a browser would.
 
 ## Code map
@@ -50,12 +54,17 @@ built with a `context::Context`:
     requests to Anthropic and headless warm-up run.
   - `provider/codex/`: Codex's stores and the configuration layers that choose one, where a
     running `codex` can be, and its requests to OpenAI.
+  - `provider/agy/`: Antigravity's one login across its go-keyring item and two token files
+    (`live.rs`, `document.rs`), what holds it (`holders.rs`), and the run of `agy` that reads
+    an account's usage and renews a parked login (`run.rs`).
   - `provider/desktop/`: Claude Desktop's data folder, `config.json`, session cookie and
     processes.
   - `provider/<tool>/assumptions.rs`: each tool's [register](#tool-registers).
   - `printed.rs`, `names.rs`, `jwt.rs`: what a terminal makes of a tool's output, the names a
     real login may be kept under, and a token's claims, never checked.
 - `holder.rs`: what keeps a tool's login in memory while it runs.
+- `quiet.rs`: whether anything holds a login that moves only while nothing does, from one
+  process list: Claude Desktop's app, and everything of Antigravity's.
 - `host/`: the machine behind one seam, the `Host` trait a test replaces with `memory.rs`, the
   `fs`, `proc` and `user` functions each system answers, and the folders each system's app keeps
   of its own, which a build for tests refuses. `watch.rs` watches one folder through each
@@ -983,7 +992,7 @@ What it holds besides the accounts:
 
 Every fact Pitboard relies on about a tool was read out of one named build of that tool, and
 lives in that tool's register, `crates/pitboard-core/src/provider/<tool>/assumptions.rs`:
-`claude`, `codex` and `desktop`. [Not measured](docs/facts/not-measured.md) holds what nobody
+`claude`, `codex`, `desktop` and `agy`. [Not measured](docs/facts/not-measured.md) holds what nobody
 has measured.
 
 - A fact names literals a build must contain (`probe`), or literals whose arrival would

@@ -104,6 +104,7 @@ public sealed partial class AccountSheet : ContentDialog, IDisposable
         Link.Visibility = Look.Shown(signingIn is { Text.OffersLink: true });
         CodePart.Visibility = Look.Shown(signingIn is { SignIn.WantsCode: true });
         MissingBar.Visibility = Look.Shown(form is not null);
+        TermsBar.Visibility = Look.Shown(form is not null);
         Waiting.IsActive = signingIn is not null;
         Waiting.Visibility = Look.Shown(signingIn is not null);
         if (form is not null)
@@ -224,6 +225,7 @@ public sealed partial class AccountSheet : ContentDialog, IDisposable
         AccountText.Text = text.Account ?? "";
         WorkingText.Text = text.Progress ?? "";
         ShowMissing(form.NotFound(_tool));
+        ShowTerms(form.TermsOf(_tool));
         Message.Text = form.Message(_tool);
         PrimaryButtonText = form.Confirm(_tool);
         SecondaryButtonText = "";
@@ -293,6 +295,34 @@ public sealed partial class AccountSheet : ContentDialog, IDisposable
         MissingBar.Title = missing.Title;
         MissingBar.Message = missing.Detail;
         MissingLink.Content = missing.LinkTitle;
+    }
+
+    // A tool maker's terms, read before its first account: an informational bar in the dialog, as Windows' dialog
+    // guidance keeps one dialog at a time, with a link to each of the maker's pages. No check box: going on agrees to
+    // nothing, so the primary button reads Continue.
+    private void ShowTerms(Terms? terms)
+    {
+        TermsBar.IsOpen = terms is not null;
+        TermsBar.Margin = new Thickness(0, terms is null ? 0 : 12, 0, 0);
+        TermsLinks.Children.Clear();
+        if (terms is null)
+        {
+            return;
+        }
+
+        TermsBar.Title = terms.Title;
+        TermsBar.Message = terms.Message;
+        foreach (var link in terms.Links)
+        {
+            var button = new HyperlinkButton { Content = link.Title };
+            AutomationProperties.SetAutomationId(button, "sheet.terms.link");
+            if (Uri.TryCreate(link.Link, UriKind.Absolute, out var page))
+            {
+                button.Click += (_, _) => _open(page);
+            }
+
+            TermsLinks.Children.Add(button);
+        }
     }
 
     // The InfoBar announces itself as it opens, so a failure after another opens it again. Focus goes back to the field
@@ -395,6 +425,7 @@ public sealed partial class AccountSheet : ContentDialog, IDisposable
             Message.Text = form.Message(tool);
             PrimaryButtonText = form.Confirm(tool);
             ShowMissing(form.NotFound(tool));
+            ShowTerms(form.TermsOf(tool));
             Enable();
         }
     }

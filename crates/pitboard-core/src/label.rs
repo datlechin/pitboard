@@ -299,6 +299,7 @@ mod tests {
             },
             ProviderId::Codex => Detail::Codex { workspace_id: None },
             ProviderId::Desktop => Detail::Desktop {},
+            ProviderId::Agy => Detail::Agy {},
         };
         Account {
             label: label.into(),

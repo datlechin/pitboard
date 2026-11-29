@@ -8,7 +8,8 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
 ## Never
 
 - Never write to, overwrite or delete a keychain item that holds a real login, such as
-  `Claude Code-credentials`. A test names its items after itself and calls
+  `Claude Code-credentials` or any item of the service `gemini`, where Antigravity's App, CLI
+  and IDE keep their one login. A test names its items after itself and calls
   `common::guard_not_live` before its first write.
 - Never read `Claude Safe Storage`, the keychain item that holds the key to Claude Desktop's
   cookies.
@@ -16,8 +17,16 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
   home. They replace or revoke the login stored there.
   [The session machine](#the-session-machine) and
   [the Linux session machines](#the-linux-session-machines) are the exceptions.
+- Never run `agy`, the Antigravity App or the Antigravity IDE from a test, a script or with a
+  branch build, whatever `HOME` says. `HOME` moves `agy`'s token files but not its keychain,
+  Secret Service or Credential Manager item, so a sign-in or `/logout` there replaces or
+  clears the real login. A test runs the stand-in in its place.
+  [The session machine](#the-session-machine) and
+  [the Linux session machines](#the-linux-session-machines) are the exceptions.
 - Never start, quit or signal Claude (`com.anthropic.claudefordesktop`) from a test or a
   script. A test's Claude is the stand-in under its own scratch `Claude.app`.
+- Never start, quit or signal Antigravity (`com.google.antigravity`), the Antigravity IDE
+  (`com.google.antigravity-ide`), a `language_server` or an `agy` from a test or a script.
 - Never run a `pitboard` built from a branch against your real home. Build first, then point
   `HOME`, `PITBOARD_HOME`, `CLAUDE_CONFIG_DIR` and `CODEX_HOME` at a fresh directory, since
   Cargo and rustup read `HOME` too.
@@ -25,6 +34,9 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
   [the Linux session machines](#the-linux-session-machines) are the exceptions.
 - Never check a branch build against a real Claude on a macOS account that holds logins.
   Use a user account made for it: with `HOME` elsewhere, a build finds no Claude Desktop.
+- Measure Antigravity on macOS only in a user account made for it, which holds throwaway
+  Google accounts and nothing else, never one that has held a real login. Only the owner signs
+  in there, at the console, and records what the session machines record.
 - Never start an app you built outside a fixture. Run a debug build's executable with
   `PITBOARD_FIXTURE` and those four homes set, as
   [Run the debug build](CONTRIBUTING.md#run-the-debug-build) shows. A release build reads no
@@ -37,18 +49,24 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
   starts the app through Launch Services, on the real home.
 - Never run a branch build's Shortcuts or Spotlight action on a macOS account that holds
   logins. It starts the app through Launch Services, on the real home.
-- From a test or a script, never write to `~/.claude`, `~/.claude.json`, `~/.codex` or
-  `~/.pitboard`. A test that writes gives every home a scratch directory, `CODEX_HOME`
-  included.
+- From a test or a script, never write to `~/.claude`, `~/.claude.json`, `~/.codex`,
+  `~/.gemini` or `~/.pitboard`. A test that writes gives every home a scratch directory,
+  `CODEX_HOME` included.
+- From a test or a script, never read, copy or delete `~/.gemini`, `~/.antigravity-ide` or
+  the Antigravity IDE's user data folder, `~/Library/Application Support/Antigravity IDE` on
+  macOS. They hold Antigravity's token files, and the IDE's `state.vscdb` holds a copy of its
+  login.
 - From a test or a script, never read, list, move, write or delete anything under
   `~/Library/Application Support/Claude` or `Claude-3p`. A test names its own data folder
   with `Context::with_scratch_claude` or `PITBOARD_TEST_CLAUDE_DESKTOP`.
 - Never print a token or a cookie. `pitboard doctor --json` hides them; raw files do not.
 - Never run the tests as root or under `sudo` on a machine that holds logins.
 - Tests never touch launchd, systemd, `/usr/local/bin`, `/Applications` or
-  `~/Library/LaunchAgents`.
-- Never load claude.ai or chatgpt.com, or sign in to either, from a test, a script or a
-  branch build. [The session machine](#the-session-machine) and
+  `~/Library/LaunchAgents`, and never run `agy remote-control`, which installs a service that
+  keeps its own copy of the login.
+- Never load claude.ai, chatgpt.com or antigravity.google, or sign in to any of them or to a
+  Google account, from a test, a script or a branch build.
+  [The session machine](#the-session-machine) and
   [the Linux session machines](#the-linux-session-machines) are the exceptions.
 - Never read, copy or delete anything under `~/Library/WebKit/com.usepitboard.Pitboard`,
   where the account windows keep real sign-ins.
@@ -99,7 +117,8 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
 
 - Never write to, overwrite or delete a Credential Manager item that holds a real login:
   `Claude Code-credentials`, every `Claude Code-credentials-<hash>` and each piece of them,
-  Codex's `cli|*` and `secrets|*` targets, and anything under `Codex MCP Credentials`.
+  Codex's `cli|*` and `secrets|*` targets, anything under `Codex MCP Credentials`, and
+  Antigravity's `gemini:antigravity` and every other `gemini:*` target.
   [The session machine](#the-session-machine) is the exception.
 - Never use `cmdkey /delete`, `vaultcmd` or PowerShell's credential modules on those names.
   Tests write only `pitboard-citest-*` items or the slot hashed from their own folder.
@@ -108,8 +127,9 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
   sign-in folder, and their pieces.
 - Never print what a Credential Manager item holds, from a test, `doctor` or the probe.
 - Never read, copy, rewrite or delete `%USERPROFILE%\.claude`, `%USERPROFILE%\.claude.json`,
-  `%USERPROFILE%\.codex`, `%ProgramData%\OpenAI\Codex`, `C:\Program Files\ClaudeCode`, or
-  the `%LOCALAPPDATA%\Pitboard` of an account that holds real logins.
+  `%USERPROFILE%\.codex`, `%USERPROFILE%\.gemini`, `%ProgramData%\OpenAI\Codex`,
+  `C:\Program Files\ClaudeCode`, `%APPDATA%\Antigravity IDE`, `%LOCALAPPDATA%\agy`, or the
+  `%LOCALAPPDATA%\Pitboard` of an account that holds real logins.
   [The session machine](#the-session-machine) is the exception.
 - Never read, list, write or delete anything under `%APPDATA%\Claude`, `%APPDATA%\Claude-3p`
   or `%LOCALAPPDATA%\AnthropicClaude` from a test, a script or the probe. Claude Desktop keeps
@@ -207,9 +227,9 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
   otherwise, runs only on a runner and deletes the item by name in the same row. Each
   throwaway user runs `credman-names --leak-check` before its password changes or it is
   removed.
-- Never run `claude.exe` or `codex.exe` to read a fact. Read the build as bytes on a Mac or
-  Linux, as `pitboard-conformance` does. [The session machine](#the-session-machine) runs them
-  only for what no reading of a build settles.
+- Never run `claude.exe`, `codex.exe` or `agy.exe` to read a fact. Read the build as bytes on
+  a Mac or Linux, as `pitboard-conformance` does. [The session machine](#the-session-machine)
+  runs them only for what no reading of a build settles.
 - Never measure a running tool on a Windows machine that holds logins. Use one kept for it,
   with throwaway accounts and scratch homes, or [the session machine](#the-session-machine).
 - Never trust a test certificate on a machine, or register a sparse package signed with one,
@@ -270,7 +290,7 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
 - On a machine that holds logins, a container mounts the working tree and, read only,
   `~/.cargo/registry`, and nothing else of the machine: never a home, `/run/user`, or a D-Bus,
   Wayland or X11 socket.
-- Never run `claude` or `codex` to read a fact. Read the build as bytes, as
+- Never run `claude`, `codex` or `agy` to read a fact. Read the build as bytes, as
   `pitboard-conformance` does. [The Linux session machines](#the-linux-session-machines) run
   them only for what no reading of a build settles.
 - Never measure a running tool on a Linux machine that holds logins. Use
@@ -309,12 +329,13 @@ a mistake here can sign someone out of a paid account. These rules apply to peop
 ### The session machine
 
 The session machine is a Windows 11 for Arm virtual machine on the owner's Mac that holds
-throwaway Windows, Claude and ChatGPT accounts and nothing else. It measures what no runner
-can, and is the one exception to the rules that point here. In its throwaway accounts, to be
-measured: the session bundle's MSI installs into `%LOCALAPPDATA%\Programs` and puts `bin` on
-the user `PATH`, the app starts from Start and at sign-in, Pitboard starts Claude Code's and
-Codex's sign-ins, and Pitboard, `claude`, `claude auth login` and `codex` read and write the
-accounts' own homes and Credential Manager items.
+throwaway Windows, Claude, ChatGPT and Google accounts and nothing else. It measures what no
+runner can, and is the one exception to the rules that point here. In its throwaway accounts,
+to be measured: the session bundle's MSI installs into `%LOCALAPPDATA%\Programs` and puts
+`bin` on the user `PATH`, the app starts from Start and at sign-in, Pitboard starts Claude
+Code's, Codex's and Antigravity's sign-ins, and Pitboard, `claude`, `claude auth login`,
+`codex`, `agy`, the Antigravity App and the Antigravity IDE read and write the accounts' own
+homes and Credential Manager items.
 
 The Windows 10 session machine is an x64 PC kept for testing, with Windows 10 22H2 installed
 fresh from Microsoft's own media, that holds the same and nothing else. It measures, with the
@@ -331,8 +352,8 @@ and it is an exception wherever the session machine is.
 - Never run the session on a machine or an account that has ever held a real login, or over
   RDP or OpenSSH. Only the owner signs in, by hand, at the console. It ends with the revert the
   owner chose.
-- Never sign in to the session's throwaway Claude or ChatGPT accounts from a machine or browser
-  profile that holds a real login.
+- Never sign in to the session's throwaway Claude, ChatGPT or Google accounts from a machine or
+  browser profile that holds a real login.
 - Record names, attributes, byte lengths, timings and error codes only, never a token, a blob,
   a user name, a SID or the MachineGuid. Never copy a Process Monitor log, a debug log, a
   screenshot or `doctor --json` output off the session machine.
@@ -343,12 +364,13 @@ and it is an exception wherever the session machine is.
 
 The Linux session machines are four arm64 virtual machines in OSMates on the owner's Mac:
 Fedora with GNOME, Fedora with KDE Plasma, Ubuntu 26.04 and Debian 13. Each holds throwaway
-Linux, Claude and ChatGPT accounts and nothing else. They measure what no runner or container
-can, and are the one exception to the rules that point here. In their throwaway accounts, to be
-measured: the session bundle's packages install, the app starts from the launcher, at sign-in,
-by D-Bus activation and from a link, and Pitboard installs its units and starts Claude Code's
-and Codex's sign-ins. There Pitboard, `claude`, `claude auth login`, `codex` and the ChatGPT
-app read and write the accounts' own homes and Secret Service items.
+Linux, Claude, ChatGPT and Google accounts and nothing else. They measure what no runner or
+container can, and are the one exception to the rules that point here. In their throwaway
+accounts, to be measured: the session bundle's packages install, the app starts from the
+launcher, at sign-in, by D-Bus activation and from a link, and Pitboard installs its units and
+starts Claude Code's, Codex's and Antigravity's sign-ins. There Pitboard, `claude`,
+`claude auth login`, `codex`, the ChatGPT app, `agy` and the Antigravity IDE read and write the
+accounts' own homes and Secret Service items.
 
 - The Linux session bundle is built only by `linux-facts.yml`'s `session` job, which only the
   owner dispatches, on the branch that holds `Release <version>`, its draft pull request's
@@ -360,8 +382,8 @@ app read and write the accounts' own homes and Secret Service items.
 - Never run a session on a machine or an account that has ever held a real login, or over SSH
   or a remote desktop. Only the owner signs in, by hand, at the console. A session ends with
   the revert the owner chose, and its machine stopped: only one runs at a time.
-- Never sign in to the sessions' throwaway Claude or ChatGPT accounts from a machine or browser
-  profile that holds a real login.
+- Never sign in to the sessions' throwaway Claude, ChatGPT or Google accounts from a machine or
+  browser profile that holds a real login.
 - Record names, attributes, byte lengths, timings and error codes only, never a token, an
   item's secret, a user name, a host name or `/etc/machine-id`. Never copy a journal, a
   `dbus-monitor` capture, a debug log, a screenshot or `doctor --json` output off a machine.

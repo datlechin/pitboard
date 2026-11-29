@@ -249,6 +249,7 @@ pub(crate) enum Detail {
         workspace_id: Option<String>,
     },
     Desktop {},
+    Agy {},
 }
 
 /// Claude Code's own extras, for a caller that has already established it is holding a
@@ -367,6 +368,7 @@ impl Account {
             Detail::Claude { .. } => ProviderId::Claude,
             Detail::Codex { .. } => ProviderId::Codex,
             Detail::Desktop {} => ProviderId::Desktop,
+            Detail::Agy {} => ProviderId::Agy,
         }
     }
 
@@ -380,7 +382,7 @@ impl Account {
                     organization_uuid, ..
                 } => organization_uuid.clone(),
                 Detail::Codex { workspace_id, .. } => workspace_id.clone().unwrap_or_default(),
-                Detail::Desktop {} => String::new(),
+                Detail::Desktop {} | Detail::Agy {} => String::new(),
             },
         }
     }
@@ -402,6 +404,8 @@ impl Account {
                 Detail::Codex { .. } => true,
                 // One claude.ai session covers the person's organisations.
                 Detail::Desktop {} => true,
+                // A Google account is its email.
+                Detail::Agy {} => true,
             }
     }
 
@@ -415,7 +419,7 @@ impl Account {
                 organization_uuid,
                 oauth_account,
             }),
-            Detail::Codex { .. } | Detail::Desktop {} => None,
+            Detail::Codex { .. } | Detail::Desktop {} | Detail::Agy {} => None,
         }
     }
 }
@@ -476,6 +480,11 @@ pub struct State {
     /// find them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) vault: Option<Vault>,
+    /// When the person went on past each tool's terms, by the tool's code: Antigravity's, shown
+    /// before its first account is added. An older Pitboard drops this on its next save, and
+    /// the terms are only shown again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) terms_read: BTreeMap<String, i64>,
 }
 
 impl Default for State {
@@ -495,6 +504,7 @@ impl Default for State {
             aside: Vec::new(),
             awaiting: BTreeMap::new(),
             vault: None,
+            terms_read: BTreeMap::new(),
         }
     }
 }
@@ -983,6 +993,8 @@ pub(crate) fn identity_id(provider: ProviderId, identity: &Identity) -> String {
         ProviderId::Claude => format!("{}_{}", identity.account_uuid, identity.organization_uuid),
         ProviderId::Codex => identity.account_uuid.clone(),
         ProviderId::Desktop => format!("desktop_{}", identity.account_uuid),
+        // An email, which is no name for a park or a readings file: a handle on it instead.
+        ProviderId::Agy => format!("agy_{}", crate::store::fingerprint(&identity.account_uuid)),
     }
 }
 

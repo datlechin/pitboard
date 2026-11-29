@@ -541,6 +541,15 @@ impl Stage {
                     access,
                 }
             }
+            // agy asks Google itself, and nobody renews it for Pitboard.
+            ProviderId::Agy => {
+                let access = format!("{}-access-{n}", person.id);
+                let document = pitboard_core::testing::agy_login(&person.email, &access, &refresh);
+                Login {
+                    document: document.to_string(),
+                    access,
+                }
+            }
             // Claude Code's, and its shape for any tool the fixture has none of its own for.
             _ => {
                 let access = format!("{}-access-{n}", person.id);

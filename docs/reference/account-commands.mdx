@@ -92,8 +92,9 @@ Usage: pitboard enroll [OPTIONS] <LABEL>
 
 | Argument or option | Description |
 | --- | --- |
-| `<LABEL>` | The account's label: `work` for Claude Code, `codex/work` for Codex, and on macOS `desktop/work` for Claude Desktop |
+| `<LABEL>` | The account's label: `work` for Claude Code, `codex/work` for Codex, `agy/work` for Antigravity, and on macOS `desktop/work` for Claude Desktop |
 | `--sign-in` | Sign in to the account before enrolling it |
+| `-y`, `--yes` | Do not ask about Google's terms before a first Antigravity account; needed without a terminal or with `--json` |
 
 Without `--sign-in`, `enroll` records the account the tool is signed in to. It parks nothing: [Parked logins](/concepts/switching#parked-logins) says why.
 

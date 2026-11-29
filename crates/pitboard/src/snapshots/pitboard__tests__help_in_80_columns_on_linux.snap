@@ -88,6 +88,8 @@ Options:
       --json     Print JSON instead of text
       --sign-in  Sign in to another account first, through the tool's own
                  sign-in
+  -y, --yes      Do not ask about Google's terms before a first Antigravity
+                 account; needed without a terminal or with `--json`
   -h, --help     Print help
 $ pitboard rename --help
 Change the label an account is enrolled under

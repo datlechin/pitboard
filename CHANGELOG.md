@@ -9,6 +9,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Pitboard switches Antigravity between your own Google accounts on macOS, Windows and Linux:
+  the Antigravity app, its IDE and `agy` share one login. It adds an account through `agy`'s
+  own sign-in, shows what each account has left by running `agy`, and switches only while
+  none of Antigravity runs. On macOS the app offers to quit the Antigravity app first.
+  Pitboard never switches Antigravity by itself and sends Google nothing itself. Before your
+  first Antigravity account, it shows Google's terms; `pitboard enroll --yes` goes on past
+  them.
+
 - On macOS, after a Codex switch, Restart App Server in the switch notice restarts Codex's
   background app server on the account you switched to, after asking.
 - Where two or more accounts need a sign-in, the app tells you once and Sign In to All signs in

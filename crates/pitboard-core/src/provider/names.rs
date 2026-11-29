@@ -1,5 +1,10 @@
 // Over-broad on purpose: what a test and CI's leak check refuse, and which of Codex's items
 // doctor counts by name; never what Pitboard reads a login from.
+//
+// Antigravity's App, CLI and IDE keep one login under go-keyring's service `gemini`, user
+// `antigravity` (agy 1.5.19, App 2.36.0, IDE 2.8.0, read as bytes): an item of that service on
+// macOS and Linux, the target `gemini:antigravity` on Windows. Every item of the service is
+// refused, whatever its user, and so is Pitboard's own spelling of a target, `<service>/<user>`.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {
@@ -7,6 +12,7 @@ pub enum Family {
     CodexCli,
     CodexSecrets,
     CodexMcp,
+    Antigravity,
 }
 
 impl Family {
@@ -16,6 +22,7 @@ impl Family {
             Family::CodexCli => "codex_cli",
             Family::CodexSecrets => "codex_secrets",
             Family::CodexMcp => "codex_mcp_credentials",
+            Family::Antigravity => "antigravity_login",
         }
     }
 }
@@ -29,6 +36,9 @@ pub fn family(name: &str) -> Option<Family> {
     // keyring-rs names a Windows target `<user>.<service>`, so the MCP store's name may come last.
     let mcp =
         lower.starts_with("codex mcp credentials") || lower.ends_with(".codex mcp credentials");
+    let antigravity = lower
+        .strip_prefix("gemini")
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with([':', '/']));
     if lower.starts_with("claude code") && lower.contains("-credentials") {
         Some(Family::ClaudeCode)
     } else if mcp {
@@ -37,6 +47,8 @@ pub fn family(name: &str) -> Option<Family> {
         Some(Family::CodexCli)
     } else if lower.starts_with("secrets|") {
         Some(Family::CodexSecrets)
+    } else if antigravity {
+        Some(Family::Antigravity)
     } else {
         None
     }
@@ -143,6 +155,22 @@ mod tests {
     }
 
     #[test]
+    fn every_name_antigravitys_login_is_kept_under_is_antigravitys() {
+        for name in [
+            "gemini",
+            "GEMINI",
+            "gemini:antigravity",
+            "Gemini:Antigravity",
+            "gemini:jetski-cli",
+            "gemini/antigravity",
+            "LegacyGeneric:target=gemini:antigravity",
+        ] {
+            assert_eq!(family(name), Some(Family::Antigravity), "{name}");
+            assert!(refusal(name, &[]).is_some(), "{name}");
+        }
+    }
+
+    #[test]
     fn everybody_elses_names_are_no_family() {
         for name in [
             "GitHub - https://github.com",
@@ -151,6 +179,9 @@ mod tests {
             "Claude something else",
             "my cli| thing",
             "pitboard-park-0a1b2c3d-1",
+            "gemini-cli-oauth",
+            "geminiextension",
+            "antigravity",
         ] {
             assert_eq!(family(name), None, "{name}");
         }

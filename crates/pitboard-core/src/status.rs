@@ -138,9 +138,11 @@ impl Stale {
     pub(crate) fn explanation_for(self, provider: ProviderId, program: &str) -> Option<String> {
         // A sentence per tool rather than one assembled at run time, so every word a person
         // reads is here to be read, and Claude Code's are exactly what they always were.
-        let per_tool = |claude: &str, codex: &str| match provider {
+        // Antigravity's numbers are agy's, which asks Google; Pitboard asks nobody for them.
+        let per_tool = |claude: &str, codex: &str, agy: &str| match provider {
             ProviderId::Claude => Some(claude.to_owned()),
             ProviderId::Codex => Some(codex.to_owned()),
+            ProviderId::Agy => Some(agy.to_owned()),
             // No service is asked for it, so no service's answer is said of it.
             ProviderId::Desktop => None,
         };
@@ -150,18 +152,21 @@ impl Stale {
             Stale::LoginUnreadable => per_tool(
                 "Claude Code's login could not be read; run `pitboard doctor`",
                 "Codex's login could not be read; run `pitboard doctor`",
+                "Antigravity's login could not be read; run `pitboard doctor`",
             ),
             Stale::LoginUnusable => per_tool(
                 "Claude Code's login is not one Pitboard can park or switch; run `pitboard doctor`",
                 "Codex's login is not one Pitboard can park or switch; run `pitboard doctor`",
+                "Antigravity's login is not one Pitboard can park or switch; run `pitboard doctor`",
             ),
             Stale::SessionExpired => per_tool(
                 &format!("Claude Code's session has expired; `{program}` renews it"),
                 &format!("Codex's session has expired; `{program}` renews it"),
+                &format!("Antigravity's session has expired; `{program}` renews it"),
             ),
             Stale::ParkedAccessExpired | Stale::NothingParked => None,
             Stale::LoginReplaced => said(match provider {
-                ProviderId::Claude | ProviderId::Codex => {
+                ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => {
                     "its login was replaced by a sign-in outside Pitboard; sign in again"
                 }
                 ProviderId::Desktop => {
@@ -172,26 +177,32 @@ impl Stale {
             Stale::RateLimited => per_tool(
                 "Anthropic is rate limiting usage checks",
                 "OpenAI is rate limiting usage checks",
+                "Google is rate limiting agy's usage checks",
             ),
             Stale::Unreachable => per_tool(
                 "Anthropic could not be reached",
                 "OpenAI could not be reached",
+                "agy could not reach Google",
             ),
             Stale::ServerError => per_tool(
                 "Anthropic answered with an error; try again later",
                 "OpenAI answered with an error; try again later",
+                "Google answered agy with an error; try again later",
             ),
             Stale::Refused => per_tool(
                 "Anthropic refused to answer for this login",
                 "OpenAI refused to answer for this login",
+                "Google refused to answer agy for this login",
             ),
             Stale::OnHold => per_tool(
                 "Anthropic has put this account on hold",
                 "OpenAI has put this account on hold",
+                "Google has put this account on hold",
             ),
             Stale::AnswerNotUnderstood => per_tool(
                 "Anthropic's answer was not understood",
                 "OpenAI's answer was not understood",
+                "agy's answer was not understood",
             ),
             Stale::LoginRefused => said("its parked login is no longer accepted; sign in again"),
             // Not worth a word: it is the ordinary state of a number that is
@@ -201,6 +212,7 @@ impl Stale {
             Stale::NotAsked => per_tool(
                 "read without asking Anthropic",
                 "read without asking OpenAI",
+                "read without running agy",
             ),
             Stale::NoUsage => said("Pitboard reads no usage for Claude Desktop"),
         }
@@ -505,12 +517,9 @@ fn parked_document(
     }
 }
 
-// An app's login: no store is read and no service asked, and its row says when it was read.
+// No service is asked about the login, so its row says when it was read.
 fn asks_nobody(which: ProviderId) -> bool {
-    match crate::provider::of(which) {
-        LoginKind::Document(_) => false,
-        LoginKind::Folder(_) => true,
-    }
+    which.asks() == crate::provider::Asks::Nobody
 }
 
 /// Which slot this machine's `claude` would read right now.

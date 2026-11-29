@@ -41,6 +41,7 @@ pub(crate) mod renew;
 mod restart;
 mod settle;
 mod stow;
+pub(crate) mod terms;
 #[cfg(test)]
 mod two_tools;
 mod uninstall;
@@ -366,11 +367,31 @@ enum OnRefusal {
     Replace,
 }
 
+/// Whether the login of `tool` may move now: refused while a process that would write its own
+/// back runs, and while whether one does cannot be told.
+pub(crate) fn unheld(ctx: &Context, tool: &dyn Provider) -> Result<()> {
+    let Some(held) = tool.held_by() else {
+        return Ok(());
+    };
+    match crate::quiet::open(ctx, |one, _| (held.holds)(ctx.os, one)) {
+        crate::quiet::Open::No => Ok(()),
+        crate::quiet::Open::Yes(listed) => Err(Error::LoginHeld {
+            tool: tool.id(),
+            holding: crate::quiet::named(&listed),
+        }),
+        crate::quiet::Open::Unknown(why) => Err(Error::AppStateUnknown {
+            app: tool.id().name(),
+            why,
+        }),
+    }
+}
+
 fn switch_as(settled: Settled, key: &Key, refused: OnRefusal) -> Result<(Outcome, Vec<Warning>)> {
     let tool = match provider::of(key.provider) {
         LoginKind::Document(tool) => tool,
         LoginKind::Folder(app) => return folder::switch(settled, key, app),
     };
+    unheld(&settled.ctx, tool)?;
     let Settled {
         _exclusive,
         mut state,
@@ -1139,6 +1160,29 @@ pub(crate) fn still_holding(ctx: &Context, which: ProviderId) -> StillHolding {
             };
         }
     };
+    // One that waits for its holders to close says them from the one list its refusal reads.
+    if let Some(held) = tool.held_by() {
+        return match crate::quiet::open(ctx, |one, _| (held.holds)(ctx.os, one)) {
+            crate::quiet::Open::No => StillHolding::Nothing,
+            crate::quiet::Open::Unknown(_) => StillHolding::Unknown,
+            crate::quiet::Open::Yes(listed) => {
+                let processes: Vec<crate::host::Process> = listed
+                    .iter()
+                    .map(|one| crate::host::Process {
+                        pid: one.pid,
+                        path: one.path.clone(),
+                        package: one.package.clone(),
+                    })
+                    .collect();
+                StillHolding::These(holder::classify(
+                    &processes,
+                    held.holders,
+                    which.program(),
+                    &[],
+                ))
+            }
+        };
+    }
     let provider::Adoption::RestartRequired { program, holders } = tool.adoption(None) else {
         return StillHolding::Nothing;
     };

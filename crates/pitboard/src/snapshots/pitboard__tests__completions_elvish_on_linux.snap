@@ -64,6 +64,8 @@ set edit:completion:arg-completer[pitboard] = {|@words|
         }
         &'pitboard;enroll'= {
             cand --sign-in 'Sign in to another account first, through the tool''s own sign-in'
+            cand -y 'Do not ask about Google''s terms before a first Antigravity account; needed without a terminal or with `--json`'
+            cand --yes 'Do not ask about Google''s terms before a first Antigravity account; needed without a terminal or with `--json`'
             cand --json 'Print JSON instead of text'
             cand -h 'Print help'
             cand --help 'Print help'

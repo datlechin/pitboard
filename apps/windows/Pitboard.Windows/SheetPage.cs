@@ -57,9 +57,25 @@ public abstract record SheetPage
         // Null where Pitboard found the tool.
         public Missing? NotFound(Tool tool) => Chosen(tool)?.Missing;
 
-        // Null while Sign in cannot be pressed. A new account is named once it is added.
-        public Intent? Start(Tool tool) =>
-            !Text.Saving && !Running && NotFound(tool) is null ? PitboardModelMethods.CheckName(Sheet, tool, "").Intent : null;
+        // Its maker's terms, read before its first account; null once read, and for every other tool.
+        public Terms? TermsOf(Tool tool) => Chosen(tool)?.Terms;
+
+        // Null while Sign in cannot be pressed. A new account is named once it is added. Past a tool maker's
+        // terms the button continues, which keeps them read and goes on.
+        public Intent? Start(Tool tool)
+        {
+            if (Text.Saving || Running || NotFound(tool) is not null)
+            {
+                return null;
+            }
+
+            if (TermsOf(tool) is { } terms)
+            {
+                return terms.Accept.Enabled ? terms.Accept.Intent : null;
+            }
+
+            return PitboardModelMethods.CheckName(Sheet, tool, "").Intent;
+        }
 
         private SheetTool? Chosen(Tool tool) => Text.Tools.FirstOrDefault(offered => offered.Tool == tool);
     }

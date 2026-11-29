@@ -2669,3 +2669,53 @@ fn a_cancel_stops_sign_in_to_all_even_once_its_sign_in_has_finished() {
     assert_eq!(model.state.sheet, None);
     assert_eq!(model.state.sign_in_all, None);
 }
+
+// Google's terms come before a first Antigravity account: nothing signs in to a new one or adds
+// the one signed in until Continue, which keeps them for the whole home and goes on with what
+// waited for them.
+#[test]
+fn nothing_adds_an_antigravity_account_before_its_terms_are_read() {
+    use super::state::AfterTerms;
+    for (asked, then) in [
+        (sign_in(Tool::Agy, None), AfterTerms::SignIn),
+        (Intent::Enrol { tool: Tool::Agy }, AfterTerms::Enrol),
+    ] {
+        let mut model = Hand::new();
+        let mut machine = Stub::reading(Ok(status(Vec::new())));
+        machine.found = vec![claude_code(), ProviderId::Agy];
+        machine.terms_due = vec![ProviderId::Agy];
+        put_up(&mut model, &mut machine, add(None));
+        assert!(model.state.terms_due.contains(&ProviderId::Agy));
+
+        let jobs = model.send(asked.clone());
+        assert!(jobs.is_empty(), "{asked:?} waits for the terms: {jobs:?}");
+        assert_eq!(model.state.sheet, Some(add(Some(Tool::Agy))));
+        assert!(machine.signed_in.is_empty() && machine.enrolled.is_empty());
+
+        let jobs = model.send(Intent::ReadTerms { tool: Tool::Agy });
+        assert!(
+            matches!(&jobs[..], [Job::ReadTerms { tool: ProviderId::Agy, then: t }] if *t == then),
+            "{jobs:?}"
+        );
+        model.run(&mut machine);
+        assert_eq!(machine.terms_read, [ProviderId::Agy]);
+        assert!(!model.state.terms_due.contains(&ProviderId::Agy));
+        match then {
+            AfterTerms::SignIn => assert_eq!(machine.signed_in, ["agy/"]),
+            AfterTerms::Enrol => assert_eq!(machine.enrolled.len(), 1, "{asked:?}"),
+        }
+    }
+}
+
+// Once read, or for any other tool, nothing waits.
+#[test]
+fn terms_read_once_or_none_to_read_hold_nothing_up() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(Vec::new())));
+    machine.found = vec![claude_code(), ProviderId::Agy];
+    put_up(&mut model, &mut machine, add(None));
+    let jobs = model.send(sign_in(Tool::Agy, None));
+    assert!(matches!(&jobs[..], [Job::SignIn { .. }]), "{jobs:?}");
+    let jobs = model.send(Intent::ReadTerms { tool: Tool::Agy });
+    assert!(jobs.is_empty(), "nothing due, nothing kept: {jobs:?}");
+}

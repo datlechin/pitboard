@@ -404,6 +404,27 @@ pub const TERMS_MAY_COVER_THIS: &str =
 pub const IS_THIS_ALLOWED_URL: &str =
     "https://docs.usepitboard.com/concepts/limits#is-this-allowed";
 
+// Google's own pages on what Antigravity's terms allow, read on 28 November 2026.
+pub const ANTIGRAVITY_TERMS_URL: &str = "https://antigravity.google/terms";
+pub const ANTIGRAVITY_FAQ_URL: &str = "https://antigravity.google/docs/faq/";
+
+/// What the command line asks before the first account of a tool whose maker restricts using
+/// its login with other software, `None` for every other tool. Google's own words, read on 28
+/// November 2026: its terms forbid "third party software, tools, or services to access the
+/// Service", and its FAQ does not support "automating account rotation".
+pub fn terms_question(tool: crate::provider::ProviderId) -> Option<String> {
+    let [terms, faq] = tool.terms() else {
+        return None;
+    };
+    Some(format!(
+        "Google's terms forbid using other software to access {name}, and its FAQ does not \
+         support automating a switch between accounts. Pitboard moves {name}'s login on this \
+         machine only when you ask, and sends Google nothing itself; it cannot say whether \
+         Google allows that. Read them first: {terms} and {faq}\nAdd an {name} account? [y/N] ",
+        name = tool.name()
+    ))
+}
+
 pub(crate) fn past_credential_manager(bytes: usize, limit: usize) -> String {
     format!("{bytes} bytes, past the {limit} Claude Code keeps in Credential Manager")
 }
@@ -684,6 +705,8 @@ pub(crate) fn login(tool: crate::provider::ProviderId, email: &str, shares_email
         // Nobody tells Pitboard a Claude Desktop account's email.
         ProviderId::Desktop if email.is_empty() => return "another Claude Desktop account".into(),
         ProviderId::Desktop => "account",
+        // A Google account is its email, so no two of them share one.
+        ProviderId::Agy => "account",
     };
     if !shares_email {
         return email.to_owned();
@@ -756,6 +779,8 @@ pub(crate) fn sign_in_yourself(
         ProviderId::Claude => format!("Run `{program}`"),
         ProviderId::Codex => format!("Run `{program} login`"),
         ProviderId::Desktop => "Open Claude".into(),
+        // agy signs in as it starts when it holds no login.
+        ProviderId::Agy => format!("Run `{program}`"),
     };
     starting(&said, starts)
 }
@@ -764,7 +789,7 @@ pub(crate) fn sign_in_yourself(
 pub(crate) fn run_it(tool: crate::provider::ProviderId, program: &str, starts: bool) -> String {
     use crate::provider::ProviderId;
     let said = match tool {
-        ProviderId::Claude | ProviderId::Codex => format!("Run `{program}`"),
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!("Run `{program}`"),
         ProviderId::Desktop => "Open Claude".into(),
     };
     starting(&said, starts)
@@ -777,6 +802,7 @@ pub(crate) fn pointing_where_it_did(tool: crate::provider::ProviderId) -> String
         ProviderId::Claude => "Run Pitboard with CLAUDE_CONFIG_DIR pointing where it did",
         ProviderId::Codex => "Run Pitboard with CODEX_HOME pointing where it did",
         ProviderId::Desktop => "Run Pitboard as the account whose Claude that is",
+        ProviderId::Agy => "Run Pitboard with HOME pointing where it did",
     }
     .into()
 }
@@ -799,7 +825,7 @@ pub(crate) fn nothing_signed_in(
 ) -> String {
     use crate::provider::ProviderId;
     match tool {
-        ProviderId::Claude | ProviderId::Codex => format!(
+        ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
             "nothing is signed in to {} right now. {}, sign in, then try again.",
             tool.name(),
             sign_in_yourself(tool, program, true)
@@ -1059,7 +1085,7 @@ pub(crate) fn restricted_way_out(tool: crate::provider::ProviderId) -> &'static 
             "Switch to an account of an organisation the setting names; only whoever manages \
              this computer can change it."
         }
-        ProviderId::Codex | ProviderId::Desktop => {
+        ProviderId::Codex | ProviderId::Desktop | ProviderId::Agy => {
             "Switch to an account the setting allows, or change the setting."
         }
     }
@@ -1187,7 +1213,7 @@ pub fn enrolled_lines(
     use crate::provider::ProviderId;
     use crate::switch::Enrolled;
     let in_its_app = match (tool, enrolled) {
-        (ProviderId::Claude | ProviderId::Codex, _) => None,
+        (ProviderId::Claude | ProviderId::Codex | ProviderId::Agy, _) => None,
         (ProviderId::Desktop, Enrolled::Current { .. }) => Some(format!(
             "Enrolled {name}, the account Claude is signed in to now. Check that Claude shows \
              that account: Pitboard cannot ask claude.ai whose it is.\nAdd another: pitboard \
@@ -1237,7 +1263,7 @@ pub fn enrolled_lines(
 pub fn forget_question(tool: Option<crate::provider::ProviderId>, label: &str) -> String {
     use crate::provider::ProviderId;
     match tool {
-        None | Some(ProviderId::Claude | ProviderId::Codex) => format!(
+        None | Some(ProviderId::Claude | ProviderId::Codex | ProviderId::Agy) => format!(
             "Forget {label} and delete its parked login? Adding it again needs a browser \
              sign-in. [y/N] "
         ),
@@ -1453,7 +1479,24 @@ pub(crate) fn names_what_linux_has_not(said: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
+
     use super::*;
+
+    // Google's own pages, and what Pitboard does and does not do, before the y/N.
+    #[test]
+    fn only_antigravity_asks_about_its_makers_terms() {
+        use crate::provider::ProviderId;
+        for tool in [ProviderId::Claude, ProviderId::Codex, ProviderId::Desktop] {
+            assert_eq!(terms_question(tool), None, "{tool}");
+        }
+        let asked = terms_question(ProviderId::Agy).expect("asked");
+        assert!(asked.contains(ANTIGRAVITY_TERMS_URL) && asked.contains(ANTIGRAVITY_FAQ_URL));
+        assert!(asked.contains("sends Google nothing itself"), "{asked}");
+        assert!(
+            asked.ends_with("Add an Antigravity account? [y/N] "),
+            "{asked}"
+        );
+    }
 
     #[test]
     fn a_figure_is_rounded_to_the_nearest_whole_percent() {

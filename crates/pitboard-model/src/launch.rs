@@ -1253,6 +1253,18 @@ impl AppCore {
         )
     }
 
+    /// Whether `tool`'s terms are still to be read before its first account is added. Asked
+    /// again where nothing may be read here, so nothing is added past them unread.
+    pub(crate) fn terms_due(&self, tool: ProviderId) -> bool {
+        self.readable()
+            .map_or(!tool.terms().is_empty(), |made| made.core.terms_due(tool))
+    }
+
+    /// That the person read `tool`'s terms and went on, for the whole home.
+    pub(crate) fn terms_read(&self, tool: ProviderId) -> Result<(), PitboardError> {
+        changed(self.front, self.core().core.terms_read(tool), |_, _| ())
+    }
+
     pub(crate) fn rename(&self, account: &Key, to: &str) -> Result<(), PitboardError> {
         changed(
             self.front,

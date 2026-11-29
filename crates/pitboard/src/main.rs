@@ -149,6 +149,10 @@ enum Command {
         /// Sign in to another account first, through the tool's own sign-in
         #[arg(long)]
         sign_in: bool,
+        /// Do not ask about Google's terms before a first Antigravity account; needed without a
+        /// terminal or with `--json`
+        #[arg(short = 'y', long)]
+        yes: bool,
     },
     /// Change the label an account is enrolled under
     Rename {
@@ -1273,6 +1277,28 @@ impl Confirm {
     }
 }
 
+/// Whether enrolling `label` goes on: asked first, and kept, where its tool's maker restricts
+/// using its login with other software and no account of it is enrolled yet.
+fn terms_read(pitboard: &Pitboard, label: &str, confirm: Confirm) -> Result<bool, Error> {
+    let Ok(chosen) = pitboard_core::label::choose(label) else {
+        return Ok(true);
+    };
+    let tool = chosen.provider;
+    let Some(question) = pitboard_core::words::terms_question(tool) else {
+        return Ok(true);
+    };
+    if !pitboard.terms_due(tool) {
+        return Ok(true);
+    }
+    if !confirm.ask("enroll", &question)? {
+        return Ok(false);
+    }
+    pitboard
+        .terms_read(tool)
+        .map(|_| true)
+        .map_err(|failed| failed.error)
+}
+
 fn terminal() -> bool {
     std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
 }
@@ -1416,10 +1442,16 @@ fn main() -> ExitCode {
         Command::Watch { share, .. } => watch::once(&pitboard, share.policy()),
         Command::Enroll {
             label,
-            sign_in: true,
-        } => enroll_signing_in(&pitboard, &label),
-        Command::Enroll { label, .. } => {
-            enrolled(&pitboard, &label, pitboard.enroll_current(&label))
+            sign_in,
+            yes,
+        } => {
+            let confirm = Confirm::of(&pitboard, yes, cli.json, terminal());
+            match terms_read(&pitboard, &label, confirm) {
+                Ok(true) if sign_in => enroll_signing_in(&pitboard, &label),
+                Ok(true) => enrolled(&pitboard, &label, pitboard.enroll_current(&label)),
+                Ok(false) => return ExitCode::SUCCESS,
+                Err(refused) => Report::failed(Some("enroll"), refused),
+            }
         }
         Command::Use { label, yes } => {
             let confirm = Confirm::of(&pitboard, yes, cli.json, terminal());

@@ -55,6 +55,8 @@ _arguments "${_arguments_options[@]}" : \
 (enroll)
 _arguments "${_arguments_options[@]}" : \
 '--sign-in[Sign in to another account first, through the tool'\''s own sign-in]' \
+'-y[Do not ask about Google'\''s terms before a first Antigravity account; needed without a terminal or with \`--json\`]' \
+'--yes[Do not ask about Google'\''s terms before a first Antigravity account; needed without a terminal or with \`--json\`]' \
 '--json[Print JSON instead of text]' \
 '-h[Print help]' \
 '--help[Print help]' \

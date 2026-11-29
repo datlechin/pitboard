@@ -462,6 +462,38 @@ pub(crate) fn claude_desktop_on_windows(roaming: &[PathBuf], local: &[PathBuf]) 
         .collect()
 }
 
+// Antigravity's, which no test reads (AGENTS.md): `.gemini`, where its CLI and App keep their
+// token files and the App its data (agy 1.5.19, App 2.36.0), and the IDE's own folders, named
+// after its `product.json` (IDE 2.8.0: `nameShort` `Antigravity IDE`, `dataFolderName`
+// `.antigravity-ide`). The IDE's user data folder follows VS Code's rule, unmeasured: a guard
+// may refuse more than is there.
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn antigravity_in(home: &Path, os: Os) -> Vec<PathBuf> {
+    let mut places = vec![home.join(".gemini"), home.join(".antigravity-ide")];
+    match os {
+        Os::MacOs => places.extend([
+            home.join("Library/Application Support/Antigravity IDE"),
+            PathBuf::from("/Applications/Antigravity.app"),
+            PathBuf::from("/Applications/Antigravity IDE.app"),
+        ]),
+        Os::Linux => places.push(home.join(".config/Antigravity IDE")),
+        // Asked of the system, with the ones this process was started with.
+        Os::Windows => {}
+    }
+    places
+}
+
+// Antigravity's on Windows: the IDE's user data, and the folder `agy` is installed in
+// (getting-started page, read on 28 November 2026).
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn antigravity_on_windows(roaming: &[PathBuf], local: &[PathBuf]) -> Vec<PathBuf> {
+    roaming
+        .iter()
+        .map(|dir| dir.join("Antigravity IDE"))
+        .chain(local.iter().map(|dir| dir.join("agy")))
+        .collect()
+}
+
 // Where the Windows app's account windows keep their WebView2 sign-ins, each build its own.
 #[cfg(any(test, feature = "test-support"))]
 pub(crate) fn pitboard_app_on_windows(local: &[PathBuf]) -> Vec<PathBuf> {
@@ -506,6 +538,7 @@ pub(crate) fn real_login_places(
                 ctx.pitboard_home.clone(),
                 ctx.default_pitboard_home(),
             ];
+            places.extend(antigravity_in(&ctx.home, ctx.os));
             match ctx.os {
                 Os::MacOs => places.extend([
                     ctx.home.join("Library/Application Support/Claude"),
@@ -522,6 +555,7 @@ pub(crate) fn real_login_places(
             places
         })
         .chain(claude_desktop_on_windows(&roaming, &local))
+        .chain(antigravity_on_windows(&roaming, &local))
         .chain(pitboard_app_on_windows(&local))
         .filter(|place| place.is_absolute())
         .collect())
@@ -942,6 +976,12 @@ pub(crate) trait Host: Send + Sync + std::fmt::Debug {
     /// in. Deriving them here is how Claude Code's slot hashing came to live inside what
     /// claimed to be an operating-system abstraction.
     fn foreign_secrets(&self, ctx: &Context, account: &str) -> Option<Box<dyn RawStore>>;
+
+    /// The item go-keyring (`zalando/go-keyring`) keeps for another program under `user`, by
+    /// the service that program gives it: a keychain item on macOS, a Secret Service item on
+    /// Linux, a Credential Manager target `<service>:<user>` on Windows. `None` where this
+    /// system offers none to this process, and the program keeps its login in a file.
+    fn go_keyring(&self, ctx: &Context, user: &str) -> Option<Box<dyn RawStore>>;
 
     /// The single file at `path`, as a store.
     fn file(&self, path: PathBuf) -> Box<dyn RawStore>;
@@ -1504,6 +1544,50 @@ mod tests {
         ] {
             assert!(!refused(path.clone()), "{}", path.display());
         }
+    }
+
+    #[test]
+    fn antigravitys_folders_are_refused_on_every_system() {
+        let home = PathBuf::from("/p/home");
+        for os in [Os::MacOs, Os::Linux, Os::Windows] {
+            let places = antigravity_in(&home, os);
+            let refused = |path: PathBuf| places.iter().any(|place| lies_in(&path, place));
+            for path in [
+                home.join(".gemini/jetski-standalone-oauth-token"),
+                home.join(".gemini/antigravity-cli/antigravity-oauth-token"),
+                home.join(".GEMINI/cache/antigravity-keyring-unavailable"),
+                home.join(".antigravity-ide/extensions"),
+                home.clone(),
+            ] {
+                assert!(refused(path.clone()), "{os:?} {}", path.display());
+            }
+            for path in [home.join(".geminix"), home.join(".claude")] {
+                assert!(!refused(path.clone()), "{os:?} {}", path.display());
+            }
+        }
+        let mac = antigravity_in(&home, Os::MacOs);
+        for path in [
+            home.join("Library/Application Support/Antigravity IDE/User/globalStorage/state.vscdb"),
+            PathBuf::from("/Applications/Antigravity.app/Contents/Resources/bin/language_server"),
+            PathBuf::from("/Applications/Antigravity IDE.app"),
+        ] {
+            assert!(
+                mac.iter().any(|place| lies_in(&path, place)),
+                "{}",
+                path.display()
+            );
+        }
+        let (roaming, local) = (
+            PathBuf::from("/p/AppData/Roaming"),
+            PathBuf::from("/p/AppData/Local"),
+        );
+        let windows =
+            antigravity_on_windows(std::slice::from_ref(&roaming), std::slice::from_ref(&local));
+        let refused = |path: PathBuf| windows.iter().any(|place| lies_in(&path, place));
+        assert!(refused(roaming.join("antigravity ide").join("User")));
+        assert!(refused(local.join("AGY").join("bin").join("agy.exe")));
+        assert!(!refused(local.join("agyx")));
+        assert!(!refused(roaming.join("Antigravity")));
     }
 
     // Compared by component, so `Pitboard` and `Pitboard App` are never inside one another.

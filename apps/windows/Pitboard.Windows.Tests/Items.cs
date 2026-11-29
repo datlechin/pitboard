@@ -101,7 +101,7 @@ internal static class Items
         new(
             Tool: ToolOf(code), Code: code, Name: name,
             Message: $"Pitboard opens {name}’s sign-in in your browser, where you sign in to the account you’re adding.",
-            Confirm: "Sign in…", Missing: missing, Steps: []);
+            Confirm: "Sign in…", Missing: missing, Steps: [], Terms: null);
 
     public static Missing CodexCliMissing() =>
         new(

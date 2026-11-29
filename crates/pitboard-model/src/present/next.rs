@@ -56,8 +56,15 @@ pub(crate) fn of_failure(front: Front, code: Option<&str>, account: Option<&Key>
                 tool: key.provider.into(),
             },
         ),
-        // Pitboard asked ChatGPT to quit before a switch, and it stayed open.
+        // Pitboard asked ChatGPT to quit before a switch, and it stayed open; or something still
+        // holds Antigravity's sign-in, which the person closes.
         ("app_open", Some(key)) if key.provider != ProviderId::Desktop => act(
+            words::try_again(front),
+            Intent::SwitchTo {
+                account: key.clone().into(),
+            },
+        ),
+        ("login_held", Some(key)) => act(
             words::try_again(front),
             Intent::SwitchTo {
                 account: key.clone().into(),
@@ -165,13 +172,16 @@ fn error_section(code: &str, desktop: bool) -> Option<&'static str> {
         | "replace_failed"
         | "restart_failed"
         | "install_failed"
-        | "session_expired" => "switching",
+        | "session_expired"
+        | "login_held" => "switching",
         // The app's own: the sign-in it started ended under it.
         "sign_in_gone"
         | "claude_program_missing"
         | "codex_program_missing"
         | "claude_not_found"
         | "codex_not_found"
+        | "agy_program_missing"
+        | "agy_not_found"
         | "sign_in_incomplete"
         | "sign_in_not_isolated"
         | "sign_in_in_progress"
@@ -371,6 +381,22 @@ mod tests {
                 link: SetupLink {
                     title: words::learn_more(Front::MacMenuBar),
                     link: format!("{ERRORS}#claude-desktop"),
+                },
+            }
+        );
+        assert_eq!(
+            of_failure(
+                Front::Gnome,
+                Some("login_held"),
+                Some(&Key::new(ProviderId::Agy, "work"))
+            ),
+            NextStep::Act {
+                choice: Choice {
+                    title: words::try_again(Front::Gnome),
+                    intent: Intent::SwitchTo {
+                        account: AccountKey::new(Tool::Agy, "work")
+                    },
+                    enabled: true,
                 },
             }
         );

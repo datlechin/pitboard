@@ -102,6 +102,7 @@ pub(crate) mod park;
 pub(crate) mod pending;
 pub(crate) mod permit;
 pub(crate) mod proxy;
+pub(crate) mod quiet;
 pub(crate) mod sessions;
 /// The program the tests start in place of a tool, reached as `testing::stand_in`. Its own
 /// tests run with the core's.
@@ -159,6 +160,10 @@ pub mod testing {
         crate::context::variables()
     }
 
+    pub fn agy_login(email: &str, access: &str, refresh: &str) -> serde_json::Value {
+        crate::provider::agy::login_for_a_test(email, access, refresh)
+    }
+
     pub fn codex_login(
         account: &str,
         email: &str,
@@ -173,9 +178,10 @@ pub mod testing {
     pub fn holders(which: crate::provider::ProviderId) -> &'static [crate::holder::Holder] {
         use crate::provider::{Adoption, LoginKind};
         match crate::provider::of(which) {
-            LoginKind::Document(tool) => match tool.adoption(None) {
-                Adoption::RestartRequired { holders, .. } => holders,
-                _ => &[],
+            LoginKind::Document(tool) => match (tool.held_by(), tool.adoption(None)) {
+                (Some(held), _) => held.holders,
+                (None, Adoption::RestartRequired { holders, .. }) => holders,
+                (None, _) => &[],
             },
             LoginKind::Folder(app) => std::slice::from_ref(app.holder()),
         }

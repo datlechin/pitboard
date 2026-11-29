@@ -105,6 +105,7 @@ pub(super) fn judge_dormant(park: &ParkFact, now: i64) -> Option<Check> {
                 "dormant_account",
                 "codex_dormant_account",
                 "desktop_dormant_account",
+                "agy_dormant_account",
             ),
             format!("account {}", park.typed()),
             words::not_switched_to_for(dormant_for),
@@ -266,6 +267,7 @@ fn park_judged(
         "parked_login",
         "codex_parked_login",
         "desktop_parked_login",
+        "agy_parked_login",
     );
     let name = format!("account {}", fact.typed());
     let renew = words::sign_in_again(&fact.typed());

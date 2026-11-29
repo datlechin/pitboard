@@ -294,6 +294,12 @@ pub enum Intent {
     AbandonStuckSwitch,
     /// Somebody has read what giving up on an interrupted switch kept, and put it away.
     DismissAbandoned,
+    /// Somebody read the terms the Add sheet shows for `tool` before its first account,
+    /// Antigravity's, and pressed Continue: kept for the whole home, then the sign-in, or the
+    /// adding of the login in use, that waited for it goes on.
+    ReadTerms {
+        tool: Tool,
+    },
     /// A new account is added under a name from its email, which `Sheet::Name` offers to change.
     SignIn {
         tool: Tool,

@@ -16,7 +16,7 @@ use adw::subclass::prelude::*;
 use gtk::glib;
 use pitboard_model::{
     FailureText, Front, Intent, Missing, NextStep, RunningSignIn, Sheet, SheetText, SheetTool,
-    SigningInText, Snapshot, Tool,
+    SigningInText, Snapshot, Terms, Tool,
 };
 
 use crate::window::Host;
@@ -96,6 +96,12 @@ mod imp {
         pub(super) copy_link: TemplateChild<gtk::Button>,
         #[template_child]
         pub(super) open_link: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub(super) terms_list: TemplateChild<gtk::ListBox>,
+        #[template_child]
+        pub(super) terms: TemplateChild<adw::ActionRow>,
+        // a row for each of the maker's pages, after the terms' own
+        pub(super) terms_links: RefCell<Vec<adw::ActionRow>>,
         #[template_child]
         pub(super) missing_list: TemplateChild<gtk::ListBox>,
         #[template_child]
@@ -292,6 +298,7 @@ impl SignIn {
         let chosen = self.chosen(text);
         imp.message
             .set_label(chosen.map_or(&text.message, |tool| &tool.message));
+        self.show_terms(chosen.and_then(|tool| tool.terms.as_ref()));
         self.show_missing(chosen.and_then(|tool| tool.missing.as_ref()));
         imp.waiting.set_visible(text.progress.is_some());
         imp.progress.set_visible(text.progress.is_some());
@@ -322,6 +329,7 @@ impl SignIn {
         imp.message.set_label(&text.message);
         imp.tools.set_visible(false);
         imp.account.set_visible(false);
+        self.show_terms(None);
         self.show_missing(None);
         imp.waiting.set_visible(true);
         imp.progress.set_visible(false);
@@ -371,6 +379,40 @@ impl SignIn {
             self.announce(said, gtk::AccessibleAnnouncementPriority::Medium);
         }
         imp.announced.replace(text.announce.clone());
+    }
+
+    // A tool maker's terms, read before its first account: a boxed list in the dialog, as GNOME's
+    // keeps one dialog at a time, the terms and then a row for each of the maker's pages, which
+    // opens it. No check box: going on agrees to nothing, so the step's button reads Continue.
+    fn show_terms(&self, terms: Option<&Terms>) {
+        let imp = self.imp();
+        imp.terms_list.set_visible(terms.is_some());
+        for row in imp.terms_links.take() {
+            imp.terms_list.remove(&row);
+        }
+        let Some(terms) = terms else {
+            return;
+        };
+        imp.terms.set_title(&terms.title);
+        imp.terms.set_subtitle(&terms.message);
+        let mut rows = Vec::new();
+        for page in &terms.links {
+            let row = adw::ActionRow::builder()
+                .title(&page.title)
+                .use_markup(false)
+                .activatable(true)
+                .build();
+            row.add_suffix(&gtk::Image::from_icon_name("adw-external-link-symbolic"));
+            let (dialog, link) = (self.downgrade(), page.link.clone());
+            row.connect_activated(move |_| {
+                if let Some(dialog) = dialog.upgrade() {
+                    dialog.open(&link);
+                }
+            });
+            imp.terms_list.append(&row);
+            rows.push(row);
+        }
+        imp.terms_links.replace(rows);
     }
 
     // Where Pitboard did not find the tool picked: what it needs, and where to read how to get it.
@@ -454,7 +496,13 @@ impl SignIn {
         match imp.page.borrow().as_ref()? {
             Page::Form { text, running } => {
                 let tool = imp.tool.get()?;
-                let found = self.chosen(text).is_none_or(|tool| tool.missing.is_none());
+                let chosen = self.chosen(text);
+                let found = chosen.is_none_or(|tool| tool.missing.is_none());
+                // Past a tool maker's terms the button continues, which keeps them read.
+                if let Some(terms) = chosen.and_then(|tool| tool.terms.as_ref()) {
+                    return (!text.saving && !running && found && terms.accept.enabled)
+                        .then(|| terms.accept.intent.clone());
+                }
                 (!text.saving && !running && found)
                     .then(|| pitboard_model::check_name(self.sheet().clone(), tool, String::new()))
                     .and_then(|check| check.intent)

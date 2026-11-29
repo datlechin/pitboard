@@ -43,6 +43,7 @@
 //! config-file identity cache, its supervisor daemon, its status line hook. A method most
 //! implementations no-op is a sign it does not belong on a shared trait.
 
+pub(crate) mod agy;
 pub(crate) mod claude;
 pub(crate) mod codex;
 pub(crate) mod desktop;
@@ -70,6 +71,7 @@ pub enum ProviderId {
     Claude,
     Codex,
     Desktop,
+    Agy,
 }
 
 // What a tool that is a program a person runs has, which an app's login has not.
@@ -86,6 +88,20 @@ pub struct Cli {
 pub enum SignsIn {
     ByItsProgram,
     InItsApp,
+}
+
+/// Who asks a tool's service about one of its logins: how much is left, and a parked login's
+/// renewal. Declared for each tool rather than read off where its login is kept, because a
+/// login kept as a document need not be one Pitboard sends anywhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asks {
+    /// Pitboard, with the login, as the tool's own program would.
+    Pitboard,
+    /// The tool's own program, which Pitboard runs with the login in a home of its own and
+    /// sends nothing itself.
+    ItsProgram,
+    /// Nobody: the login is read where the tool keeps it, and the tool renews it itself.
+    Nobody,
 }
 
 impl ProviderId {
@@ -106,6 +122,7 @@ impl ProviderId {
             ProviderId::Claude => "claude",
             ProviderId::Codex => "codex",
             ProviderId::Desktop => "desktop",
+            ProviderId::Agy => "agy",
         }
     }
 
@@ -118,6 +135,7 @@ impl ProviderId {
         match self {
             ProviderId::Claude | ProviderId::Desktop => "Anthropic",
             ProviderId::Codex => "OpenAI",
+            ProviderId::Agy => "Google",
         }
     }
 
@@ -127,6 +145,7 @@ impl ProviderId {
             ProviderId::Claude => "Claude Code",
             ProviderId::Codex => "Codex",
             ProviderId::Desktop => "Claude Desktop",
+            ProviderId::Agy => "Antigravity",
         }
     }
 
@@ -136,6 +155,7 @@ impl ProviderId {
             ProviderId::Claude => "claude",
             ProviderId::Codex => "codex",
             ProviderId::Desktop => "Claude",
+            ProviderId::Agy => "agy",
         }
     }
 
@@ -150,21 +170,54 @@ impl ProviderId {
                 install_places: codex::paths::install_places,
             }),
             ProviderId::Desktop => None,
+            ProviderId::Agy => Some(Cli {
+                program_variable: "PITBOARD_AGY",
+                install_places: agy::paths::install_places,
+            }),
         }
     }
 
     pub fn signs_in(self) -> SignsIn {
-        match of(self) {
-            LoginKind::Document(_) => SignsIn::ByItsProgram,
-            LoginKind::Folder(_) => SignsIn::InItsApp,
+        match self {
+            ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => SignsIn::ByItsProgram,
+            ProviderId::Desktop => SignsIn::InItsApp,
         }
     }
 
-    // An app's login: no store of it is read and no service asked.
+    pub fn asks(self) -> Asks {
+        match self {
+            ProviderId::Claude | ProviderId::Codex => Asks::Pitboard,
+            ProviderId::Agy => Asks::ItsProgram,
+            ProviderId::Desktop => Asks::Nobody,
+        }
+    }
+
+    // Whether a row of this tool's can say how much is left.
     pub fn reads_usage(self) -> bool {
+        match self.asks() {
+            Asks::Pitboard | Asks::ItsProgram => true,
+            Asks::Nobody => false,
+        }
+    }
+
+    /// The pages of its maker's terms a person reads before the tool's first account is added,
+    /// where its maker restricts using its login with other software: Google's, for Antigravity.
+    /// Whether a switch waits for everything that holds this tool's login to close, rather
+    /// than leaving it to pick the switch up when it is started again.
+    pub fn waits_for_holders(self) -> bool {
         match of(self) {
-            LoginKind::Document(_) => true,
-            LoginKind::Folder(_) => false,
+            LoginKind::Document(tool) => tool.held_by().is_some(),
+            LoginKind::Folder(_) => true,
+        }
+    }
+
+    pub fn terms(self) -> &'static [&'static str] {
+        match self {
+            ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop => &[],
+            ProviderId::Agy => &[
+                crate::words::ANTIGRAVITY_TERMS_URL,
+                crate::words::ANTIGRAVITY_FAQ_URL,
+            ],
         }
     }
 
@@ -172,6 +225,7 @@ impl ProviderId {
         use crate::host::Os;
         match (self, os) {
             (ProviderId::Claude | ProviderId::Codex, _) => true,
+            (ProviderId::Agy, _) => true,
             (ProviderId::Desktop, Os::MacOs) => true,
             (ProviderId::Desktop, Os::Linux | Os::Windows) => false,
         }
@@ -342,6 +396,14 @@ impl ProviderError {
             ProviderError::Unavailable { service, refusal }
         }
     }
+}
+
+/// What holds a tool's login while it runs, for a tool that moves it only while nothing does:
+/// whether a process counts, and the kinds of holder each is said and closed as.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HeldBy {
+    pub(crate) holds: fn(crate::host::Os, &crate::host::Listed) -> bool,
+    pub(crate) holders: &'static [crate::holder::Holder],
 }
 
 /// When a session that is already running picks a switch up, as each tool's register has it.
@@ -659,6 +721,13 @@ pub(crate) trait Provider: Send + Sync + std::fmt::Debug {
     /// switch writes. A fact about the tool, not a setting.
     fn adoption(&self, behind: Option<&Behind>) -> Adoption;
 
+    /// What of this tool's, running, holds its login and would write it back over a switch, so
+    /// the login moves only while none runs. `None` for a tool whose sessions keep the login
+    /// they started with and pick a switch up when started again.
+    fn held_by(&self) -> Option<HeldBy> {
+        None
+    }
+
     // The processes this tool recorded by id as ones it started in the background, which its
     // holders can name wherever they run from.
     fn recorded(&self, _ctx: &Context) -> Vec<u32> {
@@ -873,7 +942,7 @@ fn behind_npms_shim(
     }
     match tool {
         ProviderId::Codex => codex::paths::npm_native(&target),
-        ProviderId::Claude | ProviderId::Desktop => None,
+        ProviderId::Claude | ProviderId::Desktop | ProviderId::Agy => None,
     }
 }
 
@@ -890,6 +959,7 @@ pub(crate) fn of(tool: ProviderId) -> LoginKind {
         ProviderId::Claude => LoginKind::Document(&claude::engine::Claude),
         ProviderId::Codex => LoginKind::Document(&codex::engine::Codex),
         ProviderId::Desktop => LoginKind::Folder(&desktop::Desktop),
+        ProviderId::Agy => LoginKind::Document(&agy::engine::Agy),
     }
 }
 
@@ -960,6 +1030,8 @@ mod tests {
         for &id in ProviderId::ALL {
             match id {
                 ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop => {}
+                // Listed once Antigravity's register is measured on every system.
+                ProviderId::Agy => panic!("{id} is not listed yet"),
             }
         }
         assert_eq!(ProviderId::ALL.len(), 3, "add the new provider to ALL");
@@ -972,11 +1044,13 @@ mod tests {
         assert_eq!(ProviderId::Desktop.program(), "Claude");
         assert!(ProviderId::Desktop.cli().is_none());
         assert_eq!(ProviderId::Desktop.signs_in(), SignsIn::InItsApp);
+        assert_eq!(ProviderId::Desktop.asks(), Asks::Nobody);
         assert!(!ProviderId::Desktop.reads_usage());
         assert!(matches!(of(ProviderId::Desktop), LoginKind::Folder(_)));
         for tool in [ProviderId::Claude, ProviderId::Codex] {
             assert!(tool.cli().is_some(), "{tool}");
             assert_eq!(tool.signs_in(), SignsIn::ByItsProgram, "{tool}");
+            assert_eq!(tool.asks(), Asks::Pitboard, "{tool}");
             assert!(tool.reads_usage(), "{tool}");
         }
         assert_eq!(

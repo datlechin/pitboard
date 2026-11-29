@@ -171,6 +171,8 @@ pub(crate) enum Job {
     /// Which tools' programs were found. Its own lane, so it never waits behind a read on
     /// the network, and a read can wait for it.
     AskInstalled,
+    /// That the person read `tool`'s terms, then what waited for them.
+    ReadTerms { tool: ProviderId, then: AfterTerms },
     /// Whether a running app holds the login of `account`'s tool, which the core answers from
     /// the process list and the app from what is running.
     Holding { account: Key, then: After },
@@ -384,6 +386,14 @@ pub(crate) enum After {
     Uninstall,
 }
 
+// What waited for a tool's terms to be read: a sign-in of a new account, or the adding of the
+// login in use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AfterTerms {
+    SignIn,
+    Enrol,
+}
+
 // What an add of an account of a tool that signs in inside its app does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum InAppAdd {
@@ -431,6 +441,13 @@ pub(crate) enum Answer {
     Unwatched,
     Installed {
         tools: Vec<ProviderId>,
+        // of those, the tools whose terms are still to be read before a first account
+        terms_due: Vec<ProviderId>,
+    },
+    TermsRead {
+        tool: ProviderId,
+        then: AfterTerms,
+        done: Result<(), PitboardError>,
     },
     /// The app holding the login, where one is running, as the question to ask about it.
     Held {
@@ -651,6 +668,7 @@ impl Answer {
             | Answer::Abandoned(_)
             | Answer::Enrolled { .. }
             | Answer::Renamed { .. }
+            | Answer::TermsRead { .. }
             | Answer::Forgot { .. }
             | Answer::ConfigUpdated(_)
             | Answer::Restarted { .. }
@@ -1076,6 +1094,10 @@ pub(crate) struct State {
     /// and by each read while none has been found: the core asks a login shell that was too
     /// slow to answer once more, and finding none is what says to install a tool.
     pub(crate) installed: Option<Vec<ProviderId>>,
+    /// The tools whose terms are still to be read before their first account is added, as the
+    /// last ask of what is installed said, and what waits for them to be read.
+    pub(crate) terms_due: BTreeSet<ProviderId>,
+    terms_then: Option<AfterTerms>,
     /// Whether that is being asked now. A read asked for meanwhile waits for the same answer
     /// rather than asking again.
     asking_installed: bool,
@@ -1254,6 +1276,8 @@ impl State {
             reads: 0,
             changes_seen: 0,
             installed: None,
+            terms_due: BTreeSet::new(),
+            terms_then: None,
             asking_installed: false,
             gone_since_asked: None,
             waiting: Vec::new(),
@@ -1623,6 +1647,13 @@ impl State {
                 self.moves_given_up.clear();
             }
             Intent::SignIn { tool, again } => self.sign_in(tool.into(), again, jobs),
+            Intent::ReadTerms { tool } => {
+                let tool = ProviderId::from(tool);
+                if self.terms_due.contains(&tool) && self.signing_in.is_none() {
+                    let then = self.terms_then.take().unwrap_or(AfterTerms::SignIn);
+                    self.change(Job::ReadTerms { tool, then }, jobs);
+                }
+            }
             Intent::SignInToAll => self.sign_in_to_all(jobs),
             Intent::PasteCode { code } => self.paste(&code, jobs),
             // Its button holds back while an app is quit for it; one sent anyway parks nothing.
@@ -1687,25 +1718,9 @@ impl State {
             }
             Intent::Enrol { tool } => {
                 let tool = ProviderId::from(tool);
-                if in_its_app(tool) {
-                    if self.switching_of(tool) {
-                        return;
-                    }
-                    let then = After::Enrol {
-                        tool,
-                        again: None,
-                        from: None,
-                    };
-                    self.ask_before(new_account(tool), then, jobs);
-                    return;
+                if !self.terms_first(tool, AfterTerms::Enrol) {
+                    self.apply_enrol(tool, jobs);
                 }
-                let enrol = Job::Enrol {
-                    tool,
-                    again: None,
-                    from: None,
-                    reopen: None,
-                };
-                self.change(enrol, jobs);
             }
             Intent::Rename { account, to } => {
                 let kind = Sheet::Rename {
@@ -2099,6 +2114,9 @@ impl State {
         if self.signing_in.is_some() || held {
             return;
         }
+        if again.is_none() && self.terms_first(tool, AfterTerms::SignIn) {
+            return;
+        }
         if in_its_app(tool) {
             if self.switching_of(tool) {
                 return;
@@ -2118,6 +2136,74 @@ impl State {
         let signing = self.new_sign_in(tool, again);
         self.signing_in = Some(signing);
         self.ask_for_sign_in(jobs);
+    }
+
+    // Where `tool`'s terms are still to be read, the Add sheet that shows them is put up in place
+    // of what was asked, which goes on once they are: nothing adds an account past them unread.
+    fn terms_first(&mut self, tool: ProviderId, then: AfterTerms) -> bool {
+        if !self.terms_due.contains(&tool) {
+            return false;
+        }
+        self.terms_then = Some(then);
+        let add = Sheet::Add {
+            tool: Some(tool.into()),
+        };
+        if self.sheet.as_ref() != Some(&add) {
+            self.sheet = Some(add);
+            self.sheet_failure = None;
+        }
+        true
+    }
+
+    // Adds the login `tool` has signed in now, with no browser.
+    fn apply_enrol(&mut self, tool: ProviderId, jobs: &mut Vec<Job>) {
+        if in_its_app(tool) {
+            if self.switching_of(tool) {
+                return;
+            }
+            let then = After::Enrol {
+                tool,
+                again: None,
+                from: None,
+            };
+            self.ask_before(new_account(tool), then, jobs);
+            return;
+        }
+        let enrol = Job::Enrol {
+            tool,
+            again: None,
+            from: None,
+            reopen: None,
+        };
+        self.change(enrol, jobs);
+    }
+
+    fn terms_read(
+        &mut self,
+        tool: ProviderId,
+        then: AfterTerms,
+        done: Result<(), Option<PitboardError>>,
+        jobs: &mut Vec<Job>,
+    ) {
+        self.change_over();
+        match done {
+            Ok(()) => {
+                self.terms_due.remove(&tool);
+                match then {
+                    AfterTerms::SignIn => self.sign_in(tool, None, jobs),
+                    AfterTerms::Enrol => self.apply_enrol(tool, jobs),
+                }
+            }
+            Err(error) => {
+                let from = self.sheet.clone();
+                let doing = Doing::SignIn { again: None };
+                let refused = match error {
+                    Some(error) => Refused::of(doing, error),
+                    None => Refused::lost(doing),
+                };
+                self.save_failed(from.as_ref(), refused);
+            }
+        }
     }
 
     // From the sheet that is up, which says nothing more of what went wrong the last time.
@@ -3342,12 +3428,16 @@ impl State {
             Answer::Looked { changed, measured } => self.looked(changed, measured, now, jobs),
             Answer::Written => self.written(),
             Answer::Unwatched => self.unwatched(now),
-            Answer::Installed { mut tools } => {
+            Answer::Installed {
+                mut tools,
+                terms_due,
+            } => {
                 let gone = self.gone_since_asked.take();
                 if let Some(gone) = gone {
                     tools.retain(|&tool| tool != gone);
                 }
                 self.installed = Some(tools);
+                self.terms_due = terms_due.into_iter().collect();
                 self.installed_over(now, jobs);
                 if gone.is_some() {
                     self.ask_installed(jobs);
@@ -3429,6 +3519,9 @@ impl State {
             }
             Answer::Forgot { account, done } => {
                 self.forgot(&account, done.map_err(Some), now, jobs);
+            }
+            Answer::TermsRead { tool, then, done } => {
+                self.terms_read(tool, then, done.map_err(Some), jobs);
             }
             Answer::ConfigUpdated(done) => self.config_updated(done.map_err(Some), now, jobs),
             Answer::Restarted {
@@ -3588,6 +3681,7 @@ impl State {
                     };
                     self.enrolled_now(&enrolling, reopen, Err(None), now, jobs);
                 }
+                Job::ReadTerms { tool, then } => self.terms_read(tool, then, Err(None), jobs),
                 Job::Rename { account, to, from } => {
                     let renaming = Renaming {
                         account: &account,

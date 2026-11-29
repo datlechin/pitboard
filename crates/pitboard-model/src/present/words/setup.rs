@@ -196,6 +196,18 @@ pub(crate) fn missing(front: Front, tool: ProviderId) -> crate::present::Missing
             "Download Claude".to_owned(),
             DOWNLOAD_CLAUDE,
         ),
+        Tool::Agy => (
+            format!("Pitboard can’t find the Antigravity CLI on {here}."),
+            "Adding an Antigravity account runs the sign-in of agy, Antigravity’s CLI, which \
+             signs the Antigravity app and IDE in too. Install the CLI, then come back to this \
+             window.",
+            titled(
+                front,
+                "How to Install the Antigravity CLI",
+                "How to install the Antigravity CLI",
+            ),
+            INSTALL_AGY,
+        ),
     };
     crate::present::Missing {
         title,
@@ -209,6 +221,10 @@ pub(crate) fn missing(front: Front, tool: ProviderId) -> crate::present::Missing
 const INSTALL_CODEX_CLI: &str = "https://developers.openai.com/codex/cli";
 
 const DOWNLOAD_CLAUDE: &str = "https://claude.ai/download";
+
+// Google's getting-started page, whose install section names agy's installer for each system
+// (read on 28 November 2026).
+const INSTALL_AGY: &str = "https://antigravity.google/docs/getting-started/";
 
 // What stands in for the accounts while nobody is signed in: its title, and why to add one.
 pub(crate) fn no_accounts(front: Front) -> (String, &'static str) {
