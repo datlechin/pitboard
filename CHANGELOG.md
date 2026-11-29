@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0-beta.16] - 2026-11-29
+
+_On macOS, an update may take away a widget or control you placed, which then needs adding
+again._
+
 ### Added
 
 - Pitboard switches Antigravity between your own Google accounts on macOS, Windows and Linux:
@@ -16,7 +21,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Pitboard never switches Antigravity by itself and sends Google nothing itself. Before your
   first Antigravity account, it shows Google's terms; `pitboard enroll --yes` goes on past
   them.
-
 - On macOS, after a Codex switch, Restart App Server in the switch notice restarts Codex's
   background app server on the account you switched to, after asking.
 - Where two or more accounts need a sign-in, the app tells you once and Sign In to All signs in
@@ -1680,7 +1684,8 @@ again._
 - Pitboard keeps an audit log of every change it makes.
 - The account index is schema 3, with one parked login per account and its expiry.
 
-[Unreleased]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.15...HEAD
+[Unreleased]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.16...HEAD
+[1.0.0-beta.16]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.15...v1.0.0-beta.16
 [1.0.0-beta.15]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.14...v1.0.0-beta.15
 [1.0.0-beta.14]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.13...v1.0.0-beta.14
 [1.0.0-beta.13]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.12...v1.0.0-beta.13
