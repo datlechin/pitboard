@@ -202,8 +202,11 @@ impl Provider for Agy {
 
     // The App's language server, the IDE and every agy renew the login from memory and write
     // it back, so a switch waits for every one of them to close (`agy_holders`).
-    fn held_by(&self) -> Option<fn(Os, &crate::host::Listed) -> bool> {
-        Some(super::holders::holds)
+    fn held_by(&self) -> Option<crate::provider::HeldBy> {
+        Some(crate::provider::HeldBy {
+            holds: super::holders::holds,
+            holders: super::holders::HOLDERS,
+        })
     }
 
     fn adoption(&self, _behind: Option<&Behind>) -> Adoption {

@@ -202,6 +202,15 @@ impl ProviderId {
 
     /// The pages of its maker's terms a person reads before the tool's first account is added,
     /// where its maker restricts using its login with other software: Google's, for Antigravity.
+    /// Whether a switch waits for everything that holds this tool's login to close, rather
+    /// than leaving it to pick the switch up when it is started again.
+    pub fn waits_for_holders(self) -> bool {
+        match of(self) {
+            LoginKind::Document(tool) => tool.held_by().is_some(),
+            LoginKind::Folder(_) => true,
+        }
+    }
+
     pub fn terms(self) -> &'static [&'static str] {
         match self {
             ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop => &[],
@@ -387,6 +396,14 @@ impl ProviderError {
             ProviderError::Unavailable { service, refusal }
         }
     }
+}
+
+/// What holds a tool's login while it runs, for a tool that moves it only while nothing does:
+/// whether a process counts, and the kinds of holder each is said and closed as.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct HeldBy {
+    pub(crate) holds: fn(crate::host::Os, &crate::host::Listed) -> bool,
+    pub(crate) holders: &'static [crate::holder::Holder],
 }
 
 /// When a session that is already running picks a switch up, as each tool's register has it.
@@ -704,10 +721,10 @@ pub(crate) trait Provider: Send + Sync + std::fmt::Debug {
     /// switch writes. A fact about the tool, not a setting.
     fn adoption(&self, behind: Option<&Behind>) -> Adoption;
 
-    /// Whether a process of this tool's, running, holds its login and would write it back over
-    /// a switch, so the login moves only while none runs. `None` for a tool whose sessions keep
-    /// the login they started with and pick a switch up when started again.
-    fn held_by(&self) -> Option<fn(crate::host::Os, &crate::host::Listed) -> bool> {
+    /// What of this tool's, running, holds its login and would write it back over a switch, so
+    /// the login moves only while none runs. `None` for a tool whose sessions keep the login
+    /// they started with and pick a switch up when started again.
+    fn held_by(&self) -> Option<HeldBy> {
         None
     }
 

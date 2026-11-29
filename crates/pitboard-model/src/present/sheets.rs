@@ -469,6 +469,15 @@ fn quit_asks(seen: &Seen, question: &QuitQuestion, then: &After) -> Question {
         label,
     } = &question.account;
     let tool = *tool;
+    // A tool whose switch waits for its app to close, as Antigravity's does, is switched only
+    // while it is closed, not picked up as it opens again.
+    if tool.waits_for_holders() && !in_its_app(tool) {
+        return Question::asking(
+            words::quit_to_switch(name),
+            words::quit_to_move(name, label),
+            words::quit_and_switch(seen.front, name),
+        );
+    }
     if !in_its_app(tool) {
         return Question::asking(
             words::quit_to_switch(name),

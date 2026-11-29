@@ -2,8 +2,39 @@
 //! server keeps the session in memory, the IDE, and every agy, the hub the IDE starts
 //! among them. Each renews the login from memory and writes it back, over a switch.
 
+use crate::holder::{AppId, Holder, Location, Noun, Remedy};
 use crate::host::{Listed, Os};
 use std::path::Component;
+
+/// What holds it, by kind, most particular first: the App, which Pitboard can ask to quit on
+/// macOS (bundle `com.google.antigravity`, App 2.36.0's `Info.plist`), the IDE, and every other
+/// program of Antigravity's, agy and the hub among them, which the person closes.
+pub(crate) const HOLDERS: &[Holder] = &[
+    Holder {
+        kind: "antigravity_app",
+        noun: Noun::One("the Antigravity app"),
+        location: Location::Within("Antigravity.app"),
+        remedy: Remedy::ReopenApp {
+            app: AppId::MacBundle("com.google.antigravity"),
+            name: "Antigravity",
+        },
+    },
+    Holder {
+        kind: "antigravity_ide",
+        noun: Noun::One("the Antigravity IDE"),
+        location: Location::Within("Antigravity IDE.app"),
+        remedy: Remedy::Do("quit the Antigravity IDE"),
+    },
+    Holder {
+        kind: "antigravity_program",
+        noun: Noun::Counted {
+            one: "other Antigravity program, such as `agy`",
+            many: "other Antigravity programs, such as `agy`",
+        },
+        location: Location::Anywhere,
+        remedy: Remedy::Restart,
+    },
+];
 
 // The programs by their file names: agy as its installer names it and as its archive does, the
 // language server the App runs, and the IDE's own program (IDE 2.8.0's `applicationName`).
@@ -142,5 +173,36 @@ mod refusing {
         ] {
             assert!(crate::switch::unheld(&m.ctx, tool).is_ok());
         }
+    }
+}
+
+#[cfg(test)]
+mod saying {
+    use crate::context::ScratchMachine;
+    use crate::provider::ProviderId;
+    use crate::switch::{StillHolding, still_holding};
+
+    // What holds the sign-in is said by kind, the App first, so the apps can quit it.
+    #[test]
+    fn what_holds_antigravitys_login_is_said_by_kind() {
+        let home = tempfile::tempdir().unwrap();
+        let m = ScratchMachine::at(home.path(), |ctx| ctx);
+        assert!(matches!(
+            still_holding(&m.ctx, ProviderId::Agy),
+            StillHolding::Nothing
+        ));
+        m.host.runs_at(
+            "language_server",
+            &["/Applications/Antigravity.app/Contents/Resources/bin/language_server"],
+        );
+        m.host.runs_at("agy", &["agy", "/Users/a/.local/bin/agy"]);
+        let StillHolding::These(holding) = still_holding(&m.ctx, ProviderId::Agy) else {
+            panic!("held");
+        };
+        let kinds: Vec<&str> = holding.iter().map(|held| held.holder.kind).collect();
+        assert_eq!(kinds, ["antigravity_app", "antigravity_program"]);
+        assert_eq!(holding[1].pids.len(), 2);
+        assert!(ProviderId::Agy.waits_for_holders());
+        assert!(!ProviderId::Codex.waits_for_holders());
     }
 }
