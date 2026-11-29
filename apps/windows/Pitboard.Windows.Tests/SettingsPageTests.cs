@@ -148,7 +148,7 @@ public sealed class SettingsPageTests
         SettingsCard[] cards = [Views.Element<SettingsCard>(page, "settings.diagnostics"), Views.Element<SettingsCard>(page, "settings.activity")];
 
         Assert.AreEqual(
-            "Diagnostics: Check how Pitboard, Claude Code and Codex are set up on this PC. | Activity: Every switch and change Pitboard made.",
+            "Diagnostics: Check how Pitboard, Claude Code, Codex and Antigravity are set up on this PC. | Activity: Every switch and change Pitboard made.",
             string.Join(" | ", cards.Select(card => $"{card.Header}: {card.Description}")));
         Assert.AreEqual(
             string.Join(" | ", cards.Select(card => card.Description)), string.Join(" | ", cards.Select(AutomationProperties.GetHelpText)),

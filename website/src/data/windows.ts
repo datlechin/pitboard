@@ -56,7 +56,7 @@ export const subpages = [
     "machine",
     "Diagnostics",
     "fl-pulse",
-    "Check how Pitboard, Claude Code and Codex are set up on this PC.",
+    "Check how Pitboard, Claude Code, Codex and Antigravity are set up on this PC.",
   ],
   ["activity", "Activity", "fl-history", "Every switch and change Pitboard made."],
 ] as const;
