@@ -6,7 +6,7 @@ expression: command_tree()
   "name": "pitboard",
   "aliases": [],
   "hidden": false,
-  "about": "Switch Claude Code, Codex and Claude Desktop between your own accounts without signing out, and see what each Claude Code and Codex account has left",
+  "about": "Switch Claude Code, Codex, Antigravity and Claude Desktop between your own accounts without signing out, and see what each Claude Code, Codex and Antigravity account has left",
   "arguments": [
     {
       "id": "json",
@@ -72,7 +72,7 @@ expression: command_tree()
       "name": "status",
       "aliases": [],
       "hidden": false,
-      "about": "What is signed in, and how much each Claude Code and Codex account has left (the default)",
+      "about": "What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)",
       "arguments": [
         {
           "id": "offline",
@@ -187,7 +187,7 @@ expression: command_tree()
           "possible_values": [],
           "default_values": [],
           "conflicts_with": [],
-          "help": "The label the account was enrolled under, such as `work`, `codex/work` or `desktop/work`"
+          "help": "The label the account was enrolled under, such as `work`, `codex/work`, `agy/work` or `desktop/work`"
         },
         {
           "id": "yes",
@@ -278,7 +278,7 @@ expression: command_tree()
           "possible_values": [],
           "default_values": [],
           "conflicts_with": [],
-          "help": "A short name for this account, such as `personal` or `work`. `codex/work` names a Codex account, `desktop/work` a Claude Desktop one; a bare name means Claude Code"
+          "help": "A short name for this account, such as `personal` or `work`. `codex/work` names a Codex account, `agy/work` an Antigravity one, `desktop/work` a Claude Desktop one; a bare name means Claude Code"
         },
         {
           "id": "sign_in",
@@ -2516,7 +2516,7 @@ expression: command_tree()
           "name": "status",
           "aliases": [],
           "hidden": false,
-          "about": "What is signed in, and how much each Claude Code and Codex account has left (the default)",
+          "about": "What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)",
           "arguments": [],
           "commands": []
         },

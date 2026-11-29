@@ -648,9 +648,10 @@ mod tests {
             [
                 "com.openai.codex",
                 "OpenAI.Codex_2p2nqsd0c76g0!App",
-                "com.anthropic.claudefordesktop"
+                "com.anthropic.claudefordesktop",
+                "com.google.antigravity"
             ],
-            "ChatGPT on a Mac and on Windows, and Claude"
+            "ChatGPT on a Mac and on Windows, Claude, and Antigravity on a Mac"
         );
     }
 }

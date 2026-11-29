@@ -2719,3 +2719,47 @@ fn terms_read_once_or_none_to_read_hold_nothing_up() {
     let jobs = model.send(Intent::ReadTerms { tool: Tool::Agy });
     assert!(jobs.is_empty(), "nothing due, nothing kept: {jobs:?}");
 }
+
+// The Add sheet shows Google's terms for Antigravity while they are unread, with a link to each
+// of Google's pages, and its button continues, sending what reads them.
+#[test]
+fn the_add_sheet_shows_googles_terms_until_they_are_read() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(Vec::new())));
+    machine.found = vec![claude_code(), ProviderId::Agy];
+    machine.terms_due = vec![ProviderId::Agy];
+    put_up(&mut model, &mut machine, add(Some(Tool::Agy)));
+    let text = model.shown().sheet_text.expect("the Add sheet");
+    let agy = text
+        .tools
+        .iter()
+        .find(|offered| offered.tool == Tool::Agy)
+        .expect("Antigravity is offered");
+    let terms = agy.terms.as_ref().expect("its terms are shown");
+    assert_eq!(agy.confirm, words::CONTINUE);
+    assert_eq!(terms.accept.intent, Intent::ReadTerms { tool: Tool::Agy });
+    let links: Vec<&str> = terms.links.iter().map(|l| l.link.as_str()).collect();
+    assert_eq!(
+        links,
+        [
+            pitboard_core::words::ANTIGRAVITY_TERMS_URL,
+            pitboard_core::words::ANTIGRAVITY_FAQ_URL
+        ]
+    );
+    assert!(
+        terms.message.contains("sends Google nothing itself"),
+        "{}",
+        terms.message
+    );
+    let claude = text
+        .tools
+        .iter()
+        .find(|offered| offered.tool == Tool::Claude);
+    assert!(claude.is_some_and(|claude| claude.terms.is_none()));
+
+    model.send(Intent::ReadTerms { tool: Tool::Agy });
+    model.run(&mut machine);
+    let text = model.shown().sheet_text;
+    let agy = text.and_then(|t| t.tools.into_iter().find(|o| o.tool == Tool::Agy));
+    assert!(agy.is_none_or(|agy| agy.terms.is_none()), "read, so gone");
+}

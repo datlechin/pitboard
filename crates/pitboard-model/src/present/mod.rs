@@ -1032,6 +1032,8 @@ mod tests {
             "Code",
             "Codex",
             "Desktop",
+            "Antigravity",
+            "FAQ",
             "ChatGPT",
             "Windows",
             "Credential",

@@ -2,9 +2,9 @@
 
 > Switch AI coding tools between your accounts.
 
-Pitboard switches Claude Code and OpenAI's Codex CLI on macOS, Windows and Linux, and Claude Desktop on macOS.
+Pitboard switches Claude Code, OpenAI's Codex CLI and Google's Antigravity on macOS, Windows and Linux, and Claude Desktop on macOS.
 
-It shows what each Claude Code and Codex account has left, notifies you in the app before a limit runs out, and can switch Claude Code by itself, from the app or from `pitboard watch install`.
+It shows what each Claude Code, Codex and Antigravity account has left, notifies you in the app before a limit runs out, and can switch Claude Code by itself, from the app or from `pitboard watch install`.
 
 The app runs on macOS 14 or later, on Windows 10 version 2004 or later, and on Debian 13, Ubuntu 26.04, Fedora 43 and later, or openSUSE Tumbleweed, with GNOME or KDE Plasma, and includes the command line. [Download Pitboard](https://usepitboard.com/download) gives each system's download. On those Linux distributions, the app and the command line alone install from Pitboard's repository.
 

@@ -818,7 +818,7 @@ public sealed class ModelTests
         [
             "twoTools", "oneTool", "empty", "firstLaunch", "noClaudeCode", "unnamed", "onlyOne",
             "readFailure", "stuck", "chatGPTOpen", "claudeDesktop", "claudeDesktopOpen",
-            "warmUp", "leftInFile", "loginReplaced", "switchedByItself", "signInsDue",
+            "warmUp", "leftInFile", "loginReplaced", "switchedByItself", "signInsDue", "antigravity",
         ];
         CollectionAssert.AreEqual(ordered, names);
         var unknown = Assert.ThrowsExactly<FixtureException.Unknown>(

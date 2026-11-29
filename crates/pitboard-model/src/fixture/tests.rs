@@ -131,6 +131,8 @@ fn each_fixture_starts_where_its_tests_expect() {
             }
             World::LoginReplaced => vec!["claude/personal, in use", "claude/work, login_replaced"],
             World::SignInsDue => vec![work, "claude/old, parked_access_expired", "claude/personal"],
+            // Antigravity is listed once an account of it is added, as Codex is.
+            World::Antigravity => vec![work, "claude/personal"],
             World::OnlyOne => vec![work],
             World::Unnamed => vec!["dana@work.example, in use"],
             World::Empty | World::FirstLaunch | World::NoClaudeCode => Vec::new(),
@@ -186,8 +188,8 @@ fn each_fixture_starts_where_its_tests_expect() {
             assert_eq!(standing, expected, "{}", world.name());
         }
         let listed: &[&str] = match OS {
-            Os::MacOs => &["claude", "codex", "desktop"],
-            Os::Linux | Os::Windows => &["claude", "codex"],
+            Os::MacOs => &["claude", "codex", "desktop", "agy"],
+            Os::Linux | Os::Windows => &["claude", "codex", "agy"],
         };
         assert_eq!(
             crate::tools_on(OS)
@@ -201,6 +203,7 @@ fn each_fixture_starts_where_its_tests_expect() {
             World::NoClaudeCode => &[],
             World::ClaudeDesktop | World::ClaudeDesktopOpen => &["claude", "desktop"],
             World::SignInsDue => &["claude"],
+            World::Antigravity => &["claude", "agy"],
             _ => &["claude", "codex"],
         };
         assert_eq!(installed, expected, "{}", world.name());
@@ -237,6 +240,7 @@ fn the_ui_tests_name_every_fixture_as_the_app_does() {
             "loginReplaced",
             "switchedByItself",
             "signInsDue",
+            "antigravity",
         ]
     );
 }

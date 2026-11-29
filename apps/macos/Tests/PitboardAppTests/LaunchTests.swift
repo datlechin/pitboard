@@ -208,7 +208,7 @@ private struct ScratchDirectory {
             "twoTools", "oneTool", "empty", "firstLaunch", "noClaudeCode", "unnamed",
             "onlyOne", "readFailure", "stuck", "chatGPTOpen", "claudeDesktop",
             "claudeDesktopOpen", "warmUp", "leftInFile", "loginReplaced", "switchedByItself",
-            "signInsDue",
+            "signInsDue", "antigravity",
         ]
         if !fixtureNames().isEmpty {
             #expect(fixtureNames() == launched)

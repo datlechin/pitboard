@@ -20,6 +20,7 @@ enum Fixture: String {
     case loginReplaced
     case switchedByItself
     case signInsDue
+    case antigravity
 }
 
 /// Every UI test case: a test stops at its first failure, and starts the app only here.

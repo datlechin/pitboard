@@ -92,11 +92,14 @@ pub(crate) enum World {
     SwitchedByItself,
     // `OneTool` with old's expired park beside personal's, which ends in two days: both are due a sign-in.
     SignInsDue,
+    /// `OneTool`, and agy installed and signed in to an account Pitboard has not added, with
+    /// Google's terms not read yet: adding it shows them first.
+    Antigravity,
 }
 
 impl World {
     /// Every world, in the order the macOS app's `Fixture` listed them.
-    pub(crate) const ALL: [World; 17] = [
+    pub(crate) const ALL: [World; 18] = [
         World::TwoTools,
         World::OneTool,
         World::Empty,
@@ -114,6 +117,7 @@ impl World {
         World::LoginReplaced,
         World::SwitchedByItself,
         World::SignInsDue,
+        World::Antigravity,
     ];
 
     /// Its name, as `PITBOARD_FIXTURE` gives it and the UI tests launch it.
@@ -136,6 +140,7 @@ impl World {
             World::LoginReplaced => "loginReplaced",
             World::SwitchedByItself => "switchedByItself",
             World::SignInsDue => "signInsDue",
+            World::Antigravity => "antigravity",
         }
     }
 
@@ -174,6 +179,7 @@ impl World {
             World::ClaudeDesktop | World::ClaudeDesktopOpen => {
                 &[ProviderId::Claude, ProviderId::Desktop]
             }
+            World::Antigravity => &[ProviderId::Claude, ProviderId::Agy],
         }
     }
 
@@ -333,6 +339,7 @@ impl Stage {
                 .with_search_path(String::new())
                 .with_claude_program(Stage::program_in(&root, ProviderId::Claude))
                 .with_codex_program(Stage::program_in(&root, ProviderId::Codex))
+                .with_agy_program(Stage::program_in(&root, ProviderId::Agy))
                 .with_schedule_program(Stage::helper_in(&root))
                 .with_scratch_claude(root.join("claude"))
                 .with_awaited_every(std::time::Duration::from_millis(10))
@@ -652,6 +659,11 @@ impl Stage {
                 // as Codex makes it.
                 private_file(&home.join("auth.json"), &login.document)?;
             }
+            // agy's one login, in its keychain item, as it keeps one (`agy_login_item_on_macos`).
+            ProviderId::Agy => self
+                .host
+                .live()
+                .plant("gemini", &pitboard_core::testing::agy_item(&login.document)),
             other => return Err(Unmade(format!("no fixture signs in to {}", other.name()))),
         }
         Ok(())
@@ -947,6 +959,13 @@ fn seed(world: World, machine: &Stage) -> Result<(), Unmade> {
         World::OneTool => {
             claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)
+        }
+        World::Antigravity => {
+            claude_accounts(machine, 2 * DAY)?;
+            claude_switches(machine)?;
+            let dana = Person::new(ProviderId::Agy, "dana-google", "dana@gmail.example");
+            let login = machine.login(&dana, machine.now + HOUR, machine.now + 30 * DAY);
+            machine.signs_in(&dana, &login)
         }
         World::SignInsDue => {
             expired(machine)?;

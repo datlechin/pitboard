@@ -3164,7 +3164,7 @@ fn where_there_are_no_accounts_the_menu_and_the_window_say_why() {
         shown.accounts_shown,
         AccountsShown::NoTool {
             title: words::claude_code_not_installed(Front::MacMenuBar),
-            detail: words::no_tool("Claude Code, Codex and Claude Desktop"),
+            detail: words::no_tool("Claude Code, Codex, Claude Desktop and Antigravity"),
             link_title: words::how_to_install_claude_code(Front::MacMenuBar),
             link: "https://docs.claude.com/en/docs/claude-code/setup".into(),
         }

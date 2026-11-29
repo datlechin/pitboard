@@ -2130,8 +2130,8 @@ mod tests {
             ASK_AGAIN_AFTER,
         ));
         let listed = match pitboard_core::host::OS {
-            pitboard_core::host::Os::MacOs => 3,
-            pitboard_core::host::Os::Linux | pitboard_core::host::Os::Windows => 2,
+            pitboard_core::host::Os::MacOs => 4,
+            pitboard_core::host::Os::Linux | pitboard_core::host::Os::Windows => 3,
         };
         assert_eq!(
             crate::tools_on(pitboard_core::host::OS).len(),

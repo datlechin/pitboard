@@ -160,6 +160,11 @@ pub mod testing {
         crate::context::variables()
     }
 
+    /// A login as go-keyring keeps it in agy's keychain item on this system.
+    pub fn agy_item(login: &str) -> String {
+        crate::provider::agy::document::sealed(login, crate::host::OS)
+    }
+
     pub fn agy_login(email: &str, access: &str, refresh: &str) -> serde_json::Value {
         crate::provider::agy::login_for_a_test(email, access, refresh)
     }

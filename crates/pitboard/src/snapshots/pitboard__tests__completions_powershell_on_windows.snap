@@ -30,7 +30,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             [CompletionResult]::new('-V', '-V ', [CompletionResultType]::ParameterName, 'Print version')
             [CompletionResult]::new('--version', '--version', [CompletionResultType]::ParameterName, 'Print version')
-            [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'What is signed in, and how much each Claude Code and Codex account has left (the default)')
+            [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)')
             [CompletionResult]::new('use', 'use', [CompletionResultType]::ParameterValue, 'Switch a tool to an enrolled account')
             [CompletionResult]::new('enroll', 'enroll', [CompletionResultType]::ParameterValue, 'Add an account: the one signed in now, or with --sign-in, another one')
             [CompletionResult]::new('rename', 'rename', [CompletionResultType]::ParameterValue, 'Change the label an account is enrolled under')
@@ -355,7 +355,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             break
         }
         'pitboard;help' {
-            [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'What is signed in, and how much each Claude Code and Codex account has left (the default)')
+            [CompletionResult]::new('status', 'status', [CompletionResultType]::ParameterValue, 'What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)')
             [CompletionResult]::new('use', 'use', [CompletionResultType]::ParameterValue, 'Switch a tool to an enrolled account')
             [CompletionResult]::new('enroll', 'enroll', [CompletionResultType]::ParameterValue, 'Add an account: the one signed in now, or with --sign-in, another one')
             [CompletionResult]::new('rename', 'rename', [CompletionResultType]::ParameterValue, 'Change the label an account is enrolled under')

@@ -69,8 +69,20 @@ impl std::fmt::Debug for Warmer {
     }
 }
 
+// What `agy -p "/usage" --output-format json` prints for an account with room, in its shape
+// (`agy_usage_command`).
+const AGY_USAGE: &str = r#"{"conversation_id":"","status":"SUCCESS","response":"","command":{"name":"usage","data":{"groups":[{"name":"Gemini","buckets":[{"name":"Gemini 4 Neon","window":"5h","remaining_fraction":0.8},{"name":"Weekly","window":"7d","remaining_fraction":0.6}]}]}}}"#;
+
 impl WarmScript for Warmer {
     fn run(&self, started: &Started) -> Ran {
+        // agy, run for what an Antigravity account has left.
+        if started.args.iter().any(|arg| arg == "/usage") {
+            return Ran {
+                exit: Some(0),
+                stdout: AGY_USAGE.into(),
+                timed_out: false,
+            };
+        }
         if let Some(access) = started.access_token() {
             self.machine.started_period(access);
         }
