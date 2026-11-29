@@ -110,8 +110,12 @@ impl ProviderId {
     /// Named rather than written out at each call site, because resolving a bare label has
     /// to look at all of them and a provider missing from one such list would simply never
     /// be found, with nothing failing to say so.
-    pub const ALL: &'static [ProviderId] =
-        &[ProviderId::Claude, ProviderId::Codex, ProviderId::Desktop];
+    pub const ALL: &'static [ProviderId] = &[
+        ProviderId::Claude,
+        ProviderId::Codex,
+        ProviderId::Desktop,
+        ProviderId::Agy,
+    ];
 
     /// The one spelling used in a label prefix, in the state file, in a park's name and in
     /// the audit log. Written once so those four cannot drift, and chosen from the command
@@ -236,6 +240,7 @@ impl ProviderId {
             "claude" => Some(ProviderId::Claude),
             "codex" => Some(ProviderId::Codex),
             "desktop" => Some(ProviderId::Desktop),
+            "agy" => Some(ProviderId::Agy),
             _ => None,
         }
     }
@@ -1029,12 +1034,10 @@ mod tests {
         // compiling, which is the point.
         for &id in ProviderId::ALL {
             match id {
-                ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop => {}
-                // Listed once Antigravity's register is measured on every system.
-                ProviderId::Agy => panic!("{id} is not listed yet"),
+                ProviderId::Claude | ProviderId::Codex | ProviderId::Desktop | ProviderId::Agy => {}
             }
         }
-        assert_eq!(ProviderId::ALL.len(), 3, "add the new provider to ALL");
+        assert_eq!(ProviderId::ALL.len(), 4, "add the new provider to ALL");
     }
 
     #[test]
@@ -1055,7 +1058,7 @@ mod tests {
         }
         assert_eq!(
             documents().map(|tool| tool.id()).collect::<Vec<_>>(),
-            [ProviderId::Claude, ProviderId::Codex]
+            [ProviderId::Claude, ProviderId::Codex, ProviderId::Agy]
         );
         assert_eq!(
             sign_in_view(ProviderId::Desktop, "https://claude.ai/login", false),
@@ -1266,6 +1269,7 @@ mod tests {
         let ctx = Context::new(std::path::PathBuf::from("/nowhere"))
             .with_claude_program(prefix.program(ProviderId::Claude))
             .with_codex_program(prefix.program(ProviderId::Codex))
+            .with_agy_program(prefix.program(ProviderId::Agy))
             .with_search_path(joined(&[&system, &other]).to_string_lossy().into_owned());
         let dir = std::path::Path::new("/tmp/pitboard-signin-scratch");
         for tool in documents().map(|tool| tool.id()) {

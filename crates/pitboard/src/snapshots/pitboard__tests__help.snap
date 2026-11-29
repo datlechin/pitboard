@@ -3,14 +3,14 @@ source: crates/pitboard/src/main.rs
 expression: every_help()
 ---
 == pitboard
-Switch Claude Code, Codex and Claude Desktop between your own accounts without signing out, and see
-what each Claude Code and Codex account has left
+Switch Claude Code, Codex, Antigravity and Claude Desktop between your own accounts without signing
+out, and see what each Claude Code, Codex and Antigravity account has left
 
 Usage: pitboard [OPTIONS] [COMMAND]
 
 Commands:
-  status       What is signed in, and how much each Claude Code and Codex account has left (the
-               default)
+  status       What is signed in, and how much each Claude Code, Codex and Antigravity account has
+               left (the default)
   use          Switch a tool to an enrolled account
   enroll       Add an account: the one signed in now, or with --sign-in, another one
   rename       Change the label an account is enrolled under
@@ -49,7 +49,8 @@ Examples:
   pitboard use work               Switch Claude Code to work
 
 == pitboard status
-What is signed in, and how much each Claude Code and Codex account has left (the default)
+What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the
+default)
 
 Usage: pitboard status [OPTIONS]
 
@@ -73,7 +74,8 @@ Usage: pitboard use [OPTIONS] <LABEL>
 
 Arguments:
   <LABEL>
-          The label the account was enrolled under, such as `work`, `codex/work` or `desktop/work`
+          The label the account was enrolled under, such as `work`, `codex/work`, `agy/work` or
+          `desktop/work`
 
 Options:
       --json
@@ -94,7 +96,8 @@ Usage: pitboard enroll [OPTIONS] <LABEL>
 Arguments:
   <LABEL>
           A short name for this account, such as `personal` or `work`. `codex/work` names a Codex
-          account, `desktop/work` a Claude Desktop one; a bare name means Claude Code
+          account, `agy/work` an Antigravity one, `desktop/work` a Claude Desktop one; a bare name
+          means Claude Code
 
 Options:
       --json

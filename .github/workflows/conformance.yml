@@ -18,6 +18,9 @@ on:
       codex_version:
         description: Which Codex to check, or blank for the newest
         required: false
+      agy_version:
+        description: Which agy, Antigravity's command line, to check, or blank for the newest
+        required: false
 
 permissions:
   contents: read
@@ -101,6 +104,63 @@ jobs:
         if: always()
         with:
           name: conformance-${{ matrix.tool }}-${{ steps.fetch.outputs.version }}-${{ matrix.platform }}
+          path: |
+            report.txt
+            report.json
+
+  # agy is on no package registry: Google publishes each build as a release asset of its own
+  # repository, an archive holding the program as `antigravity`.
+  agy:
+    name: agy (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux_x64, linux_arm64, mac_arm64, windows_x64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/rust
+
+      - name: Fetch the build to check
+        id: fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM: ${{ matrix.platform }}
+          VERSION: ${{ inputs.agy_version }}
+        run: |
+          repo=google-antigravity/antigravity-cli
+          version=${VERSION:-$(gh release view --repo "$repo" --json tagName -q .tagName)}
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case $PLATFORM in
+            windows_*) asset="agy_cli_$PLATFORM.zip" ;;
+            *) asset="agy_cli_$PLATFORM.tar.gz" ;;
+          esac
+          gh release download "$version" --repo "$repo" --pattern "$asset"
+          mkdir build
+          case $asset in
+            *.zip) unzip -q "$asset" -d build ;;
+            *) tar xzf "$asset" -C build ;;
+          esac
+          found=$(find build -type f \( -name antigravity -o -name antigravity.exe \) | head -1)
+          test -n "$found" || { echo "no agy in $asset"; exit 1; }
+          echo "binary=$found" >> "$GITHUB_OUTPUT"
+
+      - name: Read Pitboard's facts out of it
+        env:
+          BINARY: ${{ steps.fetch.outputs.binary }}
+        run: |
+          cargo run --locked --release -p pitboard-conformance -- \
+            "$BINARY" --provider agy | tee report.txt
+          cargo run --locked --release -p pitboard-conformance -- \
+            "$BINARY" --provider agy --json > report.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: conformance-agy-${{ steps.fetch.outputs.version }}-${{ matrix.platform }}
           path: |
             report.txt
             report.json

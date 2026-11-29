@@ -107,7 +107,8 @@ pub(crate) fn human(report: &Report) -> String {
         let mut said = format!(
             "No account is enrolled, and Pitboard found no Claude Code login.\n\
              Run `{}` and sign in, then `pitboard enroll <label>`.\n\
-             For Codex, run `pitboard enroll codex/<label>`.\n",
+             For Codex, run `pitboard enroll codex/<label>`.\n\
+             For Antigravity, run `pitboard enroll agy/<label>`.\n",
             report.spelling.of(ProviderId::Claude)
         );
         if ProviderId::Desktop.supported_on(pitboard_core::host::OS) {

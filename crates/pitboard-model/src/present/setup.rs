@@ -272,7 +272,7 @@ mod tests {
         };
         assert_eq!(
             detail,
-            words::no_tool("Claude Code, Codex and Claude Desktop")
+            words::no_tool("Claude Code, Codex, Claude Desktop and Antigravity")
         );
     }
 }

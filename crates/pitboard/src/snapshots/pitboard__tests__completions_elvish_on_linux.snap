@@ -27,7 +27,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand --help 'Print help'
             cand -V 'Print version'
             cand --version 'Print version'
-            cand status 'What is signed in, and how much each Claude Code and Codex account has left (the default)'
+            cand status 'What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)'
             cand use 'Switch a tool to an enrolled account'
             cand enroll 'Add an account: the one signed in now, or with --sign-in, another one'
             cand rename 'Change the label an account is enrolled under'
@@ -300,7 +300,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand --help 'Print help'
         }
         &'pitboard;help'= {
-            cand status 'What is signed in, and how much each Claude Code and Codex account has left (the default)'
+            cand status 'What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)'
             cand use 'Switch a tool to an enrolled account'
             cand enroll 'Add an account: the one signed in now, or with --sign-in, another one'
             cand rename 'Change the label an account is enrolled under'

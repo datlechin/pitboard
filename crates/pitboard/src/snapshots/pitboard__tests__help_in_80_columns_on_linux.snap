@@ -3,14 +3,14 @@ source: crates/pitboard/src/main.rs
 expression: every_help_typed()
 ---
 $ pitboard --help
-Switch Claude Code and Codex between your own accounts without signing out, and
-see what each account has left
+Switch Claude Code, Codex and Antigravity between your own accounts without
+signing out, and see what each account has left
 
 Usage: pitboard [OPTIONS] [COMMAND]
 
 Commands:
-  status       What is signed in, and how much each Claude Code and Codex
-               account has left (the default)
+  status       What is signed in, and how much each Claude Code, Codex and
+               Antigravity account has left (the default)
   use          Switch a tool to an enrolled account
   enroll       Add an account: the one signed in now, or with --sign-in, another
                one
@@ -50,8 +50,8 @@ Examples:
   pitboard enroll work --sign-in  Sign in to another account and add it
   pitboard use work               Switch Claude Code to work
 $ pitboard status --help
-What is signed in, and how much each Claude Code and Codex account has left (the
-default)
+What is signed in, and how much each Claude Code, Codex and Antigravity account
+has left (the default)
 
 Usage: pitboard status [OPTIONS]
 
@@ -66,8 +66,8 @@ Switch a tool to an enrolled account
 Usage: pitboard use [OPTIONS] <LABEL>
 
 Arguments:
-  <LABEL>  The label the account was enrolled under, such as `work` or
-           `codex/work`
+  <LABEL>  The label the account was enrolled under, such as `work`,
+           `codex/work` or `agy/work`
 
 Options:
       --json  Print JSON instead of text
@@ -82,7 +82,8 @@ Usage: pitboard enroll [OPTIONS] <LABEL>
 
 Arguments:
   <LABEL>  A short name for this account, such as `personal` or `work`.
-           `codex/work` names a Codex account; a bare name means Claude Code
+           `codex/work` names a Codex account, `agy/work` an Antigravity one; a
+           bare name means Claude Code
 
 Options:
       --json     Print JSON instead of text

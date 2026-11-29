@@ -714,9 +714,15 @@ mod tests {
                 .flat_map(|dir| lookup.spellings(&dir.join(tool.program())))
                 .collect()
         };
-        let (claude, codex) = (each(ProviderId::Claude), each(ProviderId::Codex));
+        let (claude, codex, agy) = (
+            each(ProviderId::Claude),
+            each(ProviderId::Codex),
+            each(ProviderId::Agy),
+        );
         assert_eq!(looked[..claude.len()], claude[..], "{looked:?}");
-        assert_eq!(looked[claude.len()..], codex[..], "{looked:?}");
+        let rest = &looked[claude.len()..];
+        assert_eq!(rest[..codex.len()], codex[..], "{looked:?}");
+        assert_eq!(rest[codex.len()..], agy[..], "{looked:?}");
         assert_eq!(read.search_path.as_deref(), Some(search(kept).as_str()));
     }
 
