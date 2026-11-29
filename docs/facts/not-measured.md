@@ -64,9 +64,6 @@ Antigravity is not among the tools Pitboard lists until these are measured on th
 machines, with throwaway Google accounts. Its register holds what agy 1.5.19, the App 2.36.0
 and the IDE 2.8.0 say read as bytes; none of them was run.
 
-- Whether `/usr/bin/security` with `HOME` pointing elsewhere still reaches the login keychain,
-  which `agy_files_only` and the private sign-in rest on together with
-  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`.
 - Whether `AGY_CLI_CDE_AUTH_ACTION=login` in a private home, with
   `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, leaves the login in `.gemini/jetski-standalone-oauth-token`
   there and nothing in a keyring, as `agy_sign_in` reads it, and what it prints on Windows,
