@@ -146,6 +146,13 @@ pub(crate) fn renew_due(ctx: &Context, permit: Permit, due: Due) -> Vec<(Key, Re
                     // An app's login is never renewed.
                     LoginKind::Folder(_) => return None,
                 };
+                // A tool whose own program is run for it is run only to be asked about, never on
+                // a schedule of Pitboard's.
+                if a.provider().asks() == crate::provider::Asks::ItsProgram
+                    && due == Due::ToStayAlive
+                {
+                    return None;
+                }
                 let held = a.parked.as_ref()?;
                 due.covers(held, now).then(|| (a.key(), tool, held.clone()))
             })

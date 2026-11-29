@@ -7,6 +7,7 @@ pub(crate) mod engine;
 pub(crate) mod holders;
 pub(crate) mod live;
 pub(crate) mod paths;
+pub(crate) mod run;
 
 // A program standing in for agy under `home`, which a test runs nothing of: a run of it is
 // played, and a sign-in only built.

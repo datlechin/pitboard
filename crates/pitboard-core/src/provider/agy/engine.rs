@@ -1,5 +1,6 @@
 //! Antigravity behind the provider boundary, on the facts in [`super::assumptions`].
 
+use super::run::{self, Plant};
 use super::{document, live::AgyLogin, paths};
 use crate::context::Context;
 use crate::host::Os;
@@ -19,17 +20,6 @@ fn shape(detail: &str) -> ProviderError {
     ProviderError::ShapeUnexpected {
         provider: ProviderId::Agy,
         detail: detail.to_owned(),
-    }
-}
-
-// Pitboard sends Google nothing of its own: what an Antigravity login has left, and a parked
-// one's renewal, are agy's to ask, run by Pitboard (`agy_usage_command`).
-fn asked_of_agy() -> ProviderError {
-    ProviderError::Unsupported {
-        provider: ProviderId::Agy,
-        reason: "Pitboard sends Google no request of its own, and asks agy itself what an \
-                 Antigravity login has left"
-            .into(),
     }
 }
 
@@ -74,17 +64,32 @@ impl Provider for Agy {
         true
     }
 
-    fn usage(&self, _ctx: &Context, _credential: &Credential) -> Result<Snapshot, ProviderError> {
-        Err(asked_of_agy())
+    // Asked of agy itself, run with the access token alone: the login in use is the tool's own
+    // to renew, where it keeps it. Pitboard sends Google nothing (`agy_usage_command`).
+    fn usage(&self, ctx: &Context, credential: &Credential) -> Result<Snapshot, ProviderError> {
+        let permit = crate::permit::gate(ctx).map_err(|refused| ProviderError::Unsupported {
+            provider: ProviderId::Agy,
+            reason: refused.to_string(),
+        })?;
+        run::usage(ctx, permit, &credential.raw, Plant::AccessOnly).map(|ran| ran.usage)
     }
 
+    // A run of agy on the whole parked login, which renews it where its access token lapsed and
+    // says what it has left, kept as a reading of the account's; Pitboard asks Google nothing.
     fn renew(
         &self,
-        _ctx: &Context,
-        _: Permit,
-        _credential: &Credential,
+        ctx: &Context,
+        permit: Permit,
+        credential: &Credential,
     ) -> Result<Credential, ProviderError> {
-        Err(asked_of_agy())
+        let ran = run::usage(ctx, permit, &credential.raw, Plant::Whole)?;
+        let owner = self.identify(ctx, credential)?;
+        let id = crate::state::new_id(ProviderId::Agy, &owner);
+        crate::usage::readings::answered(ctx, permit, &[(id, ran.usage)]);
+        Ok(Credential::new(
+            ProviderId::Agy,
+            ran.left.unwrap_or_else(|| credential.raw.clone()),
+        ))
     }
 
     // The item is the session's and the files the home's, so both are named.
@@ -318,22 +323,6 @@ mod tests {
         assert_eq!(Agy.refuses(&ctx, &federated, &owner), None);
         federated["wif_provider"] = serde_json::json!("locations/global/workforcePools/p");
         assert!(Agy.refuses(&ctx, &federated, &owner).is_some());
-    }
-
-    // Pitboard sends Google nothing of its own.
-    #[test]
-    fn pitboard_itself_asks_google_nothing() {
-        let ctx = Context::for_unit_test();
-        let login = credential(login_for_a_test("a@example.com", "a", "r"));
-        assert!(matches!(
-            Agy.usage(&ctx, &login),
-            Err(ProviderError::Unsupported { .. })
-        ));
-        assert!(matches!(
-            Agy.renew(&ctx, Permit::for_a_test(), &login),
-            Err(ProviderError::Unsupported { .. })
-        ));
-        assert_eq!(ProviderId::Agy.asks(), crate::provider::Asks::ItsProgram);
     }
 
     // As agy 1.5.19 prints it, colours and all.
