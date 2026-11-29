@@ -84,6 +84,16 @@
         </StackPanel>
       </StackPanel>
       <InfoBar
+          x:Name="TermsBar"
+          Severity="Informational"
+          IsClosable="False"
+          IsOpen="False"
+          AutomationProperties.AutomationId="sheet.terms">
+        <InfoBar.Content>
+          <StackPanel x:Name="TermsLinks" Orientation="Horizontal" Spacing="4" Margin="0,0,0,12" />
+        </InfoBar.Content>
+      </InfoBar>
+      <InfoBar
           x:Name="MissingBar"
           Severity="Warning"
           IsClosable="False"

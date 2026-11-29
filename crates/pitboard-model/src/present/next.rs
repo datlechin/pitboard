@@ -56,8 +56,15 @@ pub(crate) fn of_failure(front: Front, code: Option<&str>, account: Option<&Key>
                 tool: key.provider.into(),
             },
         ),
-        // Pitboard asked ChatGPT to quit before a switch, and it stayed open.
+        // Pitboard asked ChatGPT to quit before a switch, and it stayed open; or something still
+        // holds Antigravity's sign-in, which the person closes.
         ("app_open", Some(key)) if key.provider != ProviderId::Desktop => act(
+            words::try_again(front),
+            Intent::SwitchTo {
+                account: key.clone().into(),
+            },
+        ),
+        ("login_held", Some(key)) => act(
             words::try_again(front),
             Intent::SwitchTo {
                 account: key.clone().into(),
@@ -371,6 +378,22 @@ mod tests {
                 link: SetupLink {
                     title: words::learn_more(Front::MacMenuBar),
                     link: format!("{ERRORS}#claude-desktop"),
+                },
+            }
+        );
+        assert_eq!(
+            of_failure(
+                Front::Gnome,
+                Some("login_held"),
+                Some(&Key::new(ProviderId::Agy, "work"))
+            ),
+            NextStep::Act {
+                choice: Choice {
+                    title: words::try_again(Front::Gnome),
+                    intent: Intent::SwitchTo {
+                        account: AccountKey::new(Tool::Agy, "work")
+                    },
+                    enabled: true,
                 },
             }
         );

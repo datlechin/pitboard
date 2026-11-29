@@ -52,6 +52,15 @@ pub(crate) fn in_app_refusal(front: Front, error: &Error) -> Option<String> {
             "Pitboard couldn’t tell whether {app} is open ({why}), so nothing has changed. Try \
              again."
         ),
+        // Each would write its own sign-in back over a switch.
+        Error::LoginHeld { tool, holding } => format!(
+            "{name}’s sign-in is in use by {}, and Pitboard switches it only while nothing holds \
+             it. Quit {name} and its IDE and close every {program}, then try again. Nothing has \
+             changed.",
+            listed(holding),
+            name = tool.name(),
+            program = tool.program(),
+        ),
         Error::LoginFolderBusy { app } => format!(
             "Another Pitboard is changing {app}’s sign-in now, so nothing has changed. Try again \
              once it has finished."
@@ -1044,6 +1053,24 @@ mod tests {
                  account it shows, quit it, then choose Add the Account Claude Shows."
             )
         );
+    }
+
+    // Said for the app, which runs no command again: Try Again, by what each holder is.
+    #[test]
+    fn a_held_antigravity_sign_in_names_what_holds_it_and_says_try_again() {
+        let held = Error::LoginHeld {
+            tool: ProviderId::Agy,
+            holding: vec!["agy (pid 812)".into(), "language_server (pid 90)".into()],
+        };
+        let said = in_app_refusal(Front::MacMenuBar, &held).expect("worded for the app");
+        assert!(
+            said.starts_with(
+                "Antigravity’s sign-in is in use by agy (pid 812) and language_server (pid 90)"
+            ),
+            "{said}"
+        );
+        assert!(said.contains("then try again"), "{said}");
+        assert!(!said.contains("run this"), "{said}");
     }
 
     #[test]
