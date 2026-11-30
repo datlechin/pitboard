@@ -172,6 +172,64 @@ pub(crate) fn classify(
     holding
 }
 
+// Like `classify`, walking parent links so a child started by an app bundle counts as that app.
+pub(crate) fn classify_listed(
+    listed: &[crate::host::Listed],
+    all: &[crate::host::Listed],
+    holders: &[Holder],
+    program: &'static str,
+) -> Vec<Holding> {
+    let mut holding: Vec<Holding> = holders
+        .iter()
+        .map(|&holder| Holding {
+            holder,
+            pids: Vec::new(),
+            program,
+        })
+        .collect();
+    let as_process = |one: &crate::host::Listed| Process {
+        pid: one.pid,
+        path: one.path.clone(),
+        package: one.package.clone(),
+    };
+    let specific = |one: &crate::host::Listed| {
+        let process = as_process(one);
+        holders.iter().position(|holder| {
+            holder.location != Location::Anywhere && holder.location.holds(&process, &[])
+        })
+    };
+    let anywhere = holders
+        .iter()
+        .position(|holder| holder.location == Location::Anywhere);
+    for one in listed {
+        let slot = specific(one)
+            .or_else(|| {
+                let mut parent_pid = one.parent;
+                let mut hops = 0;
+                while parent_pid > 1 && hops < 64 {
+                    let Some(parent) = all.iter().find(|p| p.pid == parent_pid) else {
+                        break;
+                    };
+                    if let Some(found) = specific(parent) {
+                        return Some(found);
+                    }
+                    if parent.parent == parent_pid {
+                        break;
+                    }
+                    parent_pid = parent.parent;
+                    hops += 1;
+                }
+                None
+            })
+            .or(anywhere);
+        if let Some(slot) = slot {
+            holding[slot].pids.push(one.pid);
+        }
+    }
+    holding.retain(|h| !h.pids.is_empty());
+    holding
+}
+
 /// What is running `program` on this machine, by kind. `None` where the process list could
 /// not be read, which is not the same as nothing running.
 pub(crate) fn find(

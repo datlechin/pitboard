@@ -373,17 +373,32 @@ pub(crate) fn unheld(ctx: &Context, tool: &dyn Provider) -> Result<()> {
     let Some(held) = tool.held_by() else {
         return Ok(());
     };
-    match crate::quiet::open(ctx, |one, _| (held.holds)(ctx.os, one)) {
-        crate::quiet::Open::No => Ok(()),
-        crate::quiet::Open::Yes(listed) => Err(Error::LoginHeld {
-            tool: tool.id(),
-            holding: crate::quiet::named(&listed),
-        }),
-        crate::quiet::Open::Unknown(why) => Err(Error::AppStateUnknown {
-            app: tool.id().name(),
-            why,
-        }),
+    let all = match ctx.host().listing() {
+        Ok(all) => all,
+        Err(why) => {
+            return Err(Error::AppStateUnknown {
+                app: tool.id().name(),
+                why,
+            });
+        }
+    };
+    let listed: Vec<crate::host::Listed> = all
+        .iter()
+        .filter(|one| (held.holds)(ctx.os, one))
+        .cloned()
+        .collect();
+    if listed.is_empty() {
+        return Ok(());
     }
+    let grouped = holder::classify_listed(&listed, &all, held.holders, tool.id().program());
+    let holding: Vec<String> = grouped
+        .iter()
+        .map(|h| format!("{} (pid {})", h.phrase(), holder::some_of(&h.pids)))
+        .collect();
+    Err(Error::LoginHeld {
+        tool: tool.id(),
+        holding,
+    })
 }
 
 fn switch_as(settled: Settled, key: &Key, refused: OnRefusal) -> Result<(Outcome, Vec<Warning>)> {
@@ -1162,25 +1177,23 @@ pub(crate) fn still_holding(ctx: &Context, which: ProviderId) -> StillHolding {
     };
     // One that waits for its holders to close says them from the one list its refusal reads.
     if let Some(held) = tool.held_by() {
-        return match crate::quiet::open(ctx, |one, _| (held.holds)(ctx.os, one)) {
-            crate::quiet::Open::No => StillHolding::Nothing,
-            crate::quiet::Open::Unknown(_) => StillHolding::Unknown,
-            crate::quiet::Open::Yes(listed) => {
-                let processes: Vec<crate::host::Process> = listed
-                    .iter()
-                    .map(|one| crate::host::Process {
-                        pid: one.pid,
-                        path: one.path.clone(),
-                        package: one.package.clone(),
-                    })
-                    .collect();
-                StillHolding::These(holder::classify(
-                    &processes,
-                    held.holders,
-                    which.program(),
-                    &[],
-                ))
-            }
+        let Ok(all) = ctx.host().listing() else {
+            return StillHolding::Unknown;
+        };
+        let listed: Vec<crate::host::Listed> = all
+            .iter()
+            .filter(|one| (held.holds)(ctx.os, one))
+            .cloned()
+            .collect();
+        return if listed.is_empty() {
+            StillHolding::Nothing
+        } else {
+            StillHolding::These(holder::classify_listed(
+                &listed,
+                &all,
+                held.holders,
+                which.program(),
+            ))
         };
     }
     let provider::Adoption::RestartRequired { program, holders } = tool.adoption(None) else {

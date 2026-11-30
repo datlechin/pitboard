@@ -1098,11 +1098,11 @@ pub(crate) fn holder(
 ) -> Option<QuitQuestion> {
     let apps = other_apps?;
     // A tool whose switch waits for everything that holds its login has its app quit for it only
-    // where the app is all that does: quitting it for a switch still refused would gain nothing.
-    let more_than_the_app = holdings
-        .iter()
-        .any(|held| !matches!(held.remedy, Remedy::ReopenApp { .. }));
-    if account.provider.waits_for_holders() && more_than_the_app {
+    // where that single app is all that does: quitting one app while another app or terminal
+    // session still holds the login would refuse the switch anyway.
+    let sole_reopenable_app =
+        holdings.len() == 1 && matches!(holdings[0].remedy, Remedy::ReopenApp { .. });
+    if account.provider.waits_for_holders() && !sole_reopenable_app {
         return None;
     }
     holdings.iter().find_map(|held| match &held.remedy {
@@ -2382,7 +2382,8 @@ mod tests {
     #[test]
     fn antigravity_is_quit_for_a_switch_only_where_it_alone_holds_the_sign_in() {
         let bundle = "com.google.antigravity";
-        let apps = StandInApps::new(&[bundle], true);
+        let ide_bundle = "com.google.antigravity-ide";
+        let apps = StandInApps::new(&[bundle, ide_bundle], true);
         let account = Key::new(ProviderId::Agy, "work");
         let app = Holding {
             kind: "antigravity_app".into(),
@@ -2391,6 +2392,17 @@ mod tests {
             remedy: Remedy::ReopenApp {
                 app: AppId::MacBundle { id: bundle.into() },
                 name: "Antigravity".into(),
+            },
+        };
+        let ide = Holding {
+            kind: "antigravity_ide".into(),
+            phrase: "the Antigravity IDE".into(),
+            pids: vec![9],
+            remedy: Remedy::ReopenApp {
+                app: AppId::MacBundle {
+                    id: ide_bundle.into(),
+                },
+                name: "Antigravity IDE".into(),
             },
         };
         let session = Holding {
@@ -2403,6 +2415,16 @@ mod tests {
         assert_eq!(
             alone.map(|question| question.name),
             Some("Antigravity".into())
+        );
+        let ide_alone = holder(std::slice::from_ref(&ide), Some(apps.as_ref()), &account);
+        assert_eq!(
+            ide_alone.map(|question| question.name),
+            Some("Antigravity IDE".into())
+        );
+        let both_apps = holder(&[app.clone(), ide], Some(apps.as_ref()), &account);
+        assert_eq!(
+            both_apps, None,
+            "quitting one app while the other still holds the login would refuse the switch"
         );
         let with_more = holder(&[app, session], Some(apps.as_ref()), &account);
         assert_eq!(

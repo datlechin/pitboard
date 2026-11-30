@@ -23,7 +23,10 @@ pub(crate) const HOLDERS: &[Holder] = &[
         kind: "antigravity_ide",
         noun: Noun::One("the Antigravity IDE"),
         location: Location::Within("Antigravity IDE.app"),
-        remedy: Remedy::Do("quit the Antigravity IDE"),
+        remedy: Remedy::ReopenApp {
+            app: AppId::MacBundle("com.google.antigravity-ide"),
+            name: "Antigravity IDE",
+        },
     },
     Holder {
         kind: "antigravity_program",
@@ -136,7 +139,8 @@ mod refusing {
         match crate::switch::unheld(&m.ctx, &Agy) {
             Err(Error::LoginHeld { holding, .. }) => {
                 assert_eq!(holding.len(), 2, "{holding:?}");
-                assert!(holding.iter().any(|one| one.starts_with("agy (pid ")));
+                assert!(holding[0].starts_with("the Antigravity app (pid "));
+                assert!(holding[1].contains("`agy` (pid "));
                 let said = Error::LoginHeld {
                     tool: crate::provider::ProviderId::Agy,
                     holding,
@@ -147,6 +151,11 @@ mod refusing {
             }
             other => panic!("{other:?}"),
         }
+
+        // An isolated sign-in to add another account works while Antigravity IDE is open.
+        let program = super::super::program_for_a_test(home.path());
+        let with_program = m.ctx.clone().with_agy_program(program);
+        assert!(crate::switch::ready_to_sign_in(&with_program, &Agy).is_ok());
 
         m.host.without_a_process_list();
         assert!(matches!(
@@ -204,5 +213,35 @@ mod saying {
         assert_eq!(holding[1].pids.len(), 2);
         assert!(ProviderId::Agy.waits_for_holders());
         assert!(!ProviderId::Codex.waits_for_holders());
+    }
+
+    // The Antigravity IDE starts `~/.gemini/bin/agy` as a child of its plugin helper; that child
+    // exits with the IDE, so it counts as the IDE rather than a separate terminal session.
+    #[test]
+    fn an_agy_started_by_the_antigravity_ide_counts_as_the_ide() {
+        let home = tempfile::tempdir().unwrap();
+        let m = ScratchMachine::at(home.path(), |ctx| ctx);
+        let helper = "/Applications/Antigravity IDE.app/Contents/Frameworks/Antigravity IDE Helper (Plugin).app/Contents/MacOS/Antigravity IDE Helper (Plugin)";
+        let hub = "/Users/a/.gemini/bin/agy";
+        m.host.runs_at("Antigravity IDE Helper (Plugin)", &[helper]);
+        m.host.runs_at("agy", &[hub]);
+        m.host.child_of(hub, helper);
+
+        let StillHolding::These(holding) = still_holding(&m.ctx, ProviderId::Agy) else {
+            panic!("held");
+        };
+        let kinds: Vec<&str> = holding.iter().map(|held| held.holder.kind).collect();
+        assert_eq!(kinds, ["antigravity_ide"]);
+        assert_eq!(holding[0].pids.len(), 2);
+
+        // A standalone terminal `agy` is still its own program holder.
+        m.host.runs_at("agy", &[hub, "/Users/a/.local/bin/agy"]);
+        let StillHolding::These(holding) = still_holding(&m.ctx, ProviderId::Agy) else {
+            panic!("held");
+        };
+        let kinds: Vec<&str> = holding.iter().map(|held| held.holder.kind).collect();
+        assert_eq!(kinds, ["antigravity_ide", "antigravity_program"]);
+        assert_eq!(holding[0].pids.len(), 2);
+        assert_eq!(holding[1].pids.len(), 1);
     }
 }
