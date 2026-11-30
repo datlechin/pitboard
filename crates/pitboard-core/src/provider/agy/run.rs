@@ -172,8 +172,14 @@ fn answered(stdout: &str, exit: Option<i32>, now: i64) -> Result<Snapshot, Provi
         .ok_or_else(|| malformed("agy's answer holds no quota groups"))?;
     let windows = groups
         .iter()
-        .flat_map(|group| group["buckets"].as_array().into_iter().flatten())
-        .filter_map(window)
+        .flat_map(|group| {
+            let group_name = group["name"].as_str().filter(|name| !name.is_empty());
+            group["buckets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(move |bucket| window(group_name, bucket))
+        })
         .collect();
     Ok(Snapshot {
         windows,
@@ -186,29 +192,42 @@ fn answered(stdout: &str, exit: Option<i32>, now: i64) -> Result<Snapshot, Provi
 
 // A bucket as a window: what it has used of its fraction, when it resets, and how long it runs.
 // One that is turned off, or counted in amounts rather than a share, is no window to draw.
-fn window(bucket: &Value) -> Option<Window> {
+// Each group names the models its buckets cover (such as `Gemini Models` and `Claude and GPT
+// models`), while every bucket's own `name` repeats the window (`Five Hour Limit Remaining`), so
+// the group's name is the scope when present.
+fn window(group_name: Option<&str>, bucket: &Value) -> Option<Window> {
     if bucket["disabled"].as_bool() == Some(true) {
         return None;
     }
-    let remaining = bucket["remaining_fraction"].as_f64()?;
-    let name = bucket["name"].as_str().unwrap_or_default();
-    let length = bucket["window"].as_str().and_then(length_of);
+    let window_label = bucket["window"]
+        .as_str()
+        .filter(|window| !window.is_empty());
+    // Go's `remaining_fraction,omitempty` omits `0.0` (100% used) on a timed quota bucket; a
+    // credits bucket carries `remaining_amount` instead and is skipped.
+    let remaining = match bucket["remaining_fraction"].as_f64() {
+        Some(fraction) => fraction,
+        None if bucket["remaining_amount"].is_null() && window_label.is_some() => 0.0,
+        None => return None,
+    };
+    let bucket_name = bucket["name"].as_str().filter(|name| !name.is_empty());
+    let scope = group_name.or(bucket_name).map(str::to_owned);
+    let length = window_label.and_then(length_of);
     let kind = match length {
         Some(seconds) if seconds == 5 * HOUR => LimitKind::Session,
+        Some(seconds) if seconds == WEEK && scope.is_some() => LimitKind::WeeklyScoped,
         Some(seconds) if seconds == WEEK => LimitKind::WeeklyAll,
-        _ => LimitKind::Other(
-            bucket["window"]
-                .as_str()
-                .filter(|window| !window.is_empty())
-                .unwrap_or(name)
-                .to_owned(),
-        ),
+        _ => LimitKind::Other(window_label.or(bucket_name).unwrap_or_default().to_owned()),
     };
+    // Unused buckets report Unix epoch 0 (`1970-01-01T00:00:00Z`), which is no reset time.
+    let resets_at = bucket["reset_time"]
+        .as_str()
+        .and_then(crate::time::parse)
+        .filter(|&at| at > 0);
     Some(Window {
         kind,
-        scope: Some(name.to_owned()).filter(|name| !name.is_empty()),
+        scope,
         percent: ((1.0 - remaining.clamp(0.0, 1.0)) * 100.0).clamp(0.0, 100.0),
-        resets_at: bucket["reset_time"].as_str().and_then(crate::time::parse),
+        resets_at,
         is_active: true,
         severity: None,
         length_seconds: length,
@@ -271,11 +290,77 @@ mod tests {
         assert_eq!(five.kind, LimitKind::Session);
         assert!((five.percent - 20.0).abs() < 0.001, "{}", five.percent);
         assert_eq!(five.resets_at, crate::time::parse("2026-11-29T12:00:00Z"));
-        assert_eq!(five.scope.as_deref(), Some("Five hours"));
-        assert_eq!(snapshot.windows[1].kind, LimitKind::WeeklyAll);
+        assert_eq!(five.scope.as_deref(), Some("Gemini"));
+        assert_eq!(snapshot.windows[1].kind, LimitKind::WeeklyScoped);
+        assert_eq!(snapshot.windows[1].scope.as_deref(), Some("Gemini"));
         assert!((snapshot.windows[1].percent - 75.0).abs() < 0.001);
         assert!(snapshot.lists_every_limit);
         assert_eq!(snapshot.answered_at, Some(1_800_000_000));
+    }
+
+    // One group per model family, each with the same bucket names (`agy_usage_command`).
+    #[test]
+    fn groups_keep_their_model_scope_distinct_across_identical_bucket_names() {
+        let said = json!({
+            "status": "SUCCESS",
+            "command": {
+                "name": "usage",
+                "data": {
+                    "groups": [
+                        {
+                            "name": "Gemini Models",
+                            "buckets": [
+                                {"name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.9},
+                                {"name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": 0.75},
+                            ],
+                        },
+                        {
+                            "name": "Claude and GPT models",
+                            "buckets": [
+                                {"name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.6},
+                                {"name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": 0.5},
+                            ],
+                        },
+                    ],
+                },
+            },
+        })
+        .to_string();
+        let snapshot = answered(&said, Some(0), 1_800_000_000).unwrap();
+        let summary: Vec<(&LimitKind, Option<&str>)> = snapshot
+            .windows
+            .iter()
+            .map(|w| (&w.kind, w.scope.as_deref()))
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                (&LimitKind::WeeklyScoped, Some("Gemini Models")),
+                (&LimitKind::Session, Some("Gemini Models")),
+                (&LimitKind::WeeklyScoped, Some("Claude and GPT models")),
+                (&LimitKind::Session, Some("Claude and GPT models")),
+            ]
+        );
+    }
+
+    #[test]
+    fn epoch_zero_reset_time_is_absent_and_omitted_fraction_is_exhausted() {
+        let said = reply(json!([
+            {"name": "Unused", "window": "5h", "remaining_fraction": 1.0,
+             "reset_time": "1970-01-01T00:00:00Z"},
+            {"name": "Exhausted", "window": "weekly",
+             "reset_time": "2026-12-05T13:09:07Z"},
+            {"name": "Credits", "window": "weekly", "remaining_amount": 40},
+        ]));
+        let snapshot = answered(&said, Some(0), 1_800_000_000).unwrap();
+        assert_eq!(snapshot.windows.len(), 2, "{:?}", snapshot.windows);
+        assert_eq!(snapshot.windows[0].percent, 0.0);
+        assert_eq!(snapshot.windows[0].resets_at, None);
+        assert_eq!(snapshot.windows[1].percent, 100.0);
+        assert_eq!(
+            snapshot.windows[1].resets_at,
+            crate::time::parse("2026-12-05T13:09:07Z")
+        );
     }
 
     #[test]
