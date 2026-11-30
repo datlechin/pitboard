@@ -352,9 +352,9 @@ pub(crate) fn ready_to_sign_in(ctx: &Context, driver: &'static dyn Provider) -> 
     }
     state::load(ctx)?;
     super::live_store(ctx, driver)?;
-    // Asked before a browser opens: the login it brings could not be put in place meanwhile.
-    super::unheld(ctx, driver)?;
     // A scratch home that does not isolate the tool would have a sign-in write over the login.
+    // Isolated sign-ins only park another account and never touch the live login; `install_signed_in`
+    // checks `unheld` only when replacing the account currently in use.
     if let provider::Isolation::NotIsolated { reason } = driver.private_signin_isolation(ctx) {
         return Err(Error::SignInNotIsolated { reason });
     }

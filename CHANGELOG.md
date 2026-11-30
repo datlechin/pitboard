@@ -7,6 +7,21 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- On macOS, where only the Antigravity IDE and the `agy` hub it starts hold Antigravity's
+  login, the app asks to quit the IDE, switches and opens it again.
+- Pitboard also looks for `agy` under `~/.gemini/bin` beside `~/.local/bin`, and groups
+  Antigravity's processes by app in `pitboard doctor` and `login_held` errors.
+
+### Fixed
+
+- Pitboard scopes Antigravity's limits by their group name so model families with the same
+  bucket names stay distinct, drops epoch-zero reset times on unused buckets, and reads an
+  omitted `remaining_fraction` on a timed bucket as 100% used.
+- Adding another Antigravity account through `agy`'s isolated sign-in works while Antigravity
+  is open, without touching the login in use.
+
 ## [1.0.0-beta.16] - 2026-11-29
 
 _On macOS, an update may take away a widget or control you placed, which then needs adding

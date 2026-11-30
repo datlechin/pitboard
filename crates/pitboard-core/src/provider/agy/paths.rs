@@ -67,19 +67,24 @@ pub(crate) fn files_only(env: &Environment) -> bool {
     forced || linux_without
 }
 
-/// Where agy's installer puts it (getting-started page, read on 28 November 2026).
+/// Where agy's installer and Antigravity's apps put it.
 pub(crate) fn install_places(env: &Environment) -> Vec<PathBuf> {
-    let standalone = match env.os() {
-        Os::MacOs | Os::Linux => Some(env.home().join(".local").join("bin")),
-        Os::Windows => env.named_folder("LOCALAPPDATA").map(|mut dir| {
-            dir.extend(["agy", "bin"]);
-            dir
-        }),
-    };
-    standalone
-        .into_iter()
-        .chain(env.os().package_bins(env))
-        .collect()
+    let mut places = Vec::new();
+    match env.os() {
+        Os::MacOs | Os::Linux => {
+            places.push(env.home().join(".local").join("bin"));
+            places.push(env.home().join(".gemini").join("bin"));
+        }
+        Os::Windows => {
+            if let Some(mut dir) = env.named_folder("LOCALAPPDATA") {
+                dir.extend(["agy", "bin"]);
+                places.push(dir);
+            }
+            places.push(env.home().join(".gemini").join("bin"));
+        }
+    }
+    places.extend(env.os().package_bins(env));
+    places
 }
 
 #[cfg(test)]
@@ -106,6 +111,19 @@ mod tests {
         assert!(
             !on(Os::MacOs, &[("SSH_CONNECTION", "a b c d")]),
             "Linux's rule only"
+        );
+    }
+
+    #[test]
+    fn install_places_checks_both_standalone_and_gemini_bin() {
+        let env = Environment::on(Os::MacOs, vec![("HOME", "/Users/a")]);
+        let places = install_places(&env);
+        assert_eq!(
+            &places[..2],
+            [
+                PathBuf::from("/Users/a/.local/bin"),
+                PathBuf::from("/Users/a/.gemini/bin"),
+            ]
         );
     }
 }
