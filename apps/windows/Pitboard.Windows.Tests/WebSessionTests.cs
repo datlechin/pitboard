@@ -172,7 +172,7 @@ public sealed class WebSessionTests
 
         await Views.Until(() => session.PageClosed, "the session did not see its page closed", Webs.Patience);
         Assert.AreEqual("The page stopped working.", session.Failure);
-        Assert.IsTrue(await Task.WhenAny(webs.Exited, Task.Delay(Webs.Patience)) == webs.Exited, "the browser process did not exit");
+        Assert.IsTrue(await Webs.Within(webs.Exited, Webs.Patience), "the browser process did not exit");
         var again = await webs.Page(Main.Store);
         Assert.IsTrue(
             await Webs.Loads(again, () =>

@@ -150,17 +150,17 @@ public static class Shell
     // DrawIconEx blends into the bitmap premultiplied, and an icon's pixels are straight.
     private static void Straighten(Span<uint> pixels)
     {
-        foreach (ref var pixel in pixels)
+        for (var i = 0; i < pixels.Length; i++)
         {
+            var pixel = pixels[i];
             var alpha = pixel >> 24;
             if (alpha is 0 or 255)
             {
                 continue;
             }
 
-            var blended = pixel;
-            uint Channel(int shift) => Math.Min(255, (((blended >> shift) & 0xFF) * 255 + alpha / 2) / alpha) << shift;
-            pixel = (alpha << 24) | Channel(16) | Channel(8) | Channel(0);
+            uint Channel(int shift) => Math.Min(255, (((pixel >> shift) & 0xFF) * 255 + alpha / 2) / alpha) << shift;
+            pixels[i] = (alpha << 24) | Channel(16) | Channel(8) | Channel(0);
         }
     }
 

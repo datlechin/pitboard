@@ -65,7 +65,7 @@ public sealed partial class AccountSheet : ContentDialog, IDisposable
         }
 
         _told = true;
-        return _page?.Closed() ?? [new Intent.CloseSheet()];
+        return _page?.Closed() ?? new Intent[] { new Intent.CloseSheet() };
     }
 
     public void Dispose()

@@ -163,7 +163,7 @@ public static class IconMenu
                     entries.Add(Window(one.Title, one.Window));
                     break;
                 case SiteMenu.Several several when several.Windows.Where(Opens).ToArray() is { Length: > 0 } opening:
-                    entries.Add(new IconMenuEntry.Submenu(several.Title, [.. opening.Select(window => Window(window.Title, window))])
+                    entries.Add(new IconMenuEntry.Submenu(several.Title, opening.Select(window => Window(window.Title, window)).ToArray())
                     {
                         Id = $"menu.site.{several.Site.Host}",
                     });

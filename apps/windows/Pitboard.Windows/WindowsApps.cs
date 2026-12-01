@@ -92,7 +92,7 @@ public sealed class WindowsApps : OtherApps
     }
 
     // Such as ChatGPT's codex, which Restart Manager is never given and which the probe watches outlive it.
-    public IReadOnlyList<uint> Windowless(string app) => [.. Its(app).Where(process => !process.OwnsAWindow).Select(process => process.Id)];
+    public IReadOnlyList<uint> Windowless(string app) => Its(app).Where(process => !process.OwnsAWindow).Select(process => process.Id).ToArray();
 
     // Never a codex it runs, which has no window. Of several with windows, the one the package did not start.
     private AppProcess? Windowed(string app)

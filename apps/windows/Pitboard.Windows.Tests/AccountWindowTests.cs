@@ -510,7 +510,7 @@ public sealed partial class AccountWindowTests
         var store = webs.Name(Main.Store);
         Assert.IsTrue(await Webs.Loads(await webs.Page(Main.Store), site.Address("/set")), "the stand-in did not load");
         await webs.Web.MarkDeleted(store, Webs.Window).WaitAsync(Webs.Patience);
-        Assert.IsTrue(await Task.WhenAny(webs.Exited, Task.Delay(Webs.Patience)) == webs.Exited, "the browser process went on running");
+        Assert.IsTrue(await Webs.Within(webs.Exited, Webs.Patience), "the browser process went on running");
         var sent = new List<Intent>();
         var window = await Views.Activated(new AccountWindow(store, webs.Web, webs.Downloads, sent.Add));
         try

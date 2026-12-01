@@ -27,11 +27,13 @@ public abstract record WindowAlert
 
         // Read either way, and its next step taken where that was chosen.
         public override IReadOnlyList<Intent> Answered(bool confirmed) =>
-            confirmed && Act is { } act ? [new Intent.DismissFailure(), act.Intent] : [new Intent.DismissFailure()];
+            confirmed && Act is { } act
+                ? new Intent[] { new Intent.DismissFailure(), act.Intent }
+                : new Intent[] { new Intent.DismissFailure() };
     }
 
     public sealed record Asking(Question Question, Intent Confirmed, Intent Declined) : WindowAlert
     {
-        public override IReadOnlyList<Intent> Answered(bool confirmed) => [confirmed ? Confirmed : Declined];
+        public override IReadOnlyList<Intent> Answered(bool confirmed) => new Intent[] { confirmed ? Confirmed : Declined };
     }
 }

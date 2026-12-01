@@ -233,7 +233,7 @@ public static class Program
         }
 
         Console.WriteLine(gone ? $"Gone after {looked.TotalSeconds:0.0} s." : $"Still running after {QuitWithin.TotalSeconds:0} s.");
-        Console.WriteLine($"Of those without a window, still running: {Listed([.. apps.Windowless(app).Intersect(windowless)])}.");
+        Console.WriteLine($"Of those without a window, still running: {Listed(apps.Windowless(app).Intersect(windowless).ToArray())}.");
         return gone ? 0 : 1;
     }
 
