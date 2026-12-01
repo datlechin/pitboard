@@ -38,7 +38,7 @@ updates:
       # @astrojs/check takes TypeScript 5 or 6 only.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
-      # 1.65.0's Firefox crashes a page that reads aria-labelledby in both worlds, as getByRole
-      # and an axe scan do (microsoft/playwright#43967), fixed after it.
+      # 1.65's Firefox crashes a page that reads aria-labelledby in both worlds, as getByRole
+      # and an axe scan do (microsoft/playwright#43967). 1.65.1 still does, in run 46688171302.
       - dependency-name: "@playwright/test"
-        versions: ["1.65.0"]
+        versions: ["1.65.0", "1.65.1"]
