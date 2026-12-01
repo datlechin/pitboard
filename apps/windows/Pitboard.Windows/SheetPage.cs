@@ -44,7 +44,7 @@ public abstract record SheetPage
         };
     }
 
-    public virtual IReadOnlyList<Intent> Closed() => [new Intent.CloseSheet()];
+    public virtual IReadOnlyList<Intent> Closed() => new Intent[] { new Intent.CloseSheet() };
 
     public sealed record Form(Sheet Sheet, SheetText Text, bool Running) : SheetPage
     {
@@ -104,7 +104,7 @@ public abstract record SheetPage
         // Held back until the tool prints it.
         public Uri? Page => Uri.TryCreate(SignIn.Url, UriKind.Absolute, out var page) ? page : null;
 
-        public override IReadOnlyList<Intent> Closed() => [Text.Cancel.Intent, new Intent.CloseSheet()];
+        public override IReadOnlyList<Intent> Closed() => new Intent[] { Text.Cancel.Intent, new Intent.CloseSheet() };
 
         public Intent? Submit(string code) => SignIn.WantsCode && code.Length > 0 ? new Intent.PasteCode(code) : null;
     }

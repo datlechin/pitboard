@@ -367,7 +367,10 @@ public sealed class WebSession
         {
             page.Stop();
             page.Navigate("about:blank");
-            await Task.WhenAny(left.Task, Task.Delay(TimeSpan.FromSeconds(2)));
+            await left.Task.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        catch (TimeoutException)
+        {
         }
         finally
         {
