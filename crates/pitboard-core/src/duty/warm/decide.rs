@@ -162,7 +162,7 @@ fn path(ctx: &crate::context::Context) -> PathBuf {
 /// `now`'s day in `zone`, as `2026-10-12`.
 fn date(now: i64, zone: &TimeZone) -> String {
     Timestamp::from_second(now)
-        .map(|t| t.to_zoned(zone.clone()).date().to_string())
+        .map(|t| t.to_zoned_datetime(zone.clone()).date().to_string())
         .unwrap_or_default()
 }
 
@@ -170,8 +170,8 @@ fn date(now: i64, zone: &TimeZone) -> String {
 fn tomorrow(now: i64, zone: &TimeZone) -> i64 {
     Timestamp::from_second(now)
         .ok()
-        .and_then(|t| t.to_zoned(zone.clone()).date().tomorrow().ok())
-        .and_then(|day| day.to_zoned(zone.clone()).ok())
+        .and_then(|t| t.to_zoned_datetime(zone.clone()).date().tomorrow().ok())
+        .and_then(|day| day.to_zoned_datetime(zone.clone()).ok())
         .map_or(now + 86_400, |zoned| zoned.timestamp().as_second())
 }
 

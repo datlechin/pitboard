@@ -126,7 +126,11 @@ pub fn local(epoch: i64, pattern: &str) -> String {
 
 fn zoned(zone: &TimeZone, epoch: i64, pattern: &str) -> String {
     Timestamp::from_second(epoch)
-        .map(|t| t.to_zoned(zone.clone()).strftime(pattern).to_string())
+        .map(|t| {
+            t.to_zoned_datetime(zone.clone())
+                .strftime(pattern)
+                .to_string()
+        })
         .unwrap_or_default()
 }
 

@@ -99,7 +99,7 @@ impl Range {
     pub(crate) fn opens_after(self, now: i64, zone: &TimeZone) -> Option<i64> {
         let today = Timestamp::from_second(now)
             .ok()?
-            .to_zoned(zone.clone())
+            .to_zoned_datetime(zone.clone())
             .date();
         let at = |date: jiff::civil::Date| {
             date.at(
@@ -108,7 +108,7 @@ impl Range {
                 0,
                 0,
             )
-            .to_zoned(zone.clone())
+            .to_zoned_datetime(zone.clone())
             .ok()
             .map(|zoned| zoned.timestamp().as_second())
         };
@@ -149,7 +149,9 @@ pub fn clock(minutes: u16) -> String {
 
 /// The minute of the day `now` falls in, in `zone`.
 fn local_minute(now: i64, zone: &TimeZone) -> Option<u16> {
-    let zoned = Timestamp::from_second(now).ok()?.to_zoned(zone.clone());
+    let zoned = Timestamp::from_second(now)
+        .ok()?
+        .to_zoned_datetime(zone.clone());
     u16::try_from(i32::from(zoned.hour()) * 60 + i32::from(zoned.minute())).ok()
 }
 
@@ -565,7 +567,7 @@ mod tests {
         let range = Range::parse("02:30", "05:00").expect("a span");
         let before = jiff::civil::date(2026, 3, 8)
             .at(1, 0, 0, 0)
-            .to_zoned(zone.clone())
+            .to_zoned_datetime(zone.clone())
             .expect("a time")
             .timestamp()
             .as_second();

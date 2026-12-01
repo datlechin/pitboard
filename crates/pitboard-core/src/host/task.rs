@@ -180,7 +180,7 @@ fn launched(command: &Path) -> PathBuf {
 fn first_start(ctx: &Context) -> String {
     jiff::Timestamp::from_second(ctx.now() + i64::from(EVERY_SECONDS))
         .unwrap_or_default()
-        .to_zoned(ctx.zone())
+        .to_zoned_datetime(ctx.zone())
         .strftime("%Y-%m-%dT%H:%M:%S")
         .to_string()
 }
@@ -245,7 +245,7 @@ pub(crate) fn from_ole_date(date: f64, zone: &jiff::tz::TimeZone) -> Option<i64>
         .at(0, 0, 0, 0)
         .checked_add(jiff::SignedDuration::from_secs(seconds))
         .ok()?
-        .to_zoned(zone.clone())
+        .to_zoned_datetime(zone.clone())
         .ok()
         .map(|at| at.timestamp().as_second())
 }

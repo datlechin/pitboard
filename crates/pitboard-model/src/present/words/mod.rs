@@ -114,7 +114,7 @@ pub(crate) fn utc_clock(epoch: i64, now: i64) -> String {
 pub(crate) fn utc_date(epoch: i64) -> String {
     jiff::Timestamp::from_second(epoch)
         .map(|at| {
-            at.to_zoned(jiff::tz::TimeZone::UTC)
+            at.to_zoned_datetime(jiff::tz::TimeZone::UTC)
                 .strftime("%b %-d UTC")
                 .to_string()
         })

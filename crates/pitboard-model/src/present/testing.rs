@@ -349,7 +349,7 @@ impl LocalTime for Utc {
             reason: error.to_string(),
         })?;
         Ok(at
-            .to_zoned(jiff::tz::TimeZone::UTC)
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
             .strftime("%b %-d")
             .to_string())
     }
