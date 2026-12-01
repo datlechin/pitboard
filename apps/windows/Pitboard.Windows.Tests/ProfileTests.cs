@@ -49,7 +49,7 @@ public sealed class ProfileTests
         var refused = await Assert.ThrowsAsync<Exception>(() => webs.Page("gone"));
         Assert.AreEqual(WebEnvironment.DeletePending, refused.HResult, $"0x{refused.HResult:X8}: {refused.Message}");
         Assert.IsTrue(Directory.Exists(folder), "the folder went before the browser process exited");
-        Assert.IsTrue(await Task.WhenAny(webs.Exited, Task.Delay(Webs.Patience)) == webs.Exited, "the browser process went on running");
+        Assert.IsTrue(await Webs.Within(webs.Exited, Webs.Patience), "the browser process went on running");
         Console.WriteLine($"CF7: after its browser process exited, a deleted profile's folder {Said(await Goes(folder, TimeSpan.FromSeconds(5)), folder, 5)}");
 
         _ = await webs.Page("other");
@@ -95,7 +95,7 @@ public sealed class ProfileTests
 
         janitor.Delete([new Core.StoreDeletion(unused, 1)], [], (store, deleted) => told.Add((store, deleted)));
         await Views.Until(() => told.Count == 1, "the janitor did not answer", Webs.Patience);
-        Assert.IsTrue(await Task.WhenAny(webs.Exited, Task.Delay(Webs.Patience)) == webs.Exited, "the browser process went on running");
+        Assert.IsTrue(await Webs.Within(webs.Exited, Webs.Patience), "the browser process went on running");
         janitor.Delete([new Core.StoreDeletion(unused, 2)], [unused], (store, deleted) => told.Add((store, deleted)));
         await Views.Until(() => told.Count == 2, "the janitor did not answer again", Webs.Patience);
 

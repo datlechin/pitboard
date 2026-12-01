@@ -117,6 +117,13 @@ internal sealed class Webs : IAsyncDisposable
     // As its window closing closes it.
     public void Close(CoreWebView2 page) => _pages.Single(made => made.Page == page).Controller.Close();
 
+    // Whether `task` ends within `patience`, faulted or not.
+    public static async Task<bool> Within(Task task, TimeSpan patience)
+    {
+        await task.WaitAsync(patience).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
+        return task.IsCompleted;
+    }
+
     // Whether a page loads after `start`. A navigation stopped before it, which may end later, does not count.
     public static async Task<bool> Loads(CoreWebView2 page, Func<Task> start)
     {
@@ -133,7 +140,7 @@ internal sealed class Webs : IAsyncDisposable
         try
         {
             await start();
-            return await Task.WhenAny(done.Task, Task.Delay(Patience)) == done.Task;
+            return await Within(done.Task, Patience);
         }
         finally
         {
@@ -172,7 +179,7 @@ internal sealed class Webs : IAsyncDisposable
         // A test that needs the browser process gone waits for it itself.
         if (_pages.Count > 0)
         {
-            await Task.WhenAny(Exited, Task.Delay(TimeSpan.FromSeconds(10)));
+            await Within(Exited, TimeSpan.FromSeconds(10));
         }
 
         try
