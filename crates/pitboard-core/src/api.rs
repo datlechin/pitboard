@@ -130,7 +130,7 @@ pub(crate) fn server_time(headers: &ureq::http::HeaderMap) -> Option<i64> {
     // `Mon, 22 Sep 2026 12:34:56 GMT`.
     jiff::civil::DateTime::strptime("%a, %d %b %Y %H:%M:%S GMT", raw)
         .ok()?
-        .to_zoned(jiff::tz::TimeZone::UTC)
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC)
         .ok()
         .map(|z| z.timestamp().as_second())
 }
