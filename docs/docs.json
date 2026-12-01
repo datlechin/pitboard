@@ -57,6 +57,7 @@
           "guides/claude-code",
           "guides/codex",
           "guides/claude-desktop",
+          "guides/antigravity",
           "guides/renewal",
           "guides/sign-in-again",
           "guides/account-windows"
@@ -70,6 +71,7 @@
           "troubleshooting/renewal",
           "troubleshooting/codex",
           "troubleshooting/claude-desktop",
+          "troubleshooting/antigravity",
           "troubleshooting/recovery",
           "troubleshooting/refused-changes"
         ]

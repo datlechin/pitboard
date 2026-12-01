@@ -41,6 +41,10 @@ pub(crate) const CLAUDE_ADDRESS: &str =
 pub(crate) const CODEX_ADDRESS: &str =
     "https://auth.openai.com/oauth/authorize?response_type=code&state=pitboard-fixture";
 
+/// The address agy's sign-in prints, in the shape its register records: Google's own, with
+/// the callback on antigravity.google.
+pub(crate) const AGY_ADDRESS: &str = "https://accounts.google.com/o/oauth2/v2/auth?prompt=consent&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&state=pitboard-fixture";
+
 /// What Claude Code's sign-in writes, to stderr, for a line typed back that it refuses:
 /// the register's `sign_in_takes_another_code` holds it whole.
 pub(crate) const CLAUDE_REFUSES: &str =
@@ -65,8 +69,20 @@ impl std::fmt::Debug for Warmer {
     }
 }
 
+// What `agy -p "/usage" --output-format json` prints for an account with room, in its shape
+// (`agy_usage_command`).
+const AGY_USAGE: &str = r#"{"conversation_id":"","status":"SUCCESS","response":"","command":{"name":"usage","data":{"groups":[{"name":"Gemini","buckets":[{"name":"Gemini 4 Neon","window":"5h","remaining_fraction":0.8},{"name":"Weekly","window":"7d","remaining_fraction":0.6}]}]}}}"#;
+
 impl WarmScript for Warmer {
     fn run(&self, started: &Started) -> Ran {
+        // agy, run for what an Antigravity account has left.
+        if started.args.iter().any(|arg| arg == "/usage") {
+            return Ran {
+                exit: Some(0),
+                stdout: AGY_USAGE.into(),
+                timed_out: false,
+            };
+        }
         if let Some(access) = started.access_token() {
             self.machine.started_period(access);
         }
@@ -173,6 +189,11 @@ fn play(
         ],
         // Claude Desktop signs in inside its app, which has no program to start.
         Tool::Desktop => return false,
+        Tool::Agy => vec![
+            "Please visit the following URL to authorize the application:\n".to_owned(),
+            format!("{AGY_ADDRESS}\n"),
+            "Enter the authorization code: ".to_owned(),
+        ],
     };
     // A line typed back before the tool reads one waits for it, as it would in its stdin.
     let mut typed = Vec::new();
@@ -209,6 +230,17 @@ fn play(
         // It reads nothing typed back, and the browser comes back by itself.
         Tool::Codex => !stopped_within(hears, BROWSER, &mut typed),
         Tool::Desktop => false,
+        // It reads one code, and a code it cannot use ends it (`agy_sign_in`).
+        Tool::Agy => {
+            let line = match typed.into_iter().next() {
+                Some(line) => line,
+                None => match hears.recv() {
+                    Ok(Told::Typed(line)) => line,
+                    Ok(Told::Stopped) | Err(_) => return false,
+                },
+            };
+            is_whole_code(&line)
+        }
     };
     if done {
         machine.signed_in_privately(person, dir);
@@ -271,6 +303,16 @@ impl Stage {
                 .file_at(PathBuf::from(dir).join("auth.json"))
                 .plant("auth.json", &login.document),
             Tool::Desktop => {}
+            // In the language server's file inside it, where agy keeps a login it signs in to
+            // with no keyring (`agy_sign_in`).
+            Tool::Agy => self
+                .host
+                .file_at(
+                    PathBuf::from(dir)
+                        .join(".gemini")
+                        .join("jetski-standalone-oauth-token"),
+                )
+                .plant("gemini", &login.document),
         }
     }
 }

@@ -7,6 +7,35 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0-beta.16] - 2026-11-29
+
+_On macOS, an update may take away a widget or control you placed, which then needs adding
+again._
+
+### Added
+
+- Pitboard switches Antigravity between your own Google accounts on macOS, Windows and Linux:
+  the Antigravity app, its IDE and `agy` share one login. It adds an account through `agy`'s
+  own sign-in, shows what each account has left by running `agy`, and switches only while
+  none of Antigravity runs. On macOS the app offers to quit the Antigravity app first.
+  Pitboard never switches Antigravity by itself and sends Google nothing itself. Before your
+  first Antigravity account, it shows Google's terms; `pitboard enroll --yes` goes on past
+  them.
+- On macOS, after a Codex switch, Restart App Server in the switch notice restarts Codex's
+  background app server on the account you switched to, after asking.
+- Where two or more accounts need a sign-in, the app tells you once and Sign In to All signs in
+  to each in turn.
+
+### Changed
+
+- Pitboard asks you to sign in to a Claude Code account again 7 days before its sign-in ends,
+  where it waited until 3 days before, and the app sends a notification for it.
+
+### Fixed
+
+- Pitboard refreshes a saved sign-in only once it can keep the answer, so a full disk no longer
+  loses it, and says when the disk is full.
+
 ## [1.0.0-beta.15] - 2026-11-18
 
 _On macOS, an update may take away a widget or control you placed, which then needs adding
@@ -1655,7 +1684,8 @@ again._
 - Pitboard keeps an audit log of every change it makes.
 - The account index is schema 3, with one parked login per account and its expiry.
 
-[Unreleased]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.15...HEAD
+[Unreleased]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.16...HEAD
+[1.0.0-beta.16]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.15...v1.0.0-beta.16
 [1.0.0-beta.15]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.14...v1.0.0-beta.15
 [1.0.0-beta.14]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.13...v1.0.0-beta.14
 [1.0.0-beta.13]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.12...v1.0.0-beta.13

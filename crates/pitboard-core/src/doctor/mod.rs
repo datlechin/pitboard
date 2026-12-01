@@ -1,5 +1,6 @@
 //! `pitboard doctor`: whether what Pitboard relies on here still holds, and which assumption broke.
 
+mod agy;
 mod claude;
 mod codex;
 mod desktop;
@@ -28,7 +29,7 @@ use crate::provider::claude::live as claude_live;
 use crate::provider::claude::paths as claude_paths;
 use crate::provider::claude::{daemon, slot};
 use crate::state::State;
-pub use crate::state::renewal_due;
+pub use crate::state::{renewal_due, sign_in_due};
 use crate::{home, store, switch};
 use claude::FallbackLogin;
 use codex::CodexFacts;
@@ -122,6 +123,7 @@ pub(crate) struct Facts {
     // The refusal of the next change, over an interrupted switch it cannot finish.
     pub(crate) stuck: Option<String>,
     pub(crate) codex: CodexFacts,
+    pub(crate) agy: agy::AgyFacts,
     // Installed, run, signed in or enrolled: a machine with only Codex is not judged on it.
     pub claude_present: bool,
     // Where a Claude Desktop account is enrolled or a folder is set aside for one.
@@ -217,6 +219,7 @@ pub(crate) fn gather(ctx: &Context) -> Facts {
             .map(|s| parks::park_facts(ctx, s))
             .unwrap_or_default(),
         codex: codex::codex_facts(ctx, state.as_ref().ok()),
+        agy: agy::agy_facts(ctx, state.as_ref().ok()),
         desktop,
         desktop_app,
         // As the next change reads it, without its question: `doctor` sends no request.
@@ -393,6 +396,10 @@ pub(crate) fn evaluate_with(facts: &Facts, moment: &dyn Fn(i64, i64) -> String) 
             moment,
         ));
     }
+    // Judged only where Antigravity is installed or enrolled.
+    if facts.agy.here() {
+        checks.extend(agy::judge_agy(&facts.agy));
+    }
     if let (Some(desktop), Ok(state)) = (&facts.desktop, &facts.state) {
         checks.extend(match (facts.os, &desktop.root) {
             (Os::MacOs, _) | (Os::Linux, Ok(_)) => {
@@ -451,11 +458,13 @@ fn account_code(
     claude: &'static str,
     codex: &'static str,
     desktop: &'static str,
+    agy: &'static str,
 ) -> &'static str {
     match provider {
         ProviderId::Claude => claude,
         ProviderId::Codex => codex,
         ProviderId::Desktop => desktop,
+        ProviderId::Agy => agy,
     }
 }
 

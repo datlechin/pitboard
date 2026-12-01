@@ -90,11 +90,16 @@ pub(crate) enum World {
     /// `WarmUp`'s accounts with switching by itself on and work's five-hour limit 97% used, so
     /// the app switches Claude Code to personal as it starts.
     SwitchedByItself,
+    // `OneTool` with old's expired park beside personal's, which ends in two days: both are due a sign-in.
+    SignInsDue,
+    /// `OneTool`, and agy installed and signed in to an account Pitboard has not added, with
+    /// Google's terms not read yet: adding it shows them first.
+    Antigravity,
 }
 
 impl World {
     /// Every world, in the order the macOS app's `Fixture` listed them.
-    pub(crate) const ALL: [World; 16] = [
+    pub(crate) const ALL: [World; 18] = [
         World::TwoTools,
         World::OneTool,
         World::Empty,
@@ -111,6 +116,8 @@ impl World {
         World::LeftInFile,
         World::LoginReplaced,
         World::SwitchedByItself,
+        World::SignInsDue,
+        World::Antigravity,
     ];
 
     /// Its name, as `PITBOARD_FIXTURE` gives it and the UI tests launch it.
@@ -132,6 +139,8 @@ impl World {
             World::LeftInFile => "leftInFile",
             World::LoginReplaced => "loginReplaced",
             World::SwitchedByItself => "switchedByItself",
+            World::SignInsDue => "signInsDue",
+            World::Antigravity => "antigravity",
         }
     }
 
@@ -165,9 +174,12 @@ impl World {
             | World::LeftInFile
             | World::LoginReplaced
             | World::SwitchedByItself => &[ProviderId::Claude, ProviderId::Codex],
+            // No Codex to offer, so its tip is the one about a limit, as twoTools' is.
+            World::SignInsDue => &[ProviderId::Claude],
             World::ClaudeDesktop | World::ClaudeDesktopOpen => {
                 &[ProviderId::Claude, ProviderId::Desktop]
             }
+            World::Antigravity => &[ProviderId::Claude, ProviderId::Agy],
         }
     }
 
@@ -327,6 +339,7 @@ impl Stage {
                 .with_search_path(String::new())
                 .with_claude_program(Stage::program_in(&root, ProviderId::Claude))
                 .with_codex_program(Stage::program_in(&root, ProviderId::Codex))
+                .with_agy_program(Stage::program_in(&root, ProviderId::Agy))
                 .with_schedule_program(Stage::helper_in(&root))
                 .with_scratch_claude(root.join("claude"))
                 .with_awaited_every(std::time::Duration::from_millis(10))
@@ -535,6 +548,15 @@ impl Stage {
                     access,
                 }
             }
+            // agy asks Google itself, and nobody renews it for Pitboard.
+            ProviderId::Agy => {
+                let access = format!("{}-access-{n}", person.id);
+                let document = pitboard_core::testing::agy_login(&person.email, &access, &refresh);
+                Login {
+                    document: document.to_string(),
+                    access,
+                }
+            }
             // Claude Code's, and its shape for any tool the fixture has none of its own for.
             _ => {
                 let access = format!("{}-access-{n}", person.id);
@@ -637,6 +659,11 @@ impl Stage {
                 // as Codex makes it.
                 private_file(&home.join("auth.json"), &login.document)?;
             }
+            // agy's one login, in its keychain item, as it keeps one (`agy_login_item_on_macos`).
+            ProviderId::Agy => self
+                .host
+                .live()
+                .plant("gemini", &pitboard_core::testing::agy_item(&login.document)),
             other => return Err(Unmade(format!("no fixture signs in to {}", other.name()))),
         }
         Ok(())
@@ -921,19 +948,32 @@ fn refusing_program(path: &Path) -> Result<(), Unmade> {
 fn seed(world: World, machine: &Stage) -> Result<(), Unmade> {
     match world {
         // In the order it happened, which is the order the log keeps.
+        // personal's park lasts, so old alone is due a sign-in.
         World::TwoTools | World::ChatGptOpen => {
             expired(machine)?;
             codex_in_use(machine)?;
-            claude_accounts(machine)?;
+            claude_accounts(machine, 20 * DAY)?;
             codex_parked(machine)?;
             claude_switches(machine)
         }
         World::OneTool => {
-            claude_accounts(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
+            claude_switches(machine)
+        }
+        World::Antigravity => {
+            claude_accounts(machine, 2 * DAY)?;
+            claude_switches(machine)?;
+            let dana = Person::new(ProviderId::Agy, "dana-google", "dana@gmail.example");
+            let login = machine.login(&dana, machine.now + HOUR, machine.now + 30 * DAY);
+            machine.signs_in(&dana, &login)
+        }
+        World::SignInsDue => {
+            expired(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)
         }
         World::ClaudeDesktop | World::ClaudeDesktopOpen => {
-            claude_accounts(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)?;
             if world.has_claude_desktop() {
                 claude_desktop(machine)?;
@@ -941,23 +981,23 @@ fn seed(world: World, machine: &Stage) -> Result<(), Unmade> {
             Ok(())
         }
         World::ReadFailure => {
-            claude_accounts(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)?;
             unreadable_index(machine)
         }
         World::Stuck => {
-            claude_accounts(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)?;
             interrupted(machine)
         }
         World::LeftInFile => {
-            claude_accounts(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)?;
             left_in_a_file(machine);
             Ok(())
         }
         World::LoginReplaced => {
-            claude_accounts(machine)?;
+            claude_accounts(machine, 2 * DAY)?;
             claude_switches(machine)?;
             signed_in_outside(machine)
         }
@@ -1048,14 +1088,14 @@ fn uses(machine: &Stage, person: &Person) {
 /// and personal signed in privately and parked from the app two days ago. Personal's parked
 /// login lasts two days more, so it is due to be renewed, and doctor warns of it, as it does
 /// of every parked login that is due.
-fn claude_accounts(machine: &Stage) -> Result<(), Unmade> {
+fn claude_accounts(machine: &Stage, personal_lasts: i64) -> Result<(), Unmade> {
     let (work, personal) = (work(), personal());
     uses(machine, &work);
     uses(machine, &personal);
     let now = machine.now;
     let login = machine.login(&work, now + DAY, now + 30 * DAY);
     machine.enrolled(&work, "work", &login, "cli", 3 * DAY)?;
-    let login = machine.login(&personal, now + DAY, now + 2 * DAY);
+    let login = machine.login(&personal, now + DAY, now + personal_lasts);
     machine.parked(&personal, "personal", &login, "app", 2 * DAY)
 }
 

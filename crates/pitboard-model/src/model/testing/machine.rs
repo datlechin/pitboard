@@ -59,6 +59,10 @@ pub(crate) struct Stub {
     pub readings: i64,
     /// The tools whose program the app found.
     pub found: Vec<ProviderId>,
+    /// Of those, the tools whose terms are still to be read before a first account.
+    pub terms_due: Vec<ProviderId>,
+    /// Each tool whose terms the model said were read, in order.
+    pub terms_read: Vec<ProviderId>,
     /// What a switch gives.
     pub switched: Result<Switched, Refusal>,
     /// Every account switched to, as the model named it.
@@ -110,6 +114,8 @@ pub(crate) struct Stub {
     pub forgetting: Result<(), Refusal>,
     /// What writing the account in use into its tool's config gives: what its tool warned of.
     pub updating_config: Result<Vec<Warning>, Refusal>,
+    /// What starting again what holds a switch's old login comes to.
+    pub restarting: Result<crate::Restarted, Refusal>,
     /// What looking at the file behind Claude Code's store gives.
     pub leftover: Result<Option<Left>, Refusal>,
     /// What putting that file away gives.
@@ -124,6 +130,9 @@ pub(crate) struct Stub {
     pub forgot: Vec<String>,
     /// Every account written into its tool's config, as the model named it.
     pub configs_updated: Vec<String>,
+    /// Every restart of what held a switch's old login, by the account switched to and the
+    /// login it left, as the model named them.
+    pub restarts: Vec<(String, String)>,
     /// What was told about before the model started, as kept in Pitboard's directory.
     pub told_before: Told,
     /// Every record of what was told the model kept, in order.
@@ -227,6 +236,8 @@ impl Stub {
             changed: 0,
             readings: 0,
             found: vec![claude_code()],
+            terms_due: Vec::new(),
+            terms_read: Vec::new(),
             switched: already_active("work", Vec::new()),
             switched_to: Vec::new(),
             replaced_with: Vec::new(),
@@ -252,6 +263,10 @@ impl Stub {
             renaming: Ok(()),
             forgetting: Ok(()),
             updating_config: Ok(Vec::new()),
+            restarting: Ok(crate::Restarted {
+                left: None,
+                warnings: Vec::new(),
+            }),
             leftover: Ok(None),
             stowing: Err(refusal(
                 "left_login_changed",
@@ -263,6 +278,7 @@ impl Stub {
             renamed: Vec::new(),
             forgot: Vec::new(),
             configs_updated: Vec::new(),
+            restarts: Vec::new(),
             told_before: Told::new(),
             kept: Vec::new(),
             posted: Vec::new(),
@@ -427,7 +443,17 @@ impl Stub {
             Job::Watch => Answer::Unwatched,
             Job::AskInstalled => Answer::Installed {
                 tools: self.found.clone(),
+                terms_due: self.terms_due.clone(),
             },
+            Job::ReadTerms { tool, then } => {
+                self.terms_read.push(tool);
+                self.terms_due.retain(|&due| due != tool);
+                Answer::TermsRead {
+                    tool,
+                    then,
+                    done: Ok(()),
+                }
+            }
             // What holds the login, and quitting an app, by the lanes' own rules over what
             // the test says runs, with no time given to quit: an app quits when asked, or
             // is still running.
@@ -572,6 +598,18 @@ impl Stub {
                         .clone()
                         .map(|stowed| (stowed, Vec::new()))
                         .map_err(|refused| refused.error()),
+                }
+            }
+            Job::Restart {
+                account,
+                restartable,
+            } => {
+                self.restarts
+                    .push((account.qualified(), restartable.from.clone()));
+                Answer::Restarted {
+                    account,
+                    restartable,
+                    done: self.restarting.clone().map_err(|refused| refused.error()),
                 }
             }
             Job::UpdateConfig { account } => {

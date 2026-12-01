@@ -74,11 +74,11 @@ pub use windows::{
     downloads_quit_question,
 };
 
-pub(crate) use accounts::{in_order, needs_sign_in};
+pub(crate) use accounts::{due_sign_ins, in_order, needs_sign_in};
 pub(crate) use notices::{
     Clicked, UNUSABLE, at_limit_notice, auto_not_watching_notice, auto_refused_notice,
-    auto_skipped_notice, auto_switched_notice, first_notice, notice_buttons, standing_notice,
-    unusable_notice, warm_failed_notice,
+    auto_skipped_notice, auto_switched_notice, first_notice, notice_buttons, sign_ins_due_notice,
+    standing_notice, unusable_notice, warm_failed_notice,
 };
 
 use crate::account_windows::{AlertText, WindowAccount};
@@ -640,6 +640,26 @@ pub struct SheetTool {
     pub missing: Option<Missing>,
     // what a sign-in inside the tool's own app asks of the person, a short sentence each
     pub steps: Vec<String>,
+    // its maker's terms, read before its first account is added: shown in the sheet, with
+    // the default button sending `accept` in place of what it sends otherwise
+    pub terms: Option<Terms>,
+}
+
+/// A tool maker's terms, shown in the Add sheet before the tool's first account: what they
+/// cover, the maker's pages, and what goes on past them. Informational: nothing in it is a
+/// setting, and going on does not agree to anything on anyone's behalf.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Terms {
+    pub title: String,
+    pub message: String,
+    pub links: Vec<TermsLink>,
+    pub accept: Choice,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct TermsLink {
+    pub title: String,
+    pub link: String,
 }
 
 /// A tool Pitboard did not find: what it needs, and where to read how to get it.
@@ -1012,6 +1032,8 @@ mod tests {
             "Code",
             "Codex",
             "Desktop",
+            "Antigravity",
+            "FAQ",
             "ChatGPT",
             "Windows",
             "Credential",

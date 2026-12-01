@@ -8,11 +8,12 @@ pub const CITEST_BUN_SERVICE: &str = "pitboard-citest-bun";
 pub const CITEST_BUN_NAME: &str = "claude-code-user";
 
 // One CredEnumerateW each, so no other application's item is ever loaded into the probe.
-pub const ENUMERATION_FILTERS: [&str; 5] = [
+pub const ENUMERATION_FILTERS: [&str; 6] = [
     "Claude Code*",
     "cli|*",
     "secrets|*",
     "Codex MCP Credentials*",
+    "gemini:*",
     "pitboard-*",
 ];
 
@@ -136,6 +137,7 @@ mod tests {
     #[test]
     fn a_leak_is_a_live_family_or_a_citest_name() {
         assert!(classify("Claude Code-credentials").is_leak());
+        assert!(classify("gemini:antigravity").is_leak());
         assert!(classify("pitboard-citest-x").is_leak());
         assert!(!classify("pitboard-probe-x").is_leak());
         assert!(!classify("GitHub").is_leak());
@@ -157,6 +159,7 @@ mod tests {
         assert!(classify("cli|x").is_reportable());
         assert!(classify("secrets|x").is_reportable());
         assert!(classify("Codex MCP Credentials").is_reportable());
+        assert!(classify("gemini:antigravity").is_reportable());
         assert!(classify("pitboard-probe-x").is_reportable());
     }
 

@@ -42,6 +42,8 @@ const READ: &[&str] = &[
     "PITBOARD_API_BASE",
     "PITBOARD_CLAUDE",
     "PITBOARD_CODEX",
+    "PITBOARD_AGY",
+    "AGY_CLI_FORCE_FILE_TOKEN_STORAGE",
     "CLAUDE_CONFIG_DIR",
     "CLAUDE_SECURESTORAGE_CONFIG_DIR",
     "CLAUDE_CODE_CUSTOM_OAUTH_URL",
@@ -60,7 +62,10 @@ const READ: &[&str] = &[
     "WAYLAND_DISPLAY",
     "DISPLAY",
     "SSH_CONNECTION",
+    "SSH_CLIENT",
+    "SSH_TTY",
     "WSL_DISTRO_NAME",
+    "WSL_INTEROP",
     "CODEX_HOME",
     "CODEX_INSTALL_DIR",
     "NO_COLOR",
@@ -406,6 +411,9 @@ pub struct Context {
     pub(crate) git_bash: Option<PathBuf>,
     // `WSL_DISTRO_NAME` on Linux, set even empty, which WSL gives its programs.
     pub(crate) wsl_distro: Option<String>,
+    // Whether agy keeps its login in files alone here, whatever its keyring would hold, as its
+    // environment tells it (`agy_files_only`).
+    pub(crate) agy_files_only: bool,
     // The base folders of XDG Base Directory 0.8 on macOS and Linux, Pitboard's reading of
     // them: Claude Code reads `XDG_CONFIG_HOME` its own way (`settings::Profiles`).
     pub(crate) config_home: Option<PathBuf>,
@@ -465,6 +473,10 @@ pub struct Context {
     /// nothing here at all.
     #[cfg(any(test, feature = "test-support"))]
     pub(crate) warm_script: Option<Arc<dyn crate::duty::warm::run::WarmScript>>,
+    // The service a test's Antigravity login is kept under, in place of agy's own `gemini`,
+    // which a build for tests refuses.
+    #[cfg(any(test, feature = "test-support"))]
+    pub(crate) agy_service: Option<String>,
 }
 
 // As XDG Base Directory 0.8 reads a base folder: the one its variable names where that is a full
@@ -652,6 +664,7 @@ impl Context {
             path_ext: None,
             git_bash: None,
             wsl_distro: None,
+            agy_files_only: false,
             config_home,
             data_home,
             cache_home,
@@ -679,6 +692,8 @@ impl Context {
             unknown_machine: false,
             #[cfg(any(test, feature = "test-support"))]
             warm_script: None,
+            #[cfg(any(test, feature = "test-support"))]
+            agy_service: None,
         }
     }
 
@@ -787,6 +802,14 @@ impl Context {
     #[doc(hidden)]
     pub fn with_codex_program(mut self, program: PathBuf) -> Context {
         self.programs.insert(ProviderId::Codex, program);
+        self
+    }
+
+    /// The same for `agy`.
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn with_agy_program(mut self, program: PathBuf) -> Context {
+        self.programs.insert(ProviderId::Agy, program);
         self
     }
 
@@ -1098,6 +1121,7 @@ impl Context {
                 .path("WSL_DISTRO_NAME")
                 .filter(|_| env.os() == Os::Linux)
                 .map(|named| named.to_string_lossy().into_owned()),
+            agy_files_only: crate::provider::agy::paths::files_only(env),
             config_home,
             data_home,
             cache_home,
@@ -1131,6 +1155,8 @@ impl Context {
             unknown_machine: false,
             #[cfg(any(test, feature = "test-support"))]
             warm_script: None,
+            #[cfg(any(test, feature = "test-support"))]
+            agy_service: None,
         };
         #[cfg(any(test, feature = "test-support"))]
         if let Some(folder) = env.path(TEST_CLAUDE_DESKTOP).filter(|f| !f.is_empty()) {
@@ -1210,6 +1236,14 @@ impl Context {
         script: Arc<dyn crate::duty::warm::run::WarmScript>,
     ) -> Context {
         self.warm_script = Some(script);
+        self
+    }
+
+    /// Keep a test's Antigravity login under `service`, never agy's own.
+    #[cfg(any(test, feature = "test-support"))]
+    #[doc(hidden)]
+    pub fn with_agy_service(mut self, service: impl Into<String>) -> Context {
+        self.agy_service = Some(service.into());
         self
     }
 

@@ -119,6 +119,7 @@ impl Pitboard {
         let state = state::load(&self.ctx)?;
         let report = status::report(&self.ctx, permit, &state, answers);
         let mut warnings: Vec<Warning> = stuck.map(Warning::SwitchStuck).into_iter().collect();
+        let mut held: Option<(Vec<String>, switch::Unwritable)> = None;
         for (key, outcome) in renewed {
             audit::record(&self.ctx, permit, "renew", &key.typed(), outcome.code());
             match outcome {
@@ -127,9 +128,14 @@ impl Pitboard {
                     label: state.typed(&key),
                 }),
                 Renewal::Failed(e) => warnings.push(Warning::RenewalFailed(e)),
+                Renewal::Held(why) => held
+                    .get_or_insert_with(|| (Vec::new(), why))
+                    .0
+                    .push(state.typed(&key)),
                 Renewal::Renewed | Renewal::Deferred => {}
             }
         }
+        warnings.extend(held.map(|(labels, why)| Warning::RenewalsHeld { labels, why }));
         warnings.extend(
             ProviderId::ALL
                 .iter()
@@ -576,6 +582,18 @@ impl Pitboard {
         }
     }
 
+    /// Starts again what runs `which`'s tool on the login a switch from `from` left, where the
+    /// tool's own command does it ([`holder::Remedy::Run`]), and says what still runs on that
+    /// login as the switch said it: `None` where nothing does. Runs nothing where no such
+    /// holder runs now. Under Pitboard's lock, settled first, so the login in use stays put
+    /// while it starts.
+    pub fn restart(&self, which: ProviderId, from: &str) -> Changing<Option<Warning>> {
+        let permit = self.permitted()?;
+        self.changing(permit, "restart", which.code(), Some(which), |settled| {
+            switch::restart(settled, which, from)
+        })
+    }
+
     /// Whether `which`'s app may be opened again, from the index alone.
     pub fn whole(&self, which: ProviderId) -> bool {
         match crate::provider::of(which) {
@@ -711,6 +729,23 @@ impl Pitboard {
     }
 
     /// Returns the account's email; `to` stays in the account's own tool.
+    /// Whether `which`'s terms are still to be read before an account of it is added:
+    /// Antigravity's, until the person went on past them, and never once one is enrolled. A
+    /// state file that cannot be read asks again.
+    pub fn terms_due(&self, which: ProviderId) -> bool {
+        state::load(&self.ctx).map_or(!which.terms().is_empty(), |state| {
+            switch::terms::due(&state, which)
+        })
+    }
+
+    /// That the person went on past `which`'s terms, now.
+    pub fn terms_read(&self, which: ProviderId) -> Changing<()> {
+        let permit = self.permitted()?;
+        self.changing(permit, "terms", which.code(), Some(which), |settled| {
+            switch::terms::read(settled, which).map(|()| ((), Vec::new()))
+        })
+    }
+
     pub fn rename(&self, from: &str, to: &str) -> Changing<String> {
         let permit = self.permitted()?;
         let from = self.named(permit, "rename", from)?;
@@ -1007,7 +1042,9 @@ impl Audited for Enrolment {
     }
 }
 impl Audited for String {}
+impl Audited for () {}
 impl Audited for bool {}
+impl Audited for Option<Warning> {}
 impl Audited for crate::duty::warm::Range {}
 
 impl Audited for switch::Stowed {

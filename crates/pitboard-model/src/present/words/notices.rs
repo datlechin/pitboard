@@ -102,6 +102,8 @@ pub(crate) fn warning_heading(warning: &Warning) -> &'static str {
         "auth_overridden" => "An environment variable overrides the sign-in",
         "fallback_login" => "A leftover sign-in file",
         "parked_login_refused" => "A saved sign-in no longer works",
+        "renewal_held_disk_full" => "Your disk is full",
+        "renewal_held" => "Saved sign-ins weren’t refreshed",
         "lock_compromised" => "A sign-in may have been written twice",
         "parks_pending_removal" => "Old saved sign-ins are still there",
         "written_on_the_command_line" => "A sign-in was passed on the command line",
@@ -233,6 +235,31 @@ pub(crate) fn add_account_shown(front: Front, app: &str, asks: bool) -> String {
     } else {
         titled(front, &title, &sentence)
     }
+}
+
+/// The switch notice's offer to start again what still runs on the login the switch left,
+/// which asks first.
+pub(crate) fn restart_holder(front: Front, asks: bool) -> String {
+    if asks {
+        titled(front, "Restart App Server…", "Restart app server…")
+    } else {
+        titled(front, "Restart App Server", "Restart app server")
+    }
+}
+
+/// What the offer asks, of `what` as a sentence names it: "Codex's background app server".
+pub(crate) fn restart_question(what: &str) -> String {
+    format!("Restart {what}?")
+}
+
+// Codex drains what the server runs for as long as its settings give it, then stops it
+// (`codex_app_server_daemon_restart`).
+pub(crate) fn restart_consequence(what: &str) -> String {
+    format!(
+        "{} starts again signed in to the account you switched to. Work it is running may be \
+         interrupted.",
+        capitalised(what)
+    )
 }
 
 pub(crate) fn update_config(front: Front) -> String {
@@ -383,6 +410,7 @@ pub(crate) fn sign_in_title(front: Front, standing: Standing) -> String {
     match standing {
         Standing::LoginExpired => titled(front, "Sign-In Expired", "Sign-in expired"),
         Standing::NothingParked => titled(front, "Not Signed In", "Not signed in"),
+        Standing::Expiring => titled(front, "Sign-In Ends Soon", "Sign-in ends soon"),
         _ => titled(front, "Sign-In No Longer Works", "Sign-in no longer works"),
     }
 }
@@ -463,6 +491,8 @@ mod tests {
             ),
             ("fallback_login", "A leftover sign-in file"),
             ("parked_login_refused", "A saved sign-in no longer works"),
+            ("renewal_held_disk_full", "Your disk is full"),
+            ("renewal_held", "Saved sign-ins weren’t refreshed"),
             ("lock_compromised", "A sign-in may have been written twice"),
             (
                 "parks_pending_removal",

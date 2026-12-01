@@ -680,12 +680,13 @@ mod tests {
     // Past a sentence's first word, a capital is a name's, or a Settings page's the words name.
     #[test]
     fn windows_says_every_control_in_sentence_case() {
-        const NAMES: [&str; 19] = [
+        const NAMES: [&str; 20] = [
             "Pitboard",
             "Debug",
             "Claude",
             "Code",
             "Codex",
+            "Antigravity",
             "WinSparkle.dll",
             "Windows",
             "GitHub",
@@ -942,7 +943,7 @@ mod tests {
                  missing. Install Pitboard again.",
                 "Windows offers this process no app notifications.",
                 "Troubleshoot",
-                "Check how Pitboard, Claude Code and Codex are set up on this PC.",
+                "Check how Pitboard, Claude Code, Codex and Antigravity are set up on this PC.",
                 "Every switch and change Pitboard made.",
                 "Warm up from",
                 "Warm up to",
@@ -1226,7 +1227,7 @@ mod tests {
         assert_eq!(mac_menu_bar_words().no_selection, "No Account Selected");
         assert_eq!(
             windows_notification_area_words().diagnostics_about,
-            "Check how Pitboard, Claude Code and Codex are set up on this PC."
+            "Check how Pitboard, Claude Code, Codex and Antigravity are set up on this PC."
         );
         assert_eq!(
             (

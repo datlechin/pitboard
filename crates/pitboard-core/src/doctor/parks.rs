@@ -3,7 +3,7 @@ use crate::context::Context;
 use crate::error::Error;
 use crate::host::Keyring;
 use crate::provider::{LoginKind, ProviderId};
-use crate::state::{Park, State, renewal_due};
+use crate::state::{Park, State, sign_in_due};
 use crate::words as said;
 use crate::{park, store};
 
@@ -105,6 +105,7 @@ pub(super) fn judge_dormant(park: &ParkFact, now: i64) -> Option<Check> {
                 "dormant_account",
                 "codex_dormant_account",
                 "desktop_dormant_account",
+                "agy_dormant_account",
             ),
             format!("account {}", park.typed()),
             words::not_switched_to_for(dormant_for),
@@ -266,6 +267,7 @@ fn park_judged(
         "parked_login",
         "codex_parked_login",
         "desktop_parked_login",
+        "agy_parked_login",
     );
     let name = format!("account {}", fact.typed());
     let renew = words::sign_in_again(&fact.typed());
@@ -309,7 +311,7 @@ fn park_judged(
     if !park.restorable_at(now) {
         let when = moment(at, now);
         warn(code, name, words::park_life_since(&life, &when), renew)
-    } else if renewal_due(at, now) {
+    } else if sign_in_due(at, now) {
         warn(code, name, words::park_life(&life), renew)
     } else {
         ok(code, name, words::parked_with(&life))

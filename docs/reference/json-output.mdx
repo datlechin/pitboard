@@ -106,7 +106,7 @@ In the order of `pitboard --help`:
 | `use`, already in use | `to`, `changed` (`false`) and `config_updated`, `true` where Claude Code's config named another account and `use` wrote this one into it. |
 | `use`, after a switch | `from`, `to`, `provider`, `changed` (`true`), `parked_at` (when the login of `from` was parked), `adoption_ceiling_seconds` and `adoption`. |
 | `use`, where nothing was signed in | The same, with `from` and `parked_at` set to `null`. |
-| `enroll` | `label` as typed, `provider` (`claude`, `codex` or `desktop`), `email`, and `enrolled`: `current`, `signed_in`, `renewed` or `in_use`, as [`enroll`](/reference/account-commands#enroll) explains. |
+| `enroll` | `label` as typed, `provider` (`claude`, `codex`, `desktop` or `agy`), `email`, and `enrolled`: `current`, `signed_in`, `renewed` or `in_use`, as [`enroll`](/reference/account-commands#enroll) explains. |
 | `rename` | `from`, `to` and `email`. |
 | `forget` | `label` and `email`. |
 | `watch` | One envelope per event, as [Watch events](/reference/json-output#watch-events) lists. |
@@ -118,7 +118,7 @@ In the order of `pitboard --help`:
 | `warm range` | `range`, with `from` and `to`. |
 | `warm now` | `label`, `outcome`, `started` or `running`, and `until`, when its five-hour period resets, or `null` where Anthropic has not said yet. |
 | `statusline` | `line`, the status line without colour, as [`statusline`](/reference/integration-commands#statusline) describes. |
-| `renew` | `accounts`, one object per parked login that was due, with `label`, `provider` and `outcome`; and `renewed`, a count. `outcome` is `renewed`, `parked_login_refused`, `renewal_deferred` or an error code, as [`renew`](/reference/maintenance-commands#renew) explains. |
+| `renew` | `accounts`, one object per parked login that was due, with `label`, `provider` and `outcome`; and `renewed`, a count. `outcome` is `renewed`, `parked_login_refused`, `renewal_deferred`, `renewal_held`, `renewal_held_disk_full` or an error code, as [`renew`](/reference/maintenance-commands#renew) explains. |
 | `schedule install` | `installed` (`true`) and `path`, the job's file. On Windows, `task`, the task's path in Task Scheduler, in place of `path`. |
 | `schedule status` | `installed`. When `true`, also `every_seconds` (`86400`) and `path`, or `task` on Windows. Where Pitboard has no scheduler to write, also `supported` (`false`). |
 | `schedule uninstall` | `installed` (`false`) and `removed`, `false` when nothing was scheduled. |
@@ -197,7 +197,7 @@ Each object in `accounts`:
 | `lasts` | object or null | `seconds` and `why`. For the account in use, until its first limit runs out at its [pace](/concepts/usage#pace) (`why` is `filling`), or else until its first reset (`resets`). For any other account, until its first reset. `null` when no limit has a reset ahead. |
 | `usage` | object or null | The reading: `source`, `observed_at` (when it was taken) and `windows`. `null` when no usage is known. |
 | `stale` | string or null | Why the reading is not live, as [Stale codes](/reference/errors#stale-codes) lists. |
-| `provider` | string | `claude`, `codex` or `desktop`. |
+| `provider` | string | `claude`, `codex`, `desktop` or `agy`. |
 | `qualified` | string or null | The label with its tool, such as `claude/work`. `null` for a login nobody enrolled. |
 | `plan` | string or null | The plan the account's login last said it is on, such as `Ultra`, `Team 5x` or `Plus`. Pitboard records it when it enrols the account and each time it reads the account's login. `null` where no login Pitboard read said one. |
 | `read_at` | integer or null | On the Claude Desktop account in use, when Pitboard last read it in use. `null` on every other account. |

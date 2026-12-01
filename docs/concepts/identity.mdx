@@ -24,6 +24,10 @@ When the config has named another account since Anthropic last answered, somethi
 
 Pitboard asks claude.ai nothing, and knows a login by a fingerprint of its session cookie. [Claude Desktop logins](/concepts/claude-desktop#claude-desktop-logins) says how.
 
+## Antigravity
+
+Pitboard reads the Google account from the login itself, its `id_token_email`, with no request, as `agy` does, read in `agy` 1.5.19.
+
 ## A lapsed login in use
 
 Pitboard never asks Anthropic to identify a login with an expired access token. Where it must ask and that token has expired, it renews Claude Code's login first. Claude Code renews its login only while a session uses it, and a [login file behind the keychain or Credential Manager](/concepts/open-sessions#a-login-file-behind-the-keychain-or-credential-manager) can keep every session off it.

@@ -2188,6 +2188,7 @@ fn a_switch_that_sessions_take_at_renewal_counts_down_nothing() {
             adoption: crate::Adoption::AtRenewal { file: path.into() },
         },
         warnings: vec![left.clone()],
+        restartable: None,
     });
     switch(&mut model, &mut machine, Tool::Claude, "work");
 
@@ -3009,9 +3010,19 @@ fn the_menu_offers_each_sign_in_again_at_its_top() {
         link: None,
         enabled: true,
     };
+    let all = MenuEntry {
+        title: words::sign_in_to_all(Front::MacMenuBar, 2),
+        subtitle: None,
+        help: None,
+        severity: None,
+        intent: Some(Intent::SignInToAll),
+        link: None,
+        enabled: true,
+    };
     assert_eq!(
         shown.menu_notices.sign_ins,
         [
+            all,
             entry("old", Standing::LoginExpired),
             entry("gone", Standing::NothingParked)
         ]
@@ -3153,7 +3164,7 @@ fn where_there_are_no_accounts_the_menu_and_the_window_say_why() {
         shown.accounts_shown,
         AccountsShown::NoTool {
             title: words::claude_code_not_installed(Front::MacMenuBar),
-            detail: words::no_tool("Claude Code, Codex and Claude Desktop"),
+            detail: words::no_tool("Claude Code, Codex, Claude Desktop and Antigravity"),
             link_title: words::how_to_install_claude_code(Front::MacMenuBar),
             link: "https://docs.claude.com/en/docs/claude-code/setup".into(),
         }

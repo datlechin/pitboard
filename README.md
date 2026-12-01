@@ -12,8 +12,9 @@ Switch AI coding tools between your accounts.
   how much of its limits it has used or that its sign-in has expired"
   width="300">
 
-Pitboard switches Claude Code, OpenAI's Codex CLI and, on macOS, Claude Desktop between your
-own accounts without signing out, and shows what each Claude Code and Codex account has left.
+Pitboard switches Claude Code, OpenAI's Codex CLI, Antigravity and, on macOS, Claude Desktop
+between your own accounts without signing out, and shows what each Claude Code, Codex and
+Antigravity account has left.
 
 It keeps the login of each account you are not using, called a parked login. A switch puts
 the chosen account's parked login where the tool reads it. Your history, settings and
@@ -21,8 +22,9 @@ projects stay where they are.
 
 [Open Claude Code sessions](https://docs.usepitboard.com/concepts/open-sessions) follow a
 switch with no restart. Anything that runs Codex keeps the old account until it starts again.
-Claude Desktop switches only while Claude is closed. The app offers to quit Claude, and the
-command line refuses while it is open.
+Claude Desktop switches only while Claude is closed, and Antigravity only while none of it
+runs. The app offers to quit Claude, and the Antigravity app on macOS; the command line
+refuses while either is open.
 
 While the app is open, it notifies you once a limit of the account in use reaches 95%, and
 offers another account with room left. Pitboard can also
@@ -96,9 +98,12 @@ Codex, put `codex/` before each label, as
 [Use Pitboard with Codex](https://docs.usepitboard.com/guides/codex) explains. For Claude
 Desktop on macOS, put `desktop/`, as
 [Use Pitboard with Claude Desktop](https://docs.usepitboard.com/guides/claude-desktop)
-explains.
+explains. For Antigravity, put `agy/`, as
+[Use Pitboard with Antigravity](https://docs.usepitboard.com/guides/antigravity) explains,
+after reading Google's terms, which Pitboard shows before your first Antigravity account.
 
-Add accounts only this way, never with Claude Code's `/login` or with `codex login`. Each
+Add accounts only this way, never with Claude Code's `/login`, with `codex login` or by
+signing in again in Antigravity. Each
 replaces the login in use without Pitboard parking it. The account that was in use then needs
 a browser sign-in. Never choose **Log out** in Claude Desktop: it ends the login Claude holds
 at claude.ai, and Pitboard cannot bring it back.

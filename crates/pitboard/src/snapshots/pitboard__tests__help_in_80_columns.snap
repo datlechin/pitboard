@@ -3,14 +3,15 @@ source: crates/pitboard/src/main.rs
 expression: every_help_typed()
 ---
 $ pitboard --help
-Switch Claude Code, Codex and Claude Desktop between your own accounts without
-signing out, and see what each Claude Code and Codex account has left
+Switch Claude Code, Codex, Antigravity and Claude Desktop between your own
+accounts without signing out, and see what each Claude Code, Codex and
+Antigravity account has left
 
 Usage: pitboard [OPTIONS] [COMMAND]
 
 Commands:
-  status       What is signed in, and how much each Claude Code and Codex
-               account has left (the default)
+  status       What is signed in, and how much each Claude Code, Codex and
+               Antigravity account has left (the default)
   use          Switch a tool to an enrolled account
   enroll       Add an account: the one signed in now, or with --sign-in, another
                one
@@ -49,8 +50,8 @@ Examples:
   pitboard enroll work --sign-in  Sign in to another account and add it
   pitboard use work               Switch Claude Code to work
 $ pitboard status --help
-What is signed in, and how much each Claude Code and Codex account has left (the
-default)
+What is signed in, and how much each Claude Code, Codex and Antigravity account
+has left (the default)
 
 Usage: pitboard status [OPTIONS]
 
@@ -66,7 +67,7 @@ Usage: pitboard use [OPTIONS] <LABEL>
 
 Arguments:
   <LABEL>  The label the account was enrolled under, such as `work`,
-           `codex/work` or `desktop/work`
+           `codex/work`, `agy/work` or `desktop/work`
 
 Options:
       --json  Print JSON instead of text
@@ -81,13 +82,15 @@ Usage: pitboard enroll [OPTIONS] <LABEL>
 
 Arguments:
   <LABEL>  A short name for this account, such as `personal` or `work`.
-           `codex/work` names a Codex account, `desktop/work` a Claude Desktop
-           one; a bare name means Claude Code
+           `codex/work` names a Codex account, `agy/work` an Antigravity one,
+           `desktop/work` a Claude Desktop one; a bare name means Claude Code
 
 Options:
       --json     Print JSON instead of text
       --sign-in  Sign in to another account first, through the tool's own
                  sign-in
+  -y, --yes      Do not ask about Google's terms before a first Antigravity
+                 account; needed without a terminal or with `--json`
   -h, --help     Print help
 $ pitboard rename --help
 Change the label an account is enrolled under

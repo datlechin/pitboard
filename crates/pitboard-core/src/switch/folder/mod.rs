@@ -36,32 +36,14 @@ pub(crate) use moves::unread_parts;
 use std::path::Path;
 use verdict::{Named, Unsure, Verdict, look};
 
-pub(crate) enum Open {
-    No,
-    Yes(Vec<Listed>),
-    // why the process list did not read
-    Unknown(String),
-}
+pub(crate) use crate::quiet::Open;
 
 pub(crate) fn open(ctx: &Context, app: &dyn Folder) -> Open {
     let root = match app.root(ctx) {
         Ok(root) => root,
         Err(e) => return Open::Unknown(e.to_string()),
     };
-    let all = match ctx.host().listing() {
-        Ok(all) => all,
-        Err(why) => return Open::Unknown(why),
-    };
-    let running: Vec<Listed> = all
-        .iter()
-        .filter(|one| app.is_the_app(ctx, &root, one, &all))
-        .cloned()
-        .collect();
-    if running.is_empty() {
-        Open::No
-    } else {
-        Open::Yes(running)
-    }
+    crate::quiet::open(ctx, |one, all| app.is_the_app(ctx, &root, one, all))
 }
 
 // The app seen closed, and its data folder held, until this is dropped.
@@ -133,13 +115,7 @@ fn still(app: &dyn Folder, listed: &[Listed]) -> Vec<String> {
     if listed.iter().any(|one| one.path.ends_with(&main)) {
         return Vec::new();
     }
-    listed
-        .iter()
-        .map(|one| {
-            let name = one.path.file_name().unwrap_or(one.path.as_os_str());
-            format!("{} (pid {})", name.to_string_lossy(), one.pid)
-        })
-        .collect()
+    crate::quiet::named(listed)
 }
 
 // Only "not found" says a path is not there: any other error is a fact not read, so doubt.

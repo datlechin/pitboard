@@ -2489,3 +2489,277 @@ fn the_page_says_pitboard_opened_claude_only_where_it_did() {
         );
     }
 }
+
+// An account due a sign-in, its parked login ending at `ends` where it has one.
+fn due(
+    label: &str,
+    standing: pitboard_core::status::Standing,
+    ends: Option<i64>,
+) -> crate::Account {
+    let mut account = claude(label, false, 0.0);
+    account.standing = standing;
+    account.parked = Some(crate::Parked {
+        refresh_expires_at: ends,
+        session_expires_at: None,
+    });
+    account
+}
+
+fn again(label: &str) -> Sheet {
+    Sheet::SignInAgain {
+        account: AccountKey::new(Tool::Claude, label),
+    }
+}
+
+fn due_now(signed_in: &[&str]) -> Vec<crate::Account> {
+    use pitboard_core::status::Standing;
+    let mut accounts = vec![claude("work", true, 0.0)];
+    for (label, standing, ends) in [
+        ("soon", Standing::Expiring, Some(6 * 86_400)),
+        ("gone", Standing::NothingParked, None),
+    ] {
+        accounts.push(match signed_in.contains(&label) {
+            true => claude(label, false, 0.0),
+            false => due(label, standing, ends),
+        });
+    }
+    accounts
+}
+
+// What an app shows: the tool's own words, which say the same as the sheet's.
+fn sheet_message(model: &Hand) -> String {
+    let text = model.shown().sheet_text.expect("a sheet's words");
+    assert_eq!(text.tools[0].message, text.message);
+    text.message
+}
+
+#[test]
+fn sign_in_to_all_puts_up_each_accounts_sheet_once_the_last_signed_in() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(due_now(&[]))));
+    model.refresh(&mut machine);
+
+    model.send(Intent::SignInToAll);
+    model.run(&mut machine);
+    assert_eq!(
+        model.state.sheet,
+        Some(again("gone")),
+        "the one that no longer works first"
+    );
+    assert!(
+        sheet_message(&model).ends_with("Account 1 of 2, then soon."),
+        "{}",
+        sheet_message(&model)
+    );
+
+    machine.enrolling = enrolled_as("gone", EnrolledAs::Renewed, Vec::new());
+    machine.answer = Ok(status(due_now(&["gone"])));
+    signs_in(&mut model, &mut machine, Tool::Claude, Some("gone"), &[]);
+    assert_eq!(model.state.sheet, Some(again("soon")));
+    assert!(sheet_message(&model).ends_with("Account 2 of 2, the last."));
+
+    machine.enrolling = enrolled_as("soon", EnrolledAs::Renewed, Vec::new());
+    machine.answer = Ok(status(due_now(&["gone", "soon"])));
+    signs_in(&mut model, &mut machine, Tool::Claude, Some("soon"), &[]);
+    assert_eq!(model.state.sheet, None);
+    assert_eq!(model.state.sign_in_all, None);
+}
+
+#[test]
+fn sign_in_to_all_stops_where_a_sheet_is_closed_before_its_account_signed_in() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(due_now(&[]))));
+    model.refresh(&mut machine);
+    model.send(Intent::SignInToAll);
+    model.run(&mut machine);
+
+    model.send(Intent::CloseSheet);
+    model.refresh(&mut machine);
+
+    assert_eq!(model.state.sheet, None);
+    assert_eq!(model.state.sign_in_all, None);
+}
+
+#[test]
+fn accounts_due_together_are_offered_as_one_in_the_window_and_the_menu() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(due_now(&[]))));
+    model.refresh(&mut machine);
+
+    let shown = model.shown();
+    let notice = shown
+        .notices
+        .iter()
+        .find(|notice| notice.id == "sign-ins-due")
+        .expect("one notice for both");
+    assert_eq!(notice.title, "2 accounts need a sign-in");
+    assert_eq!(
+        notice.lines,
+        ["Sign in to gone and soon again, one after the other."]
+    );
+    assert_eq!(notice.actions[0].intent, Intent::SignInToAll);
+    assert_eq!(notice.actions[0].title, "Sign In to All 2 Accounts…");
+    let first = &shown.menu_notices.sign_ins[0];
+    assert_eq!(
+        (first.title.as_str(), &first.intent),
+        ("Sign In to All 2 Accounts…", &Some(Intent::SignInToAll))
+    );
+
+    machine.answer = Ok(status(due_now(&["gone"])));
+    model.refresh(&mut machine);
+    let shown = model.shown();
+    assert!(
+        shown
+            .notices
+            .iter()
+            .all(|notice| notice.id != "sign-ins-due")
+    );
+    assert!(
+        (shown.menu_notices.sign_ins.iter()).all(|entry| entry.intent != Some(Intent::SignInToAll))
+    );
+}
+
+#[test]
+fn sign_in_to_all_counts_only_the_accounts_still_due() {
+    use pitboard_core::status::Standing;
+    let three = |signed_in: &[&str]| {
+        let mut accounts = due_now(signed_in);
+        if !signed_in.contains(&"late") {
+            accounts.push(due("late", Standing::Expiring, Some(5 * 86_400)));
+        }
+        accounts
+    };
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(three(&[]))));
+    model.refresh(&mut machine);
+    model.send(Intent::SignInToAll);
+    model.run(&mut machine);
+    assert!(sheet_message(&model).ends_with("Account 1 of 3, then late."));
+
+    machine.enrolling = enrolled_as("gone", EnrolledAs::Renewed, Vec::new());
+    // late was signed in to elsewhere meanwhile.
+    machine.answer = Ok(status(three(&["gone", "late"])));
+    signs_in(&mut model, &mut machine, Tool::Claude, Some("gone"), &[]);
+
+    assert_eq!(model.state.sheet, Some(again("soon")));
+    assert!(
+        sheet_message(&model).ends_with("Account 2 of 2, the last."),
+        "{}",
+        sheet_message(&model)
+    );
+}
+
+#[test]
+fn a_cancel_stops_sign_in_to_all_even_once_its_sign_in_has_finished() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(due_now(&[]))));
+    model.refresh(&mut machine);
+    model.send(Intent::SignInToAll);
+    model.run(&mut machine);
+    machine.enrolling = enrolled_as("gone", EnrolledAs::Renewed, Vec::new());
+    machine.answer = Ok(status(due_now(&["gone"])));
+    let id = starts(&mut model, &mut machine, Tool::Claude, Some("gone"));
+    model.give(Answer::SignInQuiet { id });
+
+    // The close a person pressed as it finished reaches the model after it.
+    model.send(Intent::CancelSignIn);
+    model.send(Intent::CloseSheet);
+    model.run(&mut machine);
+
+    assert_eq!(model.state.sheet, None);
+    assert_eq!(model.state.sign_in_all, None);
+}
+
+// Google's terms come before a first Antigravity account: nothing signs in to a new one or adds
+// the one signed in until Continue, which keeps them for the whole home and goes on with what
+// waited for them.
+#[test]
+fn nothing_adds_an_antigravity_account_before_its_terms_are_read() {
+    use super::state::AfterTerms;
+    for (asked, then) in [
+        (sign_in(Tool::Agy, None), AfterTerms::SignIn),
+        (Intent::Enrol { tool: Tool::Agy }, AfterTerms::Enrol),
+    ] {
+        let mut model = Hand::new();
+        let mut machine = Stub::reading(Ok(status(Vec::new())));
+        machine.found = vec![claude_code(), ProviderId::Agy];
+        machine.terms_due = vec![ProviderId::Agy];
+        put_up(&mut model, &mut machine, add(None));
+        assert!(model.state.terms_due.contains(&ProviderId::Agy));
+
+        let jobs = model.send(asked.clone());
+        assert!(jobs.is_empty(), "{asked:?} waits for the terms: {jobs:?}");
+        assert_eq!(model.state.sheet, Some(add(Some(Tool::Agy))));
+        assert!(machine.signed_in.is_empty() && machine.enrolled.is_empty());
+
+        let jobs = model.send(Intent::ReadTerms { tool: Tool::Agy });
+        assert!(
+            matches!(&jobs[..], [Job::ReadTerms { tool: ProviderId::Agy, then: t }] if *t == then),
+            "{jobs:?}"
+        );
+        model.run(&mut machine);
+        assert_eq!(machine.terms_read, [ProviderId::Agy]);
+        assert!(!model.state.terms_due.contains(&ProviderId::Agy));
+        match then {
+            AfterTerms::SignIn => assert_eq!(machine.signed_in, ["agy/"]),
+            AfterTerms::Enrol => assert_eq!(machine.enrolled.len(), 1, "{asked:?}"),
+        }
+    }
+}
+
+// Once read, or for any other tool, nothing waits.
+#[test]
+fn terms_read_once_or_none_to_read_hold_nothing_up() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(Vec::new())));
+    machine.found = vec![claude_code(), ProviderId::Agy];
+    put_up(&mut model, &mut machine, add(None));
+    let jobs = model.send(sign_in(Tool::Agy, None));
+    assert!(matches!(&jobs[..], [Job::SignIn { .. }]), "{jobs:?}");
+    let jobs = model.send(Intent::ReadTerms { tool: Tool::Agy });
+    assert!(jobs.is_empty(), "nothing due, nothing kept: {jobs:?}");
+}
+
+// The Add sheet shows Google's terms for Antigravity while they are unread, with a link to each
+// of Google's pages, and its button continues, sending what reads them.
+#[test]
+fn the_add_sheet_shows_googles_terms_until_they_are_read() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(Vec::new())));
+    machine.found = vec![claude_code(), ProviderId::Agy];
+    machine.terms_due = vec![ProviderId::Agy];
+    put_up(&mut model, &mut machine, add(Some(Tool::Agy)));
+    let text = model.shown().sheet_text.expect("the Add sheet");
+    let agy = text
+        .tools
+        .iter()
+        .find(|offered| offered.tool == Tool::Agy)
+        .expect("Antigravity is offered");
+    let terms = agy.terms.as_ref().expect("its terms are shown");
+    assert_eq!(agy.confirm, words::CONTINUE);
+    assert_eq!(terms.accept.intent, Intent::ReadTerms { tool: Tool::Agy });
+    let links: Vec<&str> = terms.links.iter().map(|l| l.link.as_str()).collect();
+    assert_eq!(
+        links,
+        [
+            pitboard_core::words::ANTIGRAVITY_TERMS_URL,
+            pitboard_core::words::ANTIGRAVITY_FAQ_URL
+        ]
+    );
+    assert!(
+        terms.message.contains("sends Google nothing itself"),
+        "{}",
+        terms.message
+    );
+    let claude = text
+        .tools
+        .iter()
+        .find(|offered| offered.tool == Tool::Claude);
+    assert!(claude.is_some_and(|claude| claude.terms.is_none()));
+
+    model.send(Intent::ReadTerms { tool: Tool::Agy });
+    model.run(&mut machine);
+    let text = model.shown().sheet_text;
+    let agy = text.and_then(|t| t.tools.into_iter().find(|o| o.tool == Tool::Agy));
+    assert!(agy.is_none_or(|agy| agy.terms.is_none()), "read, so gone");
+}

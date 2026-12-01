@@ -49,16 +49,18 @@ _arguments "${_arguments_options[@]}" : \
 '--json[Print JSON instead of text]' \
 '-h[Print help]' \
 '--help[Print help]' \
-':label -- The label the account was enrolled under, such as `work`, `codex/work` or `desktop/work`:_default' \
+':label -- The label the account was enrolled under, such as `work`, `codex/work`, `agy/work` or `desktop/work`:_default' \
 && ret=0
 ;;
 (enroll)
 _arguments "${_arguments_options[@]}" : \
 '--sign-in[Sign in to another account first, through the tool'\''s own sign-in]' \
+'-y[Do not ask about Google'\''s terms before a first Antigravity account; needed without a terminal or with \`--json\`]' \
+'--yes[Do not ask about Google'\''s terms before a first Antigravity account; needed without a terminal or with \`--json\`]' \
 '--json[Print JSON instead of text]' \
 '-h[Print help]' \
 '--help[Print help]' \
-':label -- A short name for this account, such as `personal` or `work`. `codex/work` names a Codex account, `desktop/work` a Claude Desktop one; a bare name means Claude Code:_default' \
+':label -- A short name for this account, such as `personal` or `work`. `codex/work` names a Codex account, `agy/work` an Antigravity one, `desktop/work` a Claude Desktop one; a bare name means Claude Code:_default' \
 && ret=0
 ;;
 (rename)
@@ -660,7 +662,7 @@ esac
 (( $+functions[_pitboard_commands] )) ||
 _pitboard_commands() {
     local commands; commands=(
-'status:What is signed in, and how much each Claude Code and Codex account has left (the default)' \
+'status:What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)' \
 'use:Switch a tool to an enrolled account' \
 'enroll:Add an account\: the one signed in now, or with --sign-in, another one' \
 'rename:Change the label an account is enrolled under' \
@@ -716,7 +718,7 @@ _pitboard__subcmd__forget_commands() {
 (( $+functions[_pitboard__subcmd__help_commands] )) ||
 _pitboard__subcmd__help_commands() {
     local commands; commands=(
-'status:What is signed in, and how much each Claude Code and Codex account has left (the default)' \
+'status:What is signed in, and how much each Claude Code, Codex and Antigravity account has left (the default)' \
 'use:Switch a tool to an enrolled account' \
 'enroll:Add an account\: the one signed in now, or with --sign-in, another one' \
 'rename:Change the label an account is enrolled under' \

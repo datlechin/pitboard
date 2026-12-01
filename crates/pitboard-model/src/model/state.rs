@@ -57,8 +57,8 @@ use crate::account_windows::records::{Entry, Loaded};
 use crate::present::{Clicked, GlanceText, UNUSABLE};
 use crate::{
     Abandoned, Account, Adoption, AutoLooked, AutoSwitched, Change, Doctored, Enrolled, EnrolledAs,
-    FoundCommandLine, Front, GaveUp, OwnCommandLine, PitboardError, Schedule, Status, Surfaces,
-    Switch, Switched, Uninstalled, WarmRefused, Warning, WatchService,
+    FoundCommandLine, Front, GaveUp, OwnCommandLine, PitboardError, Restartable, Restarted,
+    Schedule, Status, Surfaces, Switch, Switched, Uninstalled, WarmRefused, Warning, WatchService,
 };
 use pitboard_core::duty::autoswitch::{Policy, Threshold};
 use pitboard_core::duty::cadence::{
@@ -171,6 +171,8 @@ pub(crate) enum Job {
     /// Which tools' programs were found. Its own lane, so it never waits behind a read on
     /// the network, and a read can wait for it.
     AskInstalled,
+    /// That the person read `tool`'s terms, then what waited for them.
+    ReadTerms { tool: ProviderId, then: AfterTerms },
     /// Whether a running app holds the login of `account`'s tool, which the core answers from
     /// the process list and the app from what is running.
     Holding { account: Key, then: After },
@@ -245,6 +247,12 @@ pub(crate) enum Job {
     Forget { account: Key },
     /// Write `account` into its tool's config, while it is in use.
     UpdateConfig { account: Key },
+    /// Start again what still runs `account`'s tool on the login its switch to `account` left,
+    /// as `restartable` names it, under the core's lock.
+    Restart {
+        account: Key,
+        restartable: Restartable,
+    },
     /// Look at the file behind Claude Code's store: what it holds, and whose the login in it
     /// is, which may ask Anthropic with that login's own access token, and whose the login
     /// stored is, as a read asks it. It changes nothing.
@@ -378,6 +386,14 @@ pub(crate) enum After {
     Uninstall,
 }
 
+// What waited for a tool's terms to be read: a sign-in of a new account, or the adding of the
+// login in use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AfterTerms {
+    SignIn,
+    Enrol,
+}
+
 // What an add of an account of a tool that signs in inside its app does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum InAppAdd {
@@ -425,6 +441,13 @@ pub(crate) enum Answer {
     Unwatched,
     Installed {
         tools: Vec<ProviderId>,
+        // of those, the tools whose terms are still to be read before a first account
+        terms_due: Vec<ProviderId>,
+    },
+    TermsRead {
+        tool: ProviderId,
+        then: AfterTerms,
+        done: Result<(), PitboardError>,
     },
     /// The app holding the login, where one is running, as the question to ask about it.
     Held {
@@ -523,6 +546,12 @@ pub(crate) enum Answer {
     /// What writing the account in use into its tool's config came to, with what its tool
     /// warned of.
     ConfigUpdated(Result<Vec<Warning>, PitboardError>),
+    /// What starting again what held the login `account`'s switch left came to.
+    Restarted {
+        account: Key,
+        restartable: Restartable,
+        done: Result<Restarted, PitboardError>,
+    },
     /// What is left in the file behind Claude Code's store, and what putting it away would
     /// do with it: `None` where nothing is.
     LookedLeft(Result<Option<Left>, PitboardError>),
@@ -639,8 +668,10 @@ impl Answer {
             | Answer::Abandoned(_)
             | Answer::Enrolled { .. }
             | Answer::Renamed { .. }
+            | Answer::TermsRead { .. }
             | Answer::Forgot { .. }
             | Answer::ConfigUpdated(_)
+            | Answer::Restarted { .. }
             | Answer::Stowed { .. }
             | Answer::Repaired { .. }
             | Answer::ScheduleSet { .. }
@@ -956,6 +987,22 @@ struct Replacing {
     asked: bool,
 }
 
+// Sign In to All under way: the account whose sheet is up, whether it signed in, and those left.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SignInAll {
+    pub(crate) current: Key,
+    pub(crate) done: bool,
+    pub(crate) left: Vec<Key>,
+    pub(crate) of: usize,
+}
+
+impl SignInAll {
+    // Which of them the sheet up is, from 1.
+    pub(crate) fn at(&self) -> usize {
+        self.of - self.left.len()
+    }
+}
+
 /// A sign-in under way, as the Swift model's `SigningIn` held it.
 ///
 /// The Swift kept the sheet it was started from, to close only that one once it finished and
@@ -1047,6 +1094,10 @@ pub(crate) struct State {
     /// and by each read while none has been found: the core asks a login shell that was too
     /// slow to answer once more, and finding none is what says to install a tool.
     pub(crate) installed: Option<Vec<ProviderId>>,
+    /// The tools whose terms are still to be read before their first account is added, as the
+    /// last ask of what is installed said, and what waits for them to be read.
+    pub(crate) terms_due: BTreeSet<ProviderId>,
+    terms_then: Option<AfterTerms>,
     /// Whether that is being asked now. A read asked for meanwhile waits for the same answer
     /// rather than asking again.
     asking_installed: bool,
@@ -1098,6 +1149,9 @@ pub(crate) struct State {
     replacing: Option<Replacing>,
     /// What each tool's last switch said that is still true, one per tool at most.
     pub(crate) last_switches: Vec<LastSwitch>,
+    /// Whether what still held the login a switch left is being started again, which holds
+    /// back asking for it again until that is over.
+    pub(crate) restarting: bool,
     /// What giving up on an interrupted switch kept, until somebody has read it.
     pub(crate) abandoned: Option<Abandoned>,
     /// What the sheet for putting away the login left in a file has found of it, while that
@@ -1119,6 +1173,7 @@ pub(crate) struct State {
     sign_in_holding: Option<u64>,
     /// How many sign-ins have been asked for, which numbers the next.
     sign_ins: u64,
+    pub(crate) sign_in_all: Option<SignInAll>,
     /// What a finished sign-in or a config update warned about, said beside the read after it
     /// once that read has landed, which would otherwise put it away: by a number of its own.
     said_after_read: Vec<(u64, Vec<Warning>)>,
@@ -1221,6 +1276,8 @@ impl State {
             reads: 0,
             changes_seen: 0,
             installed: None,
+            terms_due: BTreeSet::new(),
+            terms_then: None,
             asking_installed: false,
             gone_since_asked: None,
             waiting: Vec::new(),
@@ -1242,6 +1299,7 @@ impl State {
             quitting: None,
             replacing: None,
             last_switches: Vec::new(),
+            restarting: false,
             abandoned: None,
             left: None,
             stowed: None,
@@ -1255,6 +1313,7 @@ impl State {
             sign_in_holding: None,
             sign_ins: 0,
             said_after_read: Vec::new(),
+            sign_in_all: None,
             sayings: 0,
             sheet: None,
             sheet_failure: None,
@@ -1313,6 +1372,7 @@ impl State {
             Msg::Tick | Msg::Stop => {}
         }
         self.go_off(now, &mut jobs);
+        self.sign_in_next(&mut jobs);
         self.follow_windows(now, &mut jobs);
         self.take_held(now, &mut jobs);
         if self.removing.is_some() {
@@ -1587,9 +1647,19 @@ impl State {
                 self.moves_given_up.clear();
             }
             Intent::SignIn { tool, again } => self.sign_in(tool.into(), again, jobs),
+            Intent::ReadTerms { tool } => {
+                let tool = ProviderId::from(tool);
+                if self.terms_due.contains(&tool) && self.signing_in.is_none() {
+                    let then = self.terms_then.take().unwrap_or(AfterTerms::SignIn);
+                    self.change(Job::ReadTerms { tool, then }, jobs);
+                }
+            }
+            Intent::SignInToAll => self.sign_in_to_all(jobs),
             Intent::PasteCode { code } => self.paste(&code, jobs),
             // Its button holds back while an app is quit for it; one sent anyway parks nothing.
             Intent::CancelSignIn => {
+                // A close sends it first, also once the sign-in has just finished.
+                self.sign_in_all = None;
                 // Before its tool has started there is nothing to stop yet: it is stopped as
                 // it starts.
                 if let Some(signing) = self.signing_in.take() {
@@ -1618,6 +1688,8 @@ impl State {
                 self.sheet = None;
                 self.sheet_failure = None;
                 self.left = None;
+                // Closed before its account signed in, it stops there.
+                self.sign_in_all.take_if(|run| !run.done);
             }
             Intent::Show { place: None } if self.loading_kept => self.window_waits = true,
             Intent::Show { place } => self.show(place),
@@ -1632,6 +1704,7 @@ impl State {
                     };
                     self.present_sheet(sheet, jobs);
                 }
+                Clicked::SignInToAll => self.sign_in_to_all(jobs),
             },
             Intent::DismissFailure => self.presented = None,
             Intent::DismissSheetFailure => self.sheet_failure = None,
@@ -1645,25 +1718,9 @@ impl State {
             }
             Intent::Enrol { tool } => {
                 let tool = ProviderId::from(tool);
-                if in_its_app(tool) {
-                    if self.switching_of(tool) {
-                        return;
-                    }
-                    let then = After::Enrol {
-                        tool,
-                        again: None,
-                        from: None,
-                    };
-                    self.ask_before(new_account(tool), then, jobs);
-                    return;
+                if !self.terms_first(tool, AfterTerms::Enrol) {
+                    self.apply_enrol(tool, jobs);
                 }
-                let enrol = Job::Enrol {
-                    tool,
-                    again: None,
-                    from: None,
-                    reopen: None,
-                };
-                self.change(enrol, jobs);
             }
             Intent::Rename { account, to } => {
                 let kind = Sheet::Rename {
@@ -1689,6 +1746,7 @@ impl State {
                 let account = account.into();
                 self.change(Job::UpdateConfig { account }, jobs);
             }
+            Intent::Restart { account } => self.restart(account.into(), jobs),
             Intent::Stow => self.stow(jobs),
             Intent::DismissStowed => self.stowed = None,
             Intent::PaneShown { pane } => self.pane_shown(pane, now, jobs),
@@ -2056,6 +2114,9 @@ impl State {
         if self.signing_in.is_some() || held {
             return;
         }
+        if again.is_none() && self.terms_first(tool, AfterTerms::SignIn) {
+            return;
+        }
         if in_its_app(tool) {
             if self.switching_of(tool) {
                 return;
@@ -2075,6 +2136,74 @@ impl State {
         let signing = self.new_sign_in(tool, again);
         self.signing_in = Some(signing);
         self.ask_for_sign_in(jobs);
+    }
+
+    // Where `tool`'s terms are still to be read, the Add sheet that shows them is put up in place
+    // of what was asked, which goes on once they are: nothing adds an account past them unread.
+    fn terms_first(&mut self, tool: ProviderId, then: AfterTerms) -> bool {
+        if !self.terms_due.contains(&tool) {
+            return false;
+        }
+        self.terms_then = Some(then);
+        let add = Sheet::Add {
+            tool: Some(tool.into()),
+        };
+        if self.sheet.as_ref() != Some(&add) {
+            self.sheet = Some(add);
+            self.sheet_failure = None;
+        }
+        true
+    }
+
+    // Adds the login `tool` has signed in now, with no browser.
+    fn apply_enrol(&mut self, tool: ProviderId, jobs: &mut Vec<Job>) {
+        if in_its_app(tool) {
+            if self.switching_of(tool) {
+                return;
+            }
+            let then = After::Enrol {
+                tool,
+                again: None,
+                from: None,
+            };
+            self.ask_before(new_account(tool), then, jobs);
+            return;
+        }
+        let enrol = Job::Enrol {
+            tool,
+            again: None,
+            from: None,
+            reopen: None,
+        };
+        self.change(enrol, jobs);
+    }
+
+    fn terms_read(
+        &mut self,
+        tool: ProviderId,
+        then: AfterTerms,
+        done: Result<(), Option<PitboardError>>,
+        jobs: &mut Vec<Job>,
+    ) {
+        self.change_over();
+        match done {
+            Ok(()) => {
+                self.terms_due.remove(&tool);
+                match then {
+                    AfterTerms::SignIn => self.sign_in(tool, None, jobs),
+                    AfterTerms::Enrol => self.apply_enrol(tool, jobs),
+                }
+            }
+            Err(error) => {
+                let from = self.sheet.clone();
+                let doing = Doing::SignIn { again: None };
+                let refused = match error {
+                    Some(error) => Refused::of(doing, error),
+                    None => Refused::lost(doing),
+                };
+                self.save_failed(from.as_ref(), refused);
+            }
+        }
     }
 
     // From the sheet that is up, which says nothing more of what went wrong the last time.
@@ -2358,6 +2487,14 @@ impl State {
     /// Puts `sheet` over the main window, opening it on the accounts the sheet is about, or
     /// over the macOS welcome while it is shown.
     fn present_sheet(&mut self, sheet: Sheet, jobs: &mut Vec<Job>) {
+        if self.signing_in.is_none() {
+            self.sign_in_all.take_if(|run| {
+                sheet
+                    != Sheet::SignInAgain {
+                        account: run.current.clone().into(),
+                    }
+            });
+        }
         // A sign-in under way keeps its sheet, and so does a change of an app's login from
         // the moment Pitboard asks whether the app runs: replacing it would leave the change
         // running with nothing on screen to finish or stop it.
@@ -2379,6 +2516,70 @@ impl State {
             self.sheet = Some(sheet);
         }
         self.show_over(Some(Place::Accounts));
+    }
+
+    fn due_sign_ins(&self) -> Vec<Key> {
+        self.status.as_ref().map_or_else(Vec::new, |status| {
+            crate::present::due_sign_ins(&status.accounts)
+                .into_iter()
+                .filter_map(|account| account.key.clone())
+                .collect()
+        })
+    }
+
+    fn sign_in_to_all(&mut self, jobs: &mut Vec<Job>) {
+        if self.signing_in.is_some() {
+            return;
+        }
+        let due = self.due_sign_ins();
+        let Some((first, left)) = due.split_first() else {
+            return;
+        };
+        let run = SignInAll {
+            current: first.clone(),
+            done: false,
+            left: left.to_vec(),
+            of: due.len(),
+        };
+        self.put_up_for(run, jobs);
+    }
+
+    // Kept only where its sheet went up: a save under way keeps the sheet it has.
+    fn put_up_for(&mut self, run: SignInAll, jobs: &mut Vec<Job>) {
+        let sheet = Sheet::SignInAgain {
+            account: run.current.clone().into(),
+        };
+        self.sign_in_all = Some(run);
+        self.present_sheet(sheet.clone(), jobs);
+        if self.sheet.as_ref() != Some(&sheet) {
+            self.sign_in_all = None;
+        }
+    }
+
+    // Once the read after the last sign-in has landed, the next account still due gets its sheet.
+    fn sign_in_next(&mut self, jobs: &mut Vec<Job>) {
+        let ready = self.sign_in_all.as_ref().is_some_and(|run| run.done)
+            && self.removing.is_none()
+            && self.reads == 0
+            && !self.holds_index()
+            && self.signing_in.is_none()
+            && self.sheet.is_none();
+        if !ready {
+            return;
+        }
+        let Some(mut run) = self.sign_in_all.take() else {
+            return;
+        };
+        let due = self.due_sign_ins();
+        let before = run.left.len();
+        run.left.retain(|key| due.contains(key));
+        run.of -= before - run.left.len();
+        if run.left.is_empty() {
+            return;
+        }
+        run.current = run.left.remove(0);
+        run.done = false;
+        self.put_up_for(run, jobs);
     }
 
     // A save that changes no app's login lets its sheet be replaced and answers in the window.
@@ -2616,13 +2817,17 @@ impl State {
 
     // Kept with what was told, so it is posted once for each account across launches, until
     // its login can be used again. One replaced outside Pitboard has a notice of its own.
+    // Two or more a browser signs in to, newly due, are told as one, which offers them all.
     fn tell_unusable(&mut self, read: &Status, jobs: &mut Vec<Job>) -> bool {
+        let due = crate::present::due_sign_ins(&read.accounts);
+        let grouped = due.len() > 1;
         let unusable: BTreeMap<String, &Account> = read
             .accounts
             .iter()
             .filter(|account| {
                 crate::present::needs_sign_in(account)
                     && account.standing != Standing::LoginReplaced
+                    || due.iter().any(|due| due.id == account.id)
             })
             .map(|account| (format!("{UNUSABLE}{}", account.id), account))
             .collect();
@@ -2630,13 +2835,24 @@ impl State {
         self.told
             .retain(|key, _| !key.starts_with(UNUSABLE) || unusable.contains_key(key));
         let mut kept = self.told.len() != before;
+        let mut newly_due = false;
         for (key, account) in unusable {
-            if self.told.insert(key, 0).is_none() {
-                kept = true;
+            if self.told.insert(key, 0).is_some() {
+                continue;
+            }
+            kept = true;
+            if grouped && due.iter().any(|due| due.id == account.id) {
+                newly_due = true;
+            } else {
                 jobs.push(Job::Post {
                     notice: crate::present::unusable_notice(self.front, account),
                 });
             }
+        }
+        if newly_due {
+            jobs.push(Job::Post {
+                notice: crate::present::sign_ins_due_notice(self.front, &due),
+            });
         }
         kept
     }
@@ -2870,6 +3086,8 @@ impl State {
                         adoption: adoption.clone(),
                     },
                     warnings: warnings.clone(),
+                    // Claude Code has no holder a command of its own starts again.
+                    restartable: None,
                 };
                 self.auto_standing = Some(AutoStanding::Came(AutoSwitched::Switched {
                     from,
@@ -3210,12 +3428,16 @@ impl State {
             Answer::Looked { changed, measured } => self.looked(changed, measured, now, jobs),
             Answer::Written => self.written(),
             Answer::Unwatched => self.unwatched(now),
-            Answer::Installed { mut tools } => {
+            Answer::Installed {
+                mut tools,
+                terms_due,
+            } => {
                 let gone = self.gone_since_asked.take();
                 if let Some(gone) = gone {
                     tools.retain(|&tool| tool != gone);
                 }
                 self.installed = Some(tools);
+                self.terms_due = terms_due.into_iter().collect();
                 self.installed_over(now, jobs);
                 if gone.is_some() {
                     self.ask_installed(jobs);
@@ -3298,7 +3520,15 @@ impl State {
             Answer::Forgot { account, done } => {
                 self.forgot(&account, done.map_err(Some), now, jobs);
             }
+            Answer::TermsRead { tool, then, done } => {
+                self.terms_read(tool, then, done.map_err(Some), jobs);
+            }
             Answer::ConfigUpdated(done) => self.config_updated(done.map_err(Some), now, jobs),
+            Answer::Restarted {
+                account,
+                restartable,
+                done,
+            } => self.restarted(&account, &restartable, done.map_err(Some), now, jobs),
             Answer::LookedLeft(found) => self.looked_left(found.map_err(Some)),
             Answer::Stowed { from, done } => {
                 self.stowed(from.as_ref(), done.map_err(Some), now, jobs);
@@ -3451,6 +3681,7 @@ impl State {
                     };
                     self.enrolled_now(&enrolling, reopen, Err(None), now, jobs);
                 }
+                Job::ReadTerms { tool, then } => self.terms_read(tool, then, Err(None), jobs),
                 Job::Rename { account, to, from } => {
                     let renaming = Renaming {
                         account: &account,
@@ -3461,6 +3692,10 @@ impl State {
                 }
                 Job::Forget { account } => self.forgot(&account, Err(None), now, jobs),
                 Job::UpdateConfig { .. } => self.config_updated(Err(None), now, jobs),
+                Job::Restart {
+                    account,
+                    restartable,
+                } => self.restarted(&account, &restartable, Err(None), now, jobs),
                 Job::LookLeft => self.looked_left(Err(None)),
                 Job::Stow { from, .. } => self.stowed(from.as_ref(), Err(None), now, jobs),
                 // Nothing kept could be read: nothing was told before, as far as anyone knows,
@@ -3589,6 +3824,13 @@ impl State {
                     after_change: true,
                     ..Asked::default()
                 };
+                if let Some(signing) = &signing
+                    && let Some(run) = self.sign_in_all.as_mut()
+                    && run.current.provider == signing.tool
+                    && signing.again.as_deref() == Some(run.current.label.as_str())
+                {
+                    run.done = true;
+                }
                 if let Some(signing) = signing {
                     // The sheet it was started from, if it is still up, gives way to the name.
                     self.sheet_failure = None;
@@ -3667,6 +3909,7 @@ impl State {
                 restart: None,
                 said: None,
                 warnings: Vec::new(),
+                restartable: None,
                 opens: None,
                 back: None,
             });
@@ -4310,6 +4553,7 @@ impl State {
                         restart: None,
                         said: None,
                         warnings: Vec::new(),
+                        restartable: None,
                         opens: None,
                         back: None,
                     });
@@ -4317,6 +4561,9 @@ impl State {
                     if !said.warnings.contains(&warning) {
                         said.warnings.push(warning);
                     }
+                }
+                if done.restartable.is_some() {
+                    said.restartable = done.restartable;
                 }
                 self.remember(said);
                 return;
@@ -4344,6 +4591,7 @@ impl State {
             restart,
             said: None,
             warnings: done.warnings,
+            restartable: done.restartable,
             opens,
             back: None,
         });
@@ -4587,6 +4835,92 @@ impl State {
                 self.present(match error {
                     Some(error) => Refused::of(Doing::UpdateConfig, error),
                     None => Refused::lost(Doing::UpdateConfig),
+                });
+            }
+        }
+    }
+
+    /// Starts again what still holds the login `account`'s switch left, where its notice
+    /// offers to: on a front that does, while no switch is under way and no restart is.
+    fn restart(&mut self, account: Key, jobs: &mut Vec<Job>) {
+        if !self.front.restarts_what_holds_a_login() || self.restarting || self.switch_under_way() {
+            return;
+        }
+        let Some(restartable) = self
+            .last_switches
+            .iter()
+            .find(|last| last.provider == account.provider && last.to == account)
+            .and_then(|last| last.restartable.clone())
+        else {
+            return;
+        };
+        self.restarting = true;
+        self.change(
+            Job::Restart {
+                account,
+                restartable,
+            },
+            jobs,
+        );
+    }
+
+    /// What starting again what held the login `account`'s switch left came to. Once it
+    /// worked, the switch's notice says what still runs on that login as the core read it
+    /// afterwards, in place of what the switch read, and offers nothing more; where nothing
+    /// does, it no longer says to start sessions again either. What stopped it is said in the
+    /// window, and the offer stays.
+    fn restarted(
+        &mut self,
+        account: &Key,
+        restartable: &Restartable,
+        done: Result<Restarted, Option<PitboardError>>,
+        now: Now,
+        jobs: &mut Vec<Job>,
+    ) {
+        self.restarting = false;
+        match done {
+            Ok(restarted) => {
+                if let Some(last) = self
+                    .last_switches
+                    .iter_mut()
+                    .find(|last| last.provider == account.provider && last.to == *account)
+                {
+                    last.restartable = None;
+                    let said = last.warnings.iter().position(|warning| {
+                        matches!(
+                            warning.code.as_str(),
+                            "sessions_still_running" | "sessions_unknown"
+                        )
+                    });
+                    match (said, restarted.left) {
+                        (Some(at), Some(left)) => last.warnings[at] = left,
+                        (Some(at), None) => {
+                            last.warnings.remove(at);
+                            last.restart = None;
+                        }
+                        (None, Some(left)) => last.warnings.push(left),
+                        (None, None) => last.restart = None,
+                    }
+                }
+                let saying = self.say_after_read(restarted.warnings);
+                self.refresh(
+                    Asked {
+                        after_change: true,
+                        saying,
+                        ..Asked::default()
+                    },
+                    now,
+                    jobs,
+                );
+            }
+            Err(error) => {
+                self.change_over();
+                let doing = Doing::Restart {
+                    what: restartable.what.clone(),
+                };
+                self.present(match error {
+                    Some(error) => Refused::of(doing, error),
+                    None => Refused::lost(doing),
                 });
             }
         }

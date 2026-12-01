@@ -62,9 +62,10 @@ pub use present::{
     NameCheck, NextStep, NoteKind, NoticeAction, OpenWindow, OrderChoice, PaceShown, PaceStanding,
     PageLoad, PanelNotice, PickerAccount, PickerShown, Question, RemovalShown, RowEnd,
     ScheduleShown, SetupLink, SetupStep, Severity, SheetText, SheetTool, SigningInText,
-    StatusItemShown, StoreDeletion, StowText, TermsShown, WaitingShown, WarmAccountShown,
-    WarmDetail, WarmShown, WatchServiceShown, WeeklyLimitShown, WelcomeLogin, WelcomeShown,
-    WelcomeStep, WelcomeTool, WindowQuestion, WindowWaiting, check_name, downloads_quit_question,
+    StatusItemShown, StoreDeletion, StowText, Terms, TermsLink, TermsShown, WaitingShown,
+    WarmAccountShown, WarmDetail, WarmShown, WatchServiceShown, WeeklyLimitShown, WelcomeLogin,
+    WelcomeShown, WelcomeStep, WelcomeTool, WindowQuestion, WindowWaiting, check_name,
+    downloads_quit_question,
 };
 pub use present::{
     AccountWindowWords, ActivityWords, AppWords, MacMenuBarWords, MenuWords, SettingsWords,
@@ -97,8 +98,8 @@ pub use account_windows::{
 mod launch;
 pub(crate) use launch::{
     Adoption, AppCore, AutoLooked, AutoSwitched, Change, Check, Doctored, Enrolled, EnrolledAs,
-    GaveUp, Holding, OwnCommandLine, PitboardError, Remedy, SignInSession, Switch, Switched,
-    Uninstalled, WarmRefused,
+    GaveUp, Holding, OwnCommandLine, PitboardError, Remedy, Restartable, Restarted, SignInSession,
+    Switch, Switched, Uninstalled, WarmRefused,
 };
 // What a test or a fixture makes the app's core of, in place of the environment.
 #[cfg(any(test, feature = "fixture"))]
@@ -111,6 +112,7 @@ pub enum Tool {
     Claude,
     Codex,
     Desktop,
+    Agy,
 }
 
 impl From<Tool> for ProviderId {
@@ -119,6 +121,7 @@ impl From<Tool> for ProviderId {
             Tool::Claude => ProviderId::Claude,
             Tool::Codex => ProviderId::Codex,
             Tool::Desktop => ProviderId::Desktop,
+            Tool::Agy => ProviderId::Agy,
         }
     }
 }
@@ -129,6 +132,7 @@ impl From<ProviderId> for Tool {
             ProviderId::Claude => Tool::Claude,
             ProviderId::Codex => Tool::Codex,
             ProviderId::Desktop => Tool::Desktop,
+            ProviderId::Agy => Tool::Agy,
             // The model's only arm for a tool it does not know: the core's `ProviderId` is
             // `non_exhaustive`, and one it adds is given a `Tool` before an app is shown it, as
             // `every_tool_the_core_knows_is_one_the_apps_name` holds.
@@ -611,6 +615,10 @@ mod tests {
         for &tool in ProviderId::ALL {
             assert_eq!(ProviderId::from(Tool::from(tool)), tool);
         }
+        assert_eq!(
+            ProviderId::from(Tool::from(ProviderId::Agy)),
+            ProviderId::Agy
+        );
         let key = Key::new(ProviderId::Codex, "team/a");
         assert_eq!(Key::from(AccountKey::from(key.clone())), key);
     }
@@ -640,9 +648,10 @@ mod tests {
             [
                 "com.openai.codex",
                 "OpenAI.Codex_2p2nqsd0c76g0!App",
-                "com.anthropic.claudefordesktop"
+                "com.anthropic.claudefordesktop",
+                "com.google.antigravity"
             ],
-            "ChatGPT on a Mac and on Windows, and Claude"
+            "ChatGPT on a Mac and on Windows, Claude, and Antigravity on a Mac"
         );
     }
 }

@@ -28,6 +28,12 @@ a scratch item.
 - Reads after a `dump-keychain` take the usual 0.016 seconds, so listing has none of the
   access-list cost of an in-process read. Each service name is on a line of the form
   `"svce"<blob>="<name>"`.
+- `/usr/bin/security` finds its keychains through `HOME`. Measured on macOS 27.0.1 on
+  29 November 2026, on a throwaway item: with `HOME` a scratch folder, `default-keychain`
+  says none is found, and `add-generic-password -U` exits 154 and writes nothing, so no item
+  reaches the login keychain. So a program that keeps its login through `security`, as agy
+  does through go-keyring, writes no keychain item under a scratch `HOME`; Pitboard still
+  sets `AGY_CLI_FORCE_FILE_TOKEN_STORAGE` for agy's runs and sign-ins.
 - A lock taken with `flock` outlives the file it was taken on while another thread is
   starting a process, here as on Linux: [One sign-in at a time](sign-in-lock.md).
 - `ps` gives what a process was started as: a `codex` started from a shell by its bare name

@@ -77,6 +77,9 @@ struct SignInSheet: View {
             if let steps = chosen?.steps, !steps.isEmpty {
                 Section { Steps(steps: steps) }
             }
+            if let terms = chosen?.terms {
+                ToolTerms(terms: terms)
+            }
             if let missing = chosen?.missing {
                 ToolMissing(missing: missing)
             }
@@ -97,6 +100,7 @@ struct SignInSheet: View {
                     .keyboardShortcut(.defaultAction)
                     .disabled(
                         start == nil || chosen?.missing != nil || model.signingIn != nil || busy
+                            || chosen?.terms?.accept.enabled == false
                     )
                     .accessibilityIdentifier("sheet.confirm")
             }
@@ -115,6 +119,11 @@ struct SignInSheet: View {
 
     private func signIn() {
         let chosen = model.sheetText?.tools.first { $0.tool == tool }
+        // Continue past a tool maker's terms: kept, then what waited for them goes on.
+        if let accept = chosen?.terms?.accept {
+            if accept.enabled, chosen?.missing == nil { model.send(accept.intent) }
+            return
+        }
         guard let tool, let intent = checkName(sheet: sheet, tool: tool, typed: "").intent,
             chosen?.missing == nil, model.signingIn == nil, shown == nil,
             model.sheetText?.saving != true

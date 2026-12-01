@@ -53,6 +53,7 @@ impl Tool {
             ProviderId::Claude => Tool::Claude,
             ProviderId::Codex => Tool::Codex,
             ProviderId::Desktop => panic!("{which} keeps no login document"),
+            ProviderId::Agy => panic!("the harness has no machine for {which}"),
         }
     }
 }

@@ -151,6 +151,7 @@ pub fn of(provider: ProviderId) -> &'static [Assumption] {
         ProviderId::Claude => crate::provider::claude::assumptions::ASSUMPTIONS,
         ProviderId::Codex => crate::provider::codex::assumptions::ASSUMPTIONS,
         ProviderId::Desktop => crate::provider::desktop::assumptions::ASSUMPTIONS,
+        ProviderId::Agy => crate::provider::agy::assumptions::ASSUMPTIONS,
     }
 }
 
@@ -164,6 +165,7 @@ pub(crate) fn per_system(provider: ProviderId) -> &'static [PerSystem] {
         ProviderId::Claude => crate::provider::claude::assumptions::PER_SYSTEM,
         ProviderId::Codex => crate::provider::codex::assumptions::PER_SYSTEM,
         ProviderId::Desktop => crate::provider::desktop::assumptions::PER_SYSTEM,
+        ProviderId::Agy => crate::provider::agy::assumptions::PER_SYSTEM,
     }
 }
 
@@ -217,7 +219,7 @@ pub(crate) fn pending() -> Vec<(ProviderId, &'static str, Platform)> {
 /// The build one provider's register was read from on one system, unless an entry names
 /// its own.
 pub fn verified_against(provider: ProviderId, platform: Platform) -> &'static str {
-    use crate::provider::{claude, codex, desktop};
+    use crate::provider::{agy, claude, codex, desktop};
     match (provider, platform) {
         (ProviderId::Claude, Platform::MacOs | Platform::Linux) => {
             claude::assumptions::VERIFIED_AGAINST
@@ -228,6 +230,7 @@ pub fn verified_against(provider: ProviderId, platform: Platform) -> &'static st
         }
         (ProviderId::Codex, Platform::Windows) => codex::assumptions::WINDOWS_VERIFIED_AGAINST,
         (ProviderId::Desktop, _) => desktop::assumptions::VERIFIED_AGAINST,
+        (ProviderId::Agy, _) => agy::assumptions::VERIFIED_AGAINST,
     }
 }
 
@@ -235,7 +238,7 @@ pub fn verified_against(provider: ProviderId, platform: Platform) -> &'static st
 pub fn archive_platform(provider: ProviderId) -> Option<Platform> {
     match provider {
         ProviderId::Claude => None,
-        ProviderId::Codex => None,
+        ProviderId::Codex | ProviderId::Agy => None,
         ProviderId::Desktop => Some(Platform::MacOs),
     }
 }

@@ -94,10 +94,12 @@ impl Job {
             | Job::LookLeft => Lane::Reads,
             Job::Switch { .. }
             | Job::Replace { .. }
+            | Job::Restart { .. }
             | Job::AutoSwitch { .. }
             | Job::Abandon
             | Job::Enrol { .. }
             | Job::Rename { .. }
+            | Job::ReadTerms { .. }
             | Job::Forget { .. }
             | Job::UpdateConfig { .. }
             | Job::Stow { .. }
@@ -762,8 +764,19 @@ impl Worker {
                     measured: core.readings_changed_at(),
                 }
             }
-            Job::AskInstalled => Answer::Installed {
-                tools: core.installed(),
+            Job::AskInstalled => {
+                let tools = core.installed();
+                let terms_due = tools
+                    .iter()
+                    .copied()
+                    .filter(|&tool| !tool.terms().is_empty() && core.terms_due(tool))
+                    .collect();
+                Answer::Installed { tools, terms_due }
+            }
+            Job::ReadTerms { tool, then } => Answer::TermsRead {
+                tool,
+                then,
+                done: core.terms_read(tool),
             },
             Job::Holding { account, then } => {
                 let holdings = core.holding(account.provider);
@@ -874,6 +887,14 @@ impl Worker {
                 account,
             },
             Job::UpdateConfig { account } => Answer::ConfigUpdated(core.update_config(&account)),
+            Job::Restart {
+                account,
+                restartable,
+            } => Answer::Restarted {
+                done: core.restart(account.provider, &restartable),
+                account,
+                restartable,
+            },
             Job::LookLeft => Answer::LookedLeft(core.left_login()),
             Job::Stow { seen, from } => Answer::Stowed {
                 done: core.stow(&seen),
@@ -1076,6 +1097,14 @@ pub(crate) fn holder(
     account: &Key,
 ) -> Option<QuitQuestion> {
     let apps = other_apps?;
+    // A tool whose switch waits for everything that holds its login has its app quit for it only
+    // where the app is all that does: quitting it for a switch still refused would gain nothing.
+    let more_than_the_app = holdings
+        .iter()
+        .any(|held| !matches!(held.remedy, Remedy::ReopenApp { .. }));
+    if account.provider.waits_for_holders() && more_than_the_app {
+        return None;
+    }
     holdings.iter().find_map(|held| match &held.remedy {
         Remedy::ReopenApp { app, name } => {
             let running = !matches!(apps.running(app.clone()), Ok(None));
@@ -2345,6 +2374,40 @@ mod tests {
         assert_eq!(
             changed(&told[1]),
             (3, since(1, vec![Part::Reading, Part::UpdatedMenu]))
+        );
+    }
+
+    // Antigravity's switch waits for every holder: its app is asked to quit only where nothing
+    // else holds the sign-in, and otherwise the core's refusal lists what to close.
+    #[test]
+    fn antigravity_is_quit_for_a_switch_only_where_it_alone_holds_the_sign_in() {
+        let bundle = "com.google.antigravity";
+        let apps = StandInApps::new(&[bundle], true);
+        let account = Key::new(ProviderId::Agy, "work");
+        let app = Holding {
+            kind: "antigravity_app".into(),
+            phrase: "the Antigravity app".into(),
+            pids: vec![7],
+            remedy: Remedy::ReopenApp {
+                app: AppId::MacBundle { id: bundle.into() },
+                name: "Antigravity".into(),
+            },
+        };
+        let session = Holding {
+            kind: "antigravity_program".into(),
+            phrase: "1 other Antigravity program, such as `agy`".into(),
+            pids: vec![8],
+            remedy: Remedy::Restart,
+        };
+        let alone = holder(std::slice::from_ref(&app), Some(apps.as_ref()), &account);
+        assert_eq!(
+            alone.map(|question| question.name),
+            Some("Antigravity".into())
+        );
+        let with_more = holder(&[app, session], Some(apps.as_ref()), &account);
+        assert_eq!(
+            with_more, None,
+            "the switch goes to the core, which refuses"
         );
     }
 }

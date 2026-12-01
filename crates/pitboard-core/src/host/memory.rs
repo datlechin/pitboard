@@ -547,6 +547,15 @@ impl Host for MemoryHost {
         Some(Box::new(Opened::of(&self.keychain, ctx, account)))
     }
 
+    // The same keychain, by service, with no argument line: go-keyring has none.
+    fn go_keyring(&self, _ctx: &Context, _user: &str) -> Option<Box<dyn RawStore>> {
+        Some(Box::new(Opened {
+            store: Arc::clone(&self.keychain),
+            argument_line: false,
+            piece: String::new(),
+        }))
+    }
+
     fn file(&self, path: PathBuf) -> Box<dyn RawStore> {
         Box::new(self.file_at(path))
     }

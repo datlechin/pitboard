@@ -121,6 +121,39 @@ struct ToolMissing: View {
     }
 }
 
+// A tool maker's terms, read before its first account: inline in the sheet's form, as the HIG
+// asks of a sheet (keep it brief, one sheet at a time) and of information that is no alert. No
+// checkbox: going on agrees to nothing, so the sheet's default button reads Continue.
+struct ToolTerms: View {
+    let terms: Terms
+
+    var body: some View {
+        Section {
+            Label {
+                VStack(alignment: .leading, spacing: Design.lineSpacing) {
+                    Text(terms.title).fontWeight(.medium)
+                    Text(terms.message).explanatory()
+                    ForEach(terms.links, id: \.link) { link in
+                        if let page = URL(string: link.link) {
+                            Link(link.title, destination: page)
+                        }
+                    }
+                }
+            } icon: {
+                Image(systemName: Severity.info.symbol)
+                    .foregroundStyle(Severity.info.tint)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("sheet.terms")
+        }
+        .onAppear(perform: announce)
+    }
+
+    private func announce() {
+        AccessibilityNotification.Announcement("\(terms.title) \(terms.message)").post()
+    }
+}
+
 struct NameProblem: View {
     let problem: String
 

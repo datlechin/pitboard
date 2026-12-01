@@ -53,12 +53,25 @@ const KWALLET: [&str; 4] = [
     "org.kde.kwalletd5",
 ];
 
-/// The parks every home of this session keeps in the Secret Service.
+// Whose items a store addresses, by the attributes their program gives them.
+enum Items {
+    // Pitboard's own parks, of its schema.
+    Parks,
+    // The items go-keyring keeps for another program under `user`, as libsecret's
+    // `secret-tool` names a password: `username` and `service`, labelled
+    // `Password for '<user>' on '<service>'`, plain text (agy 1.5.19's linux-x64 build, read as
+    // bytes). go-keyring looks in the `login` collection before the default alias; this asks
+    // the default alias, which names `login` wherever the person has not changed it.
+    GoKeyring { user: String },
+}
+
+/// The parks every home of this session keeps in the Secret Service, or another program's items.
 pub(super) struct Vault {
     ctx: Context,
     // Whether a person started this run in the desktop session, where they can answer the
     // provider's unlock prompt.
     asks: bool,
+    items: Items,
 }
 
 impl Vault {
@@ -69,6 +82,48 @@ impl Vault {
         Vault {
             ctx: ctx.clone(),
             asks: !started_by_a_job && ctx.in_the_desktop_session(),
+            items: Items::Parks,
+        }
+    }
+
+    /// The item go-keyring keeps for another program under `user`, by its service.
+    pub(super) fn go_keyring(ctx: &Context, user: &str) -> Vault {
+        Vault {
+            items: Items::GoKeyring {
+                user: user.to_owned(),
+            },
+            ..Vault::of(ctx)
+        }
+    }
+
+    fn attributes<'a>(&'a self, service: &'a str) -> Result<HashMap<&'a str, &'a str>, Error> {
+        match &self.items {
+            Items::Parks => Ok(HashMap::from([SCHEMA, (SERVICE, service)])),
+            Items::GoKeyring { user } => {
+                // A build for tests addresses no name a real login may be kept under (AGENTS.md).
+                #[cfg(any(test, feature = "test-support"))]
+                if let Some(why) = crate::provider::names::refusal(service, &[]) {
+                    return Err(Error::Unreadable(why));
+                }
+                Ok(HashMap::from([
+                    ("username", user.as_str()),
+                    (SERVICE, service),
+                ]))
+            }
+        }
+    }
+
+    fn label(&self, service: &str) -> String {
+        match &self.items {
+            Items::Parks => LABEL.to_owned(),
+            Items::GoKeyring { user } => format!("Password for '{user}' on '{service}'"),
+        }
+    }
+
+    fn content_type(&self) -> &'static str {
+        match self.items {
+            Items::Parks => CONTENT_TYPE,
+            Items::GoKeyring { .. } => "text/plain; charset=utf8",
         }
     }
 
@@ -140,14 +195,14 @@ pub(super) fn keyring(ctx: &Context) -> Keyring {
     }
 }
 
-fn attributes(service: &str) -> HashMap<&str, &str> {
-    HashMap::from([SCHEMA, (SERVICE, service)])
-}
-
-// Two items of one park are none Pitboard wrote: a write replaces the one there.
-fn secret_of(collection: &Collection<'_>, service: &str) -> Result<Option<String>, Error> {
+// Two items of one name are none Pitboard or go-keyring wrote: a write replaces the one there.
+fn secret_of(
+    collection: &Collection<'_>,
+    attributes: HashMap<&str, &str>,
+    service: &str,
+) -> Result<Option<String>, Error> {
     let items = collection
-        .search_items(attributes(service))
+        .search_items(attributes)
         .map_err(said(Error::Unreadable))?;
     match items.as_slice() {
         [] => Ok(None),
@@ -189,33 +244,37 @@ impl RawStore for Vault {
     }
 
     fn contains(&self, service: &str) -> Result<bool, Error> {
+        let attributes = self.attributes(service)?;
         self.open(Error::Unreadable, |collection| {
             let items = collection
-                .search_items(attributes(service))
+                .search_items(attributes)
                 .map_err(said(Error::Unreadable))?;
             Ok(!items.is_empty())
         })
     }
 
     fn read(&self, service: &str) -> Result<Option<String>, Error> {
+        let attributes = self.attributes(service)?;
         self.open(Error::Unreadable, |collection| {
-            secret_of(collection, service)
+            secret_of(collection, attributes, service)
         })
     }
 
     // `replace` has the provider replace the item these attributes name.
     fn write(&self, _: Permit, service: &str, contents: &str) -> Result<(), Error> {
+        let attributes = self.attributes(service)?;
+        let label = self.label(service);
         let back = self.open(Error::Write, |collection| {
             collection
                 .create_item(
-                    LABEL,
-                    attributes(service),
+                    &label,
+                    attributes.clone(),
                     contents.as_bytes(),
                     true,
-                    CONTENT_TYPE,
+                    self.content_type(),
                 )
                 .map_err(said(Error::Write))?;
-            secret_of(collection, service)
+            secret_of(collection, attributes, service)
         })?;
         match back {
             Some(back) if back == contents => Ok(()),
@@ -226,9 +285,10 @@ impl RawStore for Vault {
     }
 
     fn delete(&self, _: Permit, service: &str) -> Result<(), Error> {
+        let attributes = self.attributes(service)?;
         self.open(Error::Write, |collection| {
             let items = collection
-                .search_items(attributes(service))
+                .search_items(attributes)
                 .map_err(said(Error::Write))?;
             items
                 .iter()
@@ -237,8 +297,12 @@ impl RawStore for Vault {
         })
     }
 
-    /// Every park of Pitboard's schema in the collection, whichever home wrote it.
+    /// Every park of Pitboard's schema in the collection, whichever home wrote it. Another
+    /// program's items are none of Pitboard's to list.
     fn list(&self) -> Result<Option<Vec<String>>, Error> {
+        if let Items::GoKeyring { .. } = self.items {
+            return Ok(None);
+        }
         self.open(Error::Unreadable, |collection| {
             let items = collection
                 .search_items(HashMap::from([SCHEMA]))
@@ -348,6 +412,52 @@ mod tests {
         vault
             .delete(permit, &park)
             .expect("a park already gone is deleted");
+    }
+
+    // As go-keyring writes Antigravity's: its two attributes, its label, plain text; and never a
+    // name a real login may be kept under.
+    #[test]
+    fn a_go_keyring_item_round_trips_as_go_keyring_keeps_one() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let service = started(scratch.path());
+        let ctx = home(scratch.path(), "home", &service);
+        let (item, permit) = (Vault::go_keyring(&ctx, "antigravity"), Permit::for_a_test());
+        let name = "pitboard-citest-go-keyring";
+        assert_eq!(item.read(name).expect("read"), None);
+        item.write(permit, name, LOGIN).expect("written");
+        item.write(permit, name, AGAIN).expect("written over");
+        // Some versions of gnome-keyring file an item with no schema under the generic one, as
+        // they do go-keyring's; others give it none.
+        let items: Vec<Held> = service
+            .items()
+            .into_iter()
+            .map(|mut held| {
+                if let Some(schema) = held.attributes.remove("xdg:schema")
+                    && schema != "org.freedesktop.Secret.Generic"
+                {
+                    held.attributes.insert("xdg:schema".into(), schema);
+                }
+                held
+            })
+            .collect();
+        assert_eq!(
+            items,
+            vec![Held {
+                label: format!("Password for 'antigravity' on '{name}'"),
+                attributes: BTreeMap::from([
+                    ("service".into(), name.into()),
+                    ("username".into(), "antigravity".into()),
+                ]),
+                secret: AGAIN.into(),
+            }]
+        );
+        assert_eq!(item.list().expect("listed"), None);
+        item.delete(permit, name).expect("deleted");
+        assert!(service.items().is_empty());
+        assert!(
+            item.read("gemini").is_err(),
+            "a live login's name is refused"
+        );
     }
 
     // As the login keychain on macOS: every home of the session parks in the one collection.

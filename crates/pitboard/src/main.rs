@@ -50,12 +50,13 @@ struct Cli {
 // Pitboard switches Claude Desktop on macOS alone, so no other system's help names it.
 const ABOUT: &str = match pitboard_core::host::OS {
     Os::MacOs => {
-        "Switch Claude Code, Codex and Claude Desktop between your own accounts without signing \
-         out, and see what each Claude Code and Codex account has left"
+        "Switch Claude Code, Codex, Antigravity and Claude Desktop between your own accounts \
+         without signing out, and see what each Claude Code, Codex and Antigravity account has \
+         left"
     }
     Os::Linux | Os::Windows => {
-        "Switch Claude Code and Codex between your own accounts without signing out, and see \
-         what each account has left"
+        "Switch Claude Code, Codex and Antigravity between your own accounts without signing out, \
+         and see what each account has left"
     }
 };
 
@@ -83,20 +84,22 @@ fn examples() -> String {
 const LABEL_TO_ENROLL: &str = match pitboard_core::host::OS {
     Os::MacOs => {
         "A short name for this account, such as `personal` or `work`. `codex/work` names a Codex \
-         account, `desktop/work` a Claude Desktop one; a bare name means Claude Code"
+         account, `agy/work` an Antigravity one, `desktop/work` a Claude Desktop one; a bare \
+         name means Claude Code"
     }
     Os::Linux | Os::Windows => {
         "A short name for this account, such as `personal` or `work`. `codex/work` names a Codex \
-         account; a bare name means Claude Code"
+         account, `agy/work` an Antigravity one; a bare name means Claude Code"
     }
 };
 
 const LABEL_TO_USE: &str = match pitboard_core::host::OS {
     Os::MacOs => {
-        "The label the account was enrolled under, such as `work`, `codex/work` or `desktop/work`"
+        "The label the account was enrolled under, such as `work`, `codex/work`, `agy/work` or \
+         `desktop/work`"
     }
     Os::Linux | Os::Windows => {
-        "The label the account was enrolled under, such as `work` or `codex/work`"
+        "The label the account was enrolled under, such as `work`, `codex/work` or `agy/work`"
     }
 };
 
@@ -124,7 +127,8 @@ const VAULT: &str = match pitboard_core::host::OS {
 
 #[derive(Subcommand)]
 enum Command {
-    /// What is signed in, and how much each Claude Code and Codex account has left (the default)
+    /// What is signed in, and how much each Claude Code, Codex and Antigravity account has left
+    /// (the default)
     Status {
         /// Answer from what was last measured, without asking anyone
         #[arg(long)]
@@ -149,6 +153,10 @@ enum Command {
         /// Sign in to another account first, through the tool's own sign-in
         #[arg(long)]
         sign_in: bool,
+        /// Do not ask about Google's terms before a first Antigravity account; needed without a
+        /// terminal or with `--json`
+        #[arg(short = 'y', long)]
+        yes: bool,
     },
     /// Change the label an account is enrolled under
     Rename {
@@ -1273,6 +1281,28 @@ impl Confirm {
     }
 }
 
+/// Whether enrolling `label` goes on: asked first, and kept, where its tool's maker restricts
+/// using its login with other software and no account of it is enrolled yet.
+fn terms_read(pitboard: &Pitboard, label: &str, confirm: Confirm) -> Result<bool, Error> {
+    let Ok(chosen) = pitboard_core::label::choose(label) else {
+        return Ok(true);
+    };
+    let tool = chosen.provider;
+    let Some(question) = pitboard_core::words::terms_question(tool) else {
+        return Ok(true);
+    };
+    if !pitboard.terms_due(tool) {
+        return Ok(true);
+    }
+    if !confirm.ask("enroll", &question)? {
+        return Ok(false);
+    }
+    pitboard
+        .terms_read(tool)
+        .map(|_| true)
+        .map_err(|failed| failed.error)
+}
+
 fn terminal() -> bool {
     std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
 }
@@ -1416,10 +1446,16 @@ fn main() -> ExitCode {
         Command::Watch { share, .. } => watch::once(&pitboard, share.policy()),
         Command::Enroll {
             label,
-            sign_in: true,
-        } => enroll_signing_in(&pitboard, &label),
-        Command::Enroll { label, .. } => {
-            enrolled(&pitboard, &label, pitboard.enroll_current(&label))
+            sign_in,
+            yes,
+        } => {
+            let confirm = Confirm::of(&pitboard, yes, cli.json, terminal());
+            match terms_read(&pitboard, &label, confirm) {
+                Ok(true) if sign_in => enroll_signing_in(&pitboard, &label),
+                Ok(true) => enrolled(&pitboard, &label, pitboard.enroll_current(&label)),
+                Ok(false) => return ExitCode::SUCCESS,
+                Err(refused) => Report::failed(Some("enroll"), refused),
+            }
         }
         Command::Use { label, yes } => {
             let confirm = Confirm::of(&pitboard, yes, cli.json, terminal());
@@ -2565,20 +2601,21 @@ mod tests {
             Os::MacOs => {
                 assert!(
                     enroll.contains(
-                        "`codex/work` names a Codex account, `desktop/work` a Claude Desktop \
-                         one; a bare name means Claude Code"
+                        "`codex/work` names a Codex account, `agy/work` an Antigravity one, \
+                         `desktop/work` a Claude Desktop one; a bare name means Claude Code"
                     ),
                     "{enroll}"
                 );
                 assert!(help(Some("use")).contains("`desktop/work`"));
                 assert!(help(None).contains(
-                    "Switch Claude Code, Codex and Claude Desktop between your own accounts \
-                     without signing out, and see what each Claude Code and Codex account has \
-                     left"
+                    "Switch Claude Code, Codex, Antigravity and Claude Desktop between your own \
+                     accounts without signing out, and see what each Claude Code, Codex and \
+                     Antigravity account has left"
                 ));
                 assert!(
-                    help(Some("status"))
-                        .contains("how much each Claude Code and Codex account has left")
+                    help(Some("status")).contains(
+                        "how much each Claude Code, Codex and Antigravity account has left"
+                    )
                 );
                 assert!(help(Some("stow")).contains("in a file behind the keychain"));
             }
@@ -2589,14 +2626,15 @@ mod tests {
                 }
                 assert!(
                     enroll.contains(
-                        "`codex/work` names a Codex account; a bare name means Claude Code"
+                        "`codex/work` names a Codex account, `agy/work` an Antigravity one; a \
+                         bare name means Claude Code"
                     ),
                     "{enroll}"
                 );
-                assert!(help(Some("use")).contains("such as `work` or `codex/work`"));
+                assert!(help(Some("use")).contains("such as `work`, `codex/work` or `agy/work`"));
                 assert!(help(None).contains(
-                    "Switch Claude Code and Codex between your own accounts without signing out, \
-                     and see what each account has left"
+                    "Switch Claude Code, Codex and Antigravity between your own accounts without \
+                     signing out, and see what each account has left"
                 ));
             }
         }

@@ -1,7 +1,7 @@
 # Not measured
 
-What nobody has measured about Claude Code, Codex, Claude Desktop, watching Pitboard's
-directory, the Linux app, its checks and its packages, and what Pitboard does where it cannot
+What nobody has measured about Claude Code, Codex, Claude Desktop, Antigravity, watching
+Pitboard's directory, the Linux app, its checks and its packages, and what Pitboard does where it cannot
 know. What was read or measured is in each tool's register,
 `crates/pitboard-core/src/provider/<tool>/assumptions.rs`, and in
 [The app model](app-model.md#watching-pitboards-directory).
@@ -40,7 +40,7 @@ not measured, and the register cannot hold them, since every fact in it is read 
   open session after a switch. Pitboard moves the login alone.
 - Whether a renewal's answer names `refresh_token_expires_in`, and so moves the end of a parked
   login (`refresh_token_end`). Pitboard keeps the date a login has until an answer names one,
-  as Claude Code does, and asks for a sign-in within 3 days of it.
+  as Claude Code does, and asks for a sign-in within 7 days of it.
 - The 33 seconds on macOS on a build after 2.1.278: `credential_cache` was measured there with
   2.1.278 alone. On Linux 2.1.314 opens its login file again at the next request once it
   changed ([The Linux session machines](linux-session.md#claude-code-and-codex)). Pitboard gives
@@ -57,6 +57,33 @@ not measured, and the register cannot hold them, since every fact in it is read 
 - Whether the ChatGPT app's WSL mode hands its Linux codex the Windows Codex home. So doctor
   on Windows says a switch changes the login of a Codex in WSL that uses that home, of no
   distribution in particular.
+
+## Antigravity
+
+Pitboard lists Antigravity on what agy 1.5.19, the App 2.36.0 and the IDE 2.8.0 say read as
+bytes, in its register; none of them was run. These need a running Antigravity and a Google
+account, so they are measured on the session machines with throwaway accounts, as
+[the Antigravity session](antigravity-session.md) sets out.
+
+- Whether `AGY_CLI_CDE_AUTH_ACTION=login` in a private home, with
+  `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, leaves the login in `.gemini/jetski-standalone-oauth-token`
+  there and nothing in a keyring, as `agy_sign_in` reads it, and what it prints on Windows,
+  whose build has no `/dev/tty`.
+- What `window` and `name` Google gives each bucket `agy -p "/usage"` prints, which Pitboard
+  reads as a five-hour or a weekly limit only where the window says so, and whether the run
+  reaches the plugins' keychain item `antigravity.plugins`, which force-file does not cover.
+- Whether Google ever sends a new refresh token when agy renews a login. agy keeps the one it
+  has unless Google does, so a parked login renewed by a run is kept as agy left it.
+- Whether `/logout` revokes the refresh token at Google. Until it is known, a park is the only
+  copy of an account's login (`ParkSemantics::MoveOnly`).
+- What the App and the IDE do with a login switched while they were closed: whether the IDE
+  reads its copy in `state.vscdb` (`antigravityUnifiedStateSync.oauthToken`) or agy's on
+  opening, and whether it writes the old one back. Pitboard neither reads nor writes that copy.
+- The names the App's and the IDE's programs run as on Windows and Linux, which
+  `agy::holders` counts broadly in the meantime, and where the opt-in remote-control daemon
+  keeps its own copy of the login.
+- Whether a keychain write of a login past `security`'s 4032-byte stdin ceiling is the usual
+  case on macOS, where Pitboard then keeps it in agy's files as agy does.
 
 ## Claude Desktop
 

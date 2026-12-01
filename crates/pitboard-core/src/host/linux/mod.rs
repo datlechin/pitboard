@@ -79,6 +79,10 @@ impl Host for Linux {
         None
     }
 
+    fn go_keyring(&self, ctx: &Context, user: &str) -> Option<Box<dyn RawStore>> {
+        Some(Box::new(secret_service::Vault::go_keyring(ctx, user)))
+    }
+
     fn file(&self, path: PathBuf) -> Box<dyn RawStore> {
         Box::new(PlainFile::at(path))
     }
@@ -112,7 +116,7 @@ impl Host for Linux {
 
     // Nothing asks: Claude Desktop's data folder is refused here first.
     fn listing(&self) -> Result<Vec<Listed>, String> {
-        Err("this system's process list is not read for Claude Desktop".into())
+        procfs::listing()
     }
 
     // By `comm`, the name a script runs as, where `/proc/<pid>/exe` is its interpreter.

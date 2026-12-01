@@ -638,6 +638,7 @@ mod tests {
             confirm: "Sign In…".into(),
             missing: None,
             steps: Vec::new(),
+            terms: None,
         }
     }
 
