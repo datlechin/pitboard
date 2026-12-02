@@ -168,6 +168,7 @@ pub(crate) fn account(label: Option<&str>) -> AccountMade {
         read_at: 0,
         parked: None,
         explanation: None,
+        banked_resets: None,
     }
 }
 
@@ -184,6 +185,7 @@ pub(crate) struct AccountMade {
     read_at: i64,
     parked: Option<Parked>,
     explanation: Option<String>,
+    banked_resets: Option<u32>,
 }
 
 impl AccountMade {
@@ -218,6 +220,14 @@ impl AccountMade {
 
     pub(crate) fn limits(self, windows: Vec<Window>) -> AccountMade {
         AccountMade { windows, ..self }
+    }
+
+    /// Holding `count` banked resets, as its service said.
+    pub(crate) fn banked(self, count: u32) -> AccountMade {
+        AccountMade {
+            banked_resets: Some(count),
+            ..self
+        }
     }
 
     /// With its numbers read at `at`.
@@ -280,6 +290,7 @@ impl AccountMade {
                 windows: self.windows,
                 lists_every_limit: self.provider == ProviderId::Claude,
                 source: pitboard_core::usage::Source::Remembered,
+                banked_resets: self.banked_resets,
             }),
             stale: None,
             stale_explanation: self.explanation,

@@ -181,6 +181,7 @@ fn answered(stdout: &str, exit: Option<i32>, now: i64) -> Result<Snapshot, Provi
         answered_at: Some(now),
         lists_every_limit: true,
         source: Source::Live,
+        banked_resets: None,
     })
 }
 

@@ -33,6 +33,7 @@ expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
           "usage": {
             "source": "live",
             "observed_at": "[time]",
+            "banked_resets": null,
             "windows": [
               {
                 "kind": "session",
@@ -80,6 +81,7 @@ expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
           "usage": {
             "source": "live",
             "observed_at": "[time]",
+            "banked_resets": null,
             "windows": [
               {
                 "kind": "session",
@@ -122,6 +124,7 @@ expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
           "usage": {
             "source": "live",
             "observed_at": "[time]",
+            "banked_resets": null,
             "windows": [
               {
                 "kind": "session",

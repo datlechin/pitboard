@@ -691,33 +691,42 @@ pub(crate) fn due_sign_ins(accounts: &[Account]) -> Vec<&Account> {
 
 // The line under an account in the menu: its limits, or what stands in their way.
 pub(crate) fn summary(seen: &Seen, account: &Account) -> String {
-    in_place_of_limits(seen, account).unwrap_or_else(|| {
-        if !seen.state.preferences.show_pace || reached_limit(seen, account) {
-            return limits_said(seen, account);
-        }
-        let Some(usage) = &account.usage else {
-            return limits_said(seen, account);
-        };
-        let at = usage.observed_at.unwrap_or(seen.now);
-        let limits: Vec<_> = usage
-            .windows
-            .iter()
-            .map(|limit| {
-                let short = words::limit_short(&said::limit_name(limit), limit.scope.as_deref());
-                let figure = words::used(&said::figure(limit.percent));
-                let figure = match limit.pace(at, seen.now) {
-                    Some(pace) => words::with_pace(&figure, &said::pace_column(&pace)),
-                    None => figure,
-                };
-                (short, figure)
-            })
-            .collect();
-        let summary = words::paced_limits_line(seen.front, &limits);
-        match runs_out(seen, account) {
-            Some(forecast) => words::with_forecast(&summary, &forecast),
-            None => summary,
-        }
-    })
+    if let Some(instead) = in_place_of_limits(seen, account) {
+        return instead;
+    }
+    let limits = limits_summary(seen, account);
+    match (account.usage.as_ref()).and_then(|usage| usage.banked_resets) {
+        Some(count) if count > 0 => words::with_banked_resets(&limits, count),
+        _ => limits,
+    }
+}
+
+fn limits_summary(seen: &Seen, account: &Account) -> String {
+    if !seen.state.preferences.show_pace || reached_limit(seen, account) {
+        return limits_said(seen, account);
+    }
+    let Some(usage) = &account.usage else {
+        return limits_said(seen, account);
+    };
+    let at = usage.observed_at.unwrap_or(seen.now);
+    let limits: Vec<_> = usage
+        .windows
+        .iter()
+        .map(|limit| {
+            let short = words::limit_short(&said::limit_name(limit), limit.scope.as_deref());
+            let figure = words::used(&said::figure(limit.percent));
+            let figure = match limit.pace(at, seen.now) {
+                Some(pace) => words::with_pace(&figure, &said::pace_column(&pace)),
+                None => figure,
+            };
+            (short, figure)
+        })
+        .collect();
+    let summary = words::paced_limits_line(seen.front, &limits);
+    match runs_out(seen, account) {
+        Some(forecast) => words::with_forecast(&summary, &forecast),
+        None => summary,
+    }
 }
 
 fn reached_limit(seen: &Seen, account: &Account) -> bool {
@@ -1388,6 +1397,61 @@ mod tests {
             .into_iter()
             .flat_map(|section| section.accounts)
             .collect()
+    }
+
+    /// The banked resets an account holds end the line under it, where there are some, and
+    /// most of all where a limit is reached, since spending one is what lifts it.
+    #[test]
+    fn the_banked_resets_an_account_holds_end_the_line_under_it() {
+        let codex_account = |label: &str, percent: f64, banked: Option<u32>| {
+            let made = account(Some(label))
+                .of(ProviderId::Codex)
+                .read_at(NOW)
+                .limits(vec![
+                    window("five_hour", percent)
+                        .length(18_000)
+                        .resets(Some(NOW + HOUR)),
+                ]);
+            match banked {
+                Some(count) => made.banked(count).build(),
+                None => made.build(),
+            }
+        };
+        let state = read(
+            status(
+                vec![
+                    codex_account("work", 40.0, Some(2)),
+                    codex_account("home", 100.0, Some(1)),
+                    codex_account("spare", 40.0, Some(0)),
+                    codex_account("old", 40.0, None),
+                ],
+                Vec::new(),
+            ),
+            vec![ProviderId::Codex],
+        );
+        let rows: Vec<AccountItem> = present_on(Front::MacMenuBar, &state, NOW, &Utc)
+            .sections
+            .into_iter()
+            .flat_map(|section| section.accounts)
+            .collect();
+        let line = |label: &str| {
+            rows.iter()
+                .find(|row| row.qualified.as_deref() == Some(&format!("codex/{label}")))
+                .map(|row| row.summary.clone())
+                .unwrap()
+        };
+        assert!(
+            line("work").ends_with(". 2 banked resets"),
+            "{}",
+            line("work")
+        );
+        assert!(
+            line("home").ends_with(". 1 banked reset"),
+            "{}",
+            line("home")
+        );
+        assert!(!line("spare").contains("banked"), "{}", line("spare"));
+        assert!(!line("old").contains("banked"), "{}", line("old"));
     }
 
     #[test]

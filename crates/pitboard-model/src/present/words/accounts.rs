@@ -366,6 +366,10 @@ pub(crate) fn with_forecast(summary: &str, forecast: &str) -> String {
     format!("{summary}. {forecast}")
 }
 
+pub(crate) fn with_banked_resets(summary: &str, count: u32) -> String {
+    format!("{summary}. {}", pitboard_core::words::banked_resets(count))
+}
+
 pub(crate) fn pace_forecast(limit: &str, seconds: i64) -> String {
     super::typeset(&capitalised(&pitboard_core::words::runs_out(
         limit, seconds,

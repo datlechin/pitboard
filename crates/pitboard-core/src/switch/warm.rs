@@ -701,6 +701,7 @@ mod tests {
                 answered_at: Some(NOW - 60),
                 lists_every_limit: true,
                 source: Source::Live,
+                banked_resets: None,
             }
         }
 

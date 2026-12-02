@@ -318,6 +318,7 @@ mod tests {
                     length_seconds: None,
                 })
                 .collect(),
+            banked_resets: None,
         }
     }
 

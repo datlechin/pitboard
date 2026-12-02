@@ -524,6 +524,7 @@ impl Stage {
             answered_at: Some(self.now),
             lists_every_limit: person.tool == ProviderId::Claude,
             source: usage::Source::Live,
+            banked_resets: None,
         }
     }
 

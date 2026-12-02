@@ -438,7 +438,9 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                and `chatgpt-account-id` answers with `plan_type` and a `rate_limit` holding \
                `primary_window` and `secondary_window`, each `{used_percent, \
                limit_window_seconds, reset_after_seconds, reset_at}` and either of them \
-               null. No model request and no quota spent",
+               null, and `rate_limit_reset_credits.available_count`, the banked resets the \
+               account holds, a whole number and 0 where it holds none. No model request and \
+               no quota spent",
         read_from: "a live response from this endpoint, not from a description of it: a \
                     parser written from the source had the windows one level up, the length \
                     in minutes and the reset under another name, and returned nothing while \
@@ -446,10 +448,14 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                     2026-11-15, BearerAuthProvider and the backend client's headers_with name \
                     the header `CHATGPT_ACCOUNT_ID_HEADER`, `chatgpt-account-id`, which an \
                     HTTP header name is sent as whatever its spelling, and the answer's models \
-                    in codex-backend-openapi-models are the same as at 0.164.0",
+                    in codex-backend-openapi-models are the same as at 0.164.0. \
+                    `rate_limit_reset_credits` with `available_count` and \
+                    `applicable_available_count`, both whole numbers, measured from a live \
+                    answer on 2026-12-02, where both were 0; the build of 0.173.0 for macOS \
+                    on Apple silicon holds `rate_limit_reset_credits` and `available_count`",
         verified_against: "0.169.0",
-        depends: "provider::codex::api::usage, and every limit Pitboard shows for a Codex \
-                  account",
+        depends: "provider::codex::api::usage, and every limit and banked reset Pitboard \
+                  shows for a Codex account",
         probe: &[
             "wham/usage",
             "chatgpt-account-id",

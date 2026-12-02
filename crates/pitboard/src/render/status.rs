@@ -275,6 +275,18 @@ pub(crate) fn human(report: &Report) -> String {
                     paint(BAD, words::runs_out(&name, in_seconds))
                 ));
             }
+            if let Some(count) = row
+                .usage
+                .as_ref()
+                .and_then(|u| u.banked_resets)
+                .filter(|count| *count > 0)
+            {
+                block.push_str(&format!(
+                    "    {}  {}\n",
+                    pad("", name_width),
+                    paint(DIM, words::banked_resets(count))
+                ));
+            }
             let note = row.usage.as_ref().and_then(|u| provenance(u, now));
             let line = match (note, why) {
                 (Some(note), Some(why)) => {
@@ -376,6 +388,8 @@ pub(crate) fn json(report: &Report) -> Value {
             "usage": r.usage.as_ref().map(|u| json!({
                 "source": u.source,
                 "observed_at": u.observed_at,
+                // As its service said it, none included; null where it says nothing of them.
+                "banked_resets": u.banked_resets,
                 "windows": u
                     .windows
                     .iter()
@@ -426,6 +440,7 @@ mod tests {
             answered_at: Some(NOW - 7_200),
             lists_every_limit: true,
             source,
+            banked_resets: None,
         }
     }
 
@@ -856,6 +871,53 @@ mod tests {
             1,
             "one heading per tool: {text}"
         );
+    }
+
+    /// Banked resets are said under the limits they would reset, and only where there are
+    /// some to spend, so an account without any reads as it always did. `--json` gives the
+    /// count as its service said it, none included.
+    #[test]
+    fn the_banked_resets_an_account_holds_are_said_under_its_limits() {
+        let holding = |label: &str, count: Option<u32>| {
+            let mut account = codex(Some(label), label == "work");
+            account.usage = Some(Snapshot {
+                banked_resets: count,
+                ..reading(100.0, Source::Live)
+            });
+            account
+        };
+        let accounts = || {
+            vec![
+                holding("work", Some(2)),
+                holding("home", Some(1)),
+                holding("spare", Some(0)),
+                holding("old", None),
+            ]
+        };
+        let text = plain(&human(&report(accounts())));
+        let under = |label: &str| {
+            let lines: Vec<&str> = text.lines().collect();
+            let at = lines
+                .iter()
+                .position(|l| l.contains(&format!("{label}@")))
+                .unwrap();
+            lines[at + 1..]
+                .iter()
+                .take_while(|l| l.starts_with("    "))
+                .copied()
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+        assert!(under("work").contains("2 banked resets"), "{text}");
+        assert!(under("home").contains("1 banked reset"), "{text}");
+        assert!(!under("home").contains("1 banked resets"), "{text}");
+        assert!(!under("spare").contains("banked"), "{text}");
+        assert!(!under("old").contains("banked"), "{text}");
+
+        let value = json(&report(accounts()));
+        assert_eq!(value["accounts"][0]["usage"]["banked_resets"], 2);
+        assert_eq!(value["accounts"][2]["usage"]["banked_resets"], 0);
+        assert!(value["accounts"][3]["usage"]["banked_resets"].is_null());
     }
 
     /// A login nobody could read says so, in its tool's words, and offers nothing to type

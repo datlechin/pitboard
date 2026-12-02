@@ -55,6 +55,7 @@ fn login(m: &Rig, who: &str, refresh: &str) -> Value {
                     answered_at: Some(NOW),
                     lists_every_limit: false,
                     source: crate::usage::Source::Live,
+                    banked_resets: None,
                 },
             );
             codex_login(who, refresh)

@@ -282,6 +282,7 @@ mod tests {
             answered_at: Some(m.ctx.now()),
             lists_every_limit: true,
             source: Source::Live,
+            banked_resets: None,
         }
     }
 
