@@ -342,3 +342,39 @@ fn a_codex_answer_gives_a_models_limits_and_nothing_of_another_account() {
     assert!(another["usage"].is_null(), "{another}");
     assert_eq!(another["stale"], "answer_not_understood");
 }
+
+/// A banked reset is spent only once asked for with `--yes`, and the account's limits and what
+/// it holds after are said as OpenAI says them.
+#[test]
+fn a_banked_reset_is_spent_only_with_yes() {
+    let mut env = two_codex_accounts("codex-spend-reset");
+    let spend = env.codex_spends(
+        &serde_json::json!({"code": "reset", "credit": {}, "windows_reset": 2}),
+        1,
+    );
+
+    let (out, _, code) = env.run(&["--json", "spend-reset", "codex/personal"]);
+    assert_eq!(code, 2, "{out}");
+    assert_eq!(envelope(&out)["error"]["code"], "confirmation_needed");
+
+    let (out, err, code) = env.run(&["--json", "spend-reset", "codex/personal", "--yes"]);
+    assert_eq!(code, 0, "{err}");
+    let data = &envelope(&out)["data"];
+    assert_eq!(data["label"], "codex/personal");
+    assert_eq!(data["limits"], 2);
+    spend.assert();
+}
+
+/// An account holding none spends nothing, and says so in its own code.
+#[test]
+fn an_account_holding_no_banked_reset_is_refused() {
+    let mut env = two_codex_accounts("codex-spend-none");
+    let _spend = env.codex_spends(
+        &serde_json::json!({"code": "no_credit", "credit": null, "windows_reset": 0}),
+        1,
+    );
+
+    let (out, _, code) = env.run(&["--json", "spend-reset", "codex/work", "--yes"]);
+    assert_eq!(code, 1, "{out}");
+    assert_eq!(envelope(&out)["error"]["code"], "banked_reset_none_held");
+}

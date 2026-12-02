@@ -283,6 +283,32 @@ pub enum Error {
     WarmUpInProgress,
 
     #[error(
+        "`{label}` is a {} account, and only a Codex account holds banked resets Pitboard can \
+         spend.",
+        tool.name()
+    )]
+    BankedResetUnsupported { tool: ProviderId, label: String },
+
+    #[error("`{label}` holds no banked reset, so none was spent.")]
+    BankedResetNoneHeld { label: String },
+
+    #[error(
+        "none of `{label}`'s limits has anything to reset, so no banked reset was spent. Spend \
+         one once a limit is in use."
+    )]
+    BankedResetNothingToReset { label: String },
+
+    #[error(
+        "a banked reset of `{label}` may not have been spent ({detail}). Run `pitboard status` \
+         to see how many it holds before you try again."
+    )]
+    BankedResetFailed {
+        label: String,
+        cause: Option<Cause>,
+        detail: String,
+    },
+
+    #[error(
         "{path} has an account for `{tool}`, a tool this Pitboard does not know, so it was \
          written by a newer one. Update this Pitboard the way you installed it. The app, and \
          the command line inside it, update with the app's Check for Updates."
@@ -1015,10 +1041,7 @@ pub enum Error {
     Usage(String),
 
     /// A command that deletes something was run with nobody to ask, without `--yes`.
-    #[error(
-        "`pitboard {command}` asks before it deletes anything, and can ask only in a terminal \
-         without `--json`. Nothing was changed. Run it in a terminal, or add `--yes`."
-    )]
+    #[error("{}", confirmation_needed(command))]
     ConfirmationNeeded { command: &'static str },
 
     #[error(transparent)]
@@ -1078,6 +1101,10 @@ impl Error {
             WarmUpNotDue { code, .. } => code,
             WarmUpHalted { halt } => halt.code(),
             WarmUpInProgress => "warm_up_in_progress",
+            BankedResetUnsupported { .. } => "banked_reset_unsupported",
+            BankedResetNoneHeld { .. } => "banked_reset_none_held",
+            BankedResetNothingToReset { .. } => "banked_reset_nothing_to_reset",
+            BankedResetFailed { .. } => "banked_reset_failed",
             StateNamesUnknownTool { .. } => "state_names_unknown_tool",
             StateWrongMachine { .. } => "state_wrong_machine",
             StateWriteFailed { .. } => "state_write_failed",
@@ -1190,7 +1217,7 @@ impl Error {
             IdentityUnverifiable { cause, .. } | LeftLoginUnidentified { cause, .. } => {
                 Some(*cause)
             }
-            RenewalFailed { cause, .. } => *cause,
+            RenewalFailed { cause, .. } | BankedResetFailed { cause, .. } => *cause,
             SessionExpired { refused: true, .. } | LiveLoginRefused { .. } => {
                 Some(Cause::LoginRefused)
             }
@@ -1873,6 +1900,17 @@ fn left_signed_out(from: Option<&str>, to: &str, detail: &str) -> String {
              still parked. Run `pitboard use {to}` again."
         ),
     }
+}
+
+fn confirmation_needed(command: &str) -> String {
+    let asks = match command {
+        "spend-reset" => "spends a banked reset",
+        _ => "deletes anything",
+    };
+    format!(
+        "`pitboard {command}` asks before it {asks}, and can ask only in a terminal without \
+         `--json`. Nothing was changed. Run it in a terminal, or add `--yes`."
+    )
 }
 
 fn warm_up_unsupported(tool: ProviderId, label: &str) -> String {

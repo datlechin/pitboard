@@ -218,6 +218,42 @@ fn a_refused_forget_is_reported() {
     );
 }
 
+/// Spending a banked reset names the Codex account it was asked for, reads the accounts after
+/// it, and says what refused it in an alert titled for it.
+#[test]
+fn a_banked_reset_is_spent_for_its_account_and_a_refusal_is_said() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(Vec::new())));
+    model.send(Intent::SpendReset {
+        account: AccountKey::from(Key::new(ProviderId::Codex, "work")),
+    });
+    model.run(&mut machine);
+    assert_eq!(machine.spent_reset, ["codex/work"]);
+    assert_eq!(model.state.presented, None);
+
+    machine.spending_reset = Err(refusal(
+        "banked_reset_none_held",
+        "OpenAI says `codex/work` holds no banked reset.",
+        Vec::new(),
+    ));
+    model.send(Intent::SpendReset {
+        account: AccountKey::from(Key::new(ProviderId::Codex, "work")),
+    });
+    model.run(&mut machine);
+    let refused = model.state.presented.clone().expect("said");
+    assert_eq!(
+        refused.doing,
+        Doing::SpendReset {
+            account: Key::new(ProviderId::Codex, "work")
+        }
+    );
+    assert_eq!(refused.code.as_deref(), Some("banked_reset_none_held"));
+    assert_eq!(
+        words::could_not(&refused.doing),
+        "Couldn’t use a banked reset of work"
+    );
+}
+
 /// Two tools can each have a `work`. Every call names the one meant, with its tool, and the
 /// rows are told apart by their id rather than by a label they share.
 ///

@@ -327,6 +327,39 @@ Warmed up personal: its 5-hour period runs until 22:50.
 
 `warm now` prints `personal's 5-hour period runs already, until 22:50.` and changes nothing while the period runs.
 
+## `spend-reset`
+
+```text
+Usage: pitboard spend-reset [OPTIONS] <LABEL>
+```
+
+| Argument or option | Description |
+| --- | --- |
+| `<LABEL>` | The Codex account to spend one of |
+| `-y, --yes` | Do not ask first; needed without a terminal or with `--json` |
+
+`spend-reset` spends one of a Codex account's banked resets, which resets the account's limits now. `pitboard status` says how many each account holds. The account need not be in use: Pitboard spends it with the account's parked login, or with the login Codex holds for the account in use.
+
+Each spend is sent once, under a request ID of its own, and Pitboard asks OpenAI for the account's usage again after it, whatever OpenAI answered.
+
+At a terminal, without `--yes` or `--json`, `spend-reset` asks on standard error:
+
+```text
+Spend one of codex/work's banked resets? OpenAI resets its limits now, and a spent reset is not given back. [y/N]
+```
+
+Anywhere else it needs `--yes`, and refuses with `confirmation_needed` without it. [Banked resets](/reference/errors#banked-resets) lists what it refuses.
+
+```sh
+pitboard spend-reset codex/work --yes
+```
+
+```text
+Spent a banked reset of codex/work: 2 limits reset, 1 banked reset left.
+```
+
+With `--json`, `data` gives `label`, `limits`, the number of limits the reset reset, and `left`, the banked resets the account holds after, or `null` where OpenAI's usage did not say.
+
 ## `watch`
 
 ```text

@@ -1253,6 +1253,14 @@ impl AppCore {
         )
     }
 
+    pub(crate) fn spend_reset(&self, account: &Key) -> Result<(), PitboardError> {
+        changed(
+            self.front,
+            self.core().core.spend_banked_reset(&account.qualified()),
+            |_, _| (),
+        )
+    }
+
     /// Whether `tool`'s terms are still to be read before its first account is added. Asked
     /// again where nothing may be read here, so nothing is added past them unread.
     pub(crate) fn terms_due(&self, tool: ProviderId) -> bool {

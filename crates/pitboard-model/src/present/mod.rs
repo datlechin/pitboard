@@ -276,6 +276,8 @@ pub enum ActionKind {
     Add,
     Rename,
     WarmUpNow,
+    // spends one of a Codex account's banked resets
+    UseBankedReset,
     OpenWindow,
     Remove,
 }

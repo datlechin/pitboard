@@ -155,6 +155,24 @@ pub(crate) fn remove_account(front: Front) -> String {
 
 pub(crate) const REMOVE: &str = "Remove";
 
+pub(crate) fn use_banked_reset(front: Front) -> String {
+    titled(front, "Use Banked Reset…", "Use banked reset…")
+}
+
+pub(crate) const USE_RESET: &str = "Use Reset";
+
+pub(crate) fn use_banked_reset_title(name: &str) -> String {
+    format!("Use a banked reset of “{name}”?")
+}
+
+// What spending one does, and what it holds: "… It holds 2 banked resets."
+pub(crate) fn use_banked_reset_message(held: u32) -> String {
+    format!(
+        "OpenAI resets its limits now, and a reset used is not given back. It holds {}.",
+        pitboard_core::words::banked_resets(held)
+    )
+}
+
 pub(crate) fn remove_title(name: &str) -> String {
     format!("Remove “{name}”?")
 }

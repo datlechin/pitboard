@@ -524,6 +524,7 @@ pub(crate) fn change_verb(verb: &str) -> String {
         "stow" => "Clean up a leftover sign-in file".into(),
         "park" => "Sign out for a sign-in".into(),
         "warm-up" => "Warm-up".into(),
+        "spend-reset" => "Banked reset used".into(),
         "warm-on" => "Warm-up turned on".into(),
         "warm-off" => "Warm-up turned off".into(),
         "warm-range" => "Warm-up hours changed".into(),

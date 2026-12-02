@@ -1,5 +1,6 @@
 //! What Pitboard asks OpenAI about a Codex login: a renewal and its usage
-//! (`codex_renewal`, `codex_usage_endpoint`), neither of which costs quota.
+//! (`codex_renewal`, `codex_usage_endpoint`), neither of which costs quota, and the spending
+//! of a banked reset somebody asked for (`codex_banked_reset_spend`).
 
 use crate::api::{Refusal, agent, retry_after, server_time, test_base};
 use crate::context::Context;
@@ -65,6 +66,13 @@ fn usage_url(ctx: &Context) -> String {
     )
 }
 
+fn spend_url(ctx: &Context) -> String {
+    test_base(ctx).map_or_else(
+        || format!("{USAGE_BASE}/wham/rate-limit-reset-credits/consume"),
+        |base| format!("{base}/wham/rate-limit-reset-credits/consume"),
+    )
+}
+
 fn network(detail: String) -> ProviderError {
     ProviderError::Network {
         service: ProviderId::Codex.service(),
@@ -94,6 +102,19 @@ pub struct Fresh {
     pub at: Option<i64>,
 }
 
+/// What spending a banked reset came to, as OpenAI said it (`codex_banked_reset_spend`).
+#[cfg_attr(not(feature = "test-support"), allow(unreachable_pub))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Spend {
+    /// One was spent, and reset this many of the account's limits. Also what a request
+    /// already answered says, asked again under the same key.
+    Reset { limits: u32 },
+    /// None of the account's limits had anything to reset, so none was spent.
+    NothingToReset,
+    /// The account holds none.
+    NoneHeld,
+}
+
 /// What Pitboard asks OpenAI, as a seam, for the same reason Anthropic's is one: a loopback
 /// server proves the parsing, and cannot produce on demand the timeouts, 429s and refused
 /// refresh tokens the engine has to be right about.
@@ -114,6 +135,17 @@ pub(crate) trait OpenAi: Send + Sync + std::fmt::Debug {
         refresh_token: &str,
         authority: &Authority,
     ) -> Result<Fresh, ProviderError>;
+
+    // Spends one of the account's banked resets, under `key`, which makes asking again with
+    // it spend nothing more; it takes the Permit for that.
+    fn spend_reset(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        access_token: &str,
+        login: Login<'_>,
+        key: &str,
+    ) -> Result<Spend, ProviderError>;
 }
 
 /// OpenAI, over the network. What every real context uses.
@@ -139,6 +171,17 @@ impl OpenAi for Network {
         authority: &Authority,
     ) -> Result<Fresh, ProviderError> {
         ask_renew(ctx, permit, refresh_token, authority)
+    }
+
+    fn spend_reset(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        access_token: &str,
+        login: Login<'_>,
+        key: &str,
+    ) -> Result<Spend, ProviderError> {
+        ask_spend(ctx, permit, access_token, login, key)
     }
 }
 
@@ -167,6 +210,18 @@ pub(crate) fn usage(
     now: i64,
 ) -> Result<Snapshot, ProviderError> {
     ctx.openai().usage(ctx, access_token, login, now)
+}
+
+/// Spends one of the account's banked resets, through this context.
+pub(crate) fn spend_reset(
+    ctx: &Context,
+    permit: Permit,
+    access_token: &str,
+    login: Login<'_>,
+    key: &str,
+) -> Result<Spend, ProviderError> {
+    ctx.openai()
+        .spend_reset(ctx, permit, access_token, login, key)
 }
 
 fn ask_renew(
@@ -300,6 +355,63 @@ fn answered_for(
         ));
     }
     Ok(())
+}
+
+// A POST whose `redeem_request_id` is `key`, the request's idempotency key
+// (`codex_banked_reset_spend`).
+fn ask_spend(
+    ctx: &Context,
+    _: Permit,
+    access_token: &str,
+    login: Login<'_>,
+    key: &str,
+) -> Result<Spend, ProviderError> {
+    let body = serde_json::json!({ "redeem_request_id": key });
+    let mut response = agent(ctx)
+        .post(spend_url(ctx))
+        .header("Authorization", format!("Bearer {access_token}"))
+        .header("chatgpt-account-id", login.account_id)
+        .header("Content-Type", "application/json")
+        .send(body.to_string())
+        .map_err(|e| network(e.to_string()))?;
+    match response.status().as_u16() {
+        200 => {
+            let text = response
+                .body_mut()
+                .read_to_string()
+                .map_err(|e| network(e.to_string()))?;
+            let body: Value = serde_json::from_str(&text).map_err(|e| malformed(e.to_string()))?;
+            spent(&body)
+        }
+        401 | 403 => Err(ProviderError::Unauthorized),
+        429 => Err(ProviderError::RateLimited {
+            service: ProviderId::Codex.service(),
+            retry_after: retry_after(response.headers()),
+        }),
+        _ => Err(ProviderError::answered(
+            ProviderId::Codex.service(),
+            Refusal::of(&mut response),
+        )),
+    }
+}
+
+// Its `code`, as measured (`codex_banked_reset_spend`): any other is not taken for a spend.
+fn spent(body: &Value) -> Result<Spend, ProviderError> {
+    match body.get("code").and_then(Value::as_str) {
+        Some("reset" | "already_redeemed") => Ok(Spend::Reset {
+            limits: body
+                .get("windows_reset")
+                .and_then(Value::as_u64)
+                .and_then(|count| u32::try_from(count).ok())
+                .unwrap_or(0),
+        }),
+        Some("nothing_to_reset") => Ok(Spend::NothingToReset),
+        Some("no_credit") => Ok(Spend::NoneHeld),
+        other => Err(malformed(format!(
+            "its answer to spending a banked reset said {}",
+            other.unwrap_or("no code")
+        ))),
+    }
 }
 
 // The shape measured from a live answer (`codex_usage_endpoint`), and a model's own limits
@@ -519,6 +631,27 @@ mod tests {
             "rate_limit_reached_type": null,
             "rate_limit_reset_credits": {"available_count": 0, "applicable_available_count": 0}
         })
+    }
+
+    /// Spending one is read by its `code` alone: the answer measured from an account holding
+    /// none, and the codes Codex 0.173.0 names. Any other code is not taken for a spend.
+    #[test]
+    fn a_spend_is_read_by_its_code() {
+        let measured = serde_json::json!({"code": "no_credit", "credit": null, "windows_reset": 0});
+        assert_eq!(spent(&measured).ok(), Some(Spend::NoneHeld));
+        let reset = serde_json::json!({"code": "reset", "credit": {}, "windows_reset": 2});
+        assert_eq!(spent(&reset).ok(), Some(Spend::Reset { limits: 2 }));
+        let again = serde_json::json!({"code": "already_redeemed"});
+        assert_eq!(spent(&again).ok(), Some(Spend::Reset { limits: 0 }));
+        let nothing = serde_json::json!({"code": "nothing_to_reset", "windows_reset": 0});
+        assert_eq!(spent(&nothing).ok(), Some(Spend::NothingToReset));
+        for unknown in [
+            serde_json::json!({"code": "spent_somehow"}),
+            serde_json::json!({"windows_reset": 1}),
+            serde_json::json!([]),
+        ] {
+            assert!(spent(&unknown).is_err(), "{unknown}");
+        }
     }
 
     /// The banked resets an account holds are said beside its limits, none included, and an

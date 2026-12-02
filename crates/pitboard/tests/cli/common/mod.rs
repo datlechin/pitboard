@@ -916,6 +916,22 @@ impl Env {
         }));
     }
 
+    /// Make the fake OpenAI answer a spend of a banked reset with `answer`. The caller keeps
+    /// the mock alive and asserts how often it was asked.
+    pub(crate) fn codex_spends(
+        &mut self,
+        answer: &serde_json::Value,
+        times: usize,
+    ) -> mockito::Mock {
+        self.server
+            .mock("POST", "/wham/rate-limit-reset-credits/consume")
+            .match_body(mockito::Matcher::Regex("redeem_request_id".into()))
+            .with_status(200)
+            .with_body(answer.to_string())
+            .expect(times)
+            .create()
+    }
+
     // OpenAI's usage endpoint answers `answer` to every login.
     pub(crate) fn codex_usage_answer(&mut self, answer: &serde_json::Value) {
         let mock = self

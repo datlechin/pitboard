@@ -101,6 +101,7 @@ impl Job {
             | Job::Rename { .. }
             | Job::ReadTerms { .. }
             | Job::Forget { .. }
+            | Job::SpendReset { .. }
             | Job::UpdateConfig { .. }
             | Job::Stow { .. }
             | Job::RepairSchedule
@@ -886,6 +887,10 @@ impl Worker {
                 done: core.forget(&account),
                 account,
             },
+            Job::SpendReset { account } => Answer::SpentReset {
+                done: core.spend_reset(&account),
+                account,
+            },
             Job::UpdateConfig { account } => Answer::ConfigUpdated(core.update_config(&account)),
             Job::Restart {
                 account,
@@ -1339,6 +1344,9 @@ mod tests {
             },
             Job::Forget {
                 account: Key::new(ProviderId::Claude, "spare"),
+            },
+            Job::SpendReset {
+                account: Key::new(ProviderId::Codex, "work"),
             },
             Job::UpdateConfig {
                 account: Key::new(ProviderId::Claude, "work"),

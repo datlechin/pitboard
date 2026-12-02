@@ -490,6 +490,7 @@ fn actions(
     add.into_iter()
         .chain(named.into_iter().flatten())
         .chain(warm_up_now(seen, account))
+        .chain(use_banked_reset(seen, account, busy, spoken_name))
         .chain(windows)
         .chain(forget(seen, account, spoken_name))
         .collect()
@@ -526,6 +527,41 @@ fn warm_up_now(seen: &Seen, account: &Account) -> Option<AccountAction> {
         window: None,
         enabled: !halted && warm.running.is_none() && choice.now == warm::Standing::Due,
         confirm: None,
+    })
+}
+
+// Offered where OpenAI last said the account holds some. OpenAI answers a count out of date
+// with a refusal, and the read after it shows the count it holds.
+fn use_banked_reset(
+    seen: &Seen,
+    account: &Account,
+    busy: bool,
+    spoken_name: &str,
+) -> Option<AccountAction> {
+    let key = account
+        .key
+        .as_ref()
+        .filter(|key| key.provider == ProviderId::Codex && account.label.is_some())?;
+    let held = account
+        .usage
+        .as_ref()
+        .and_then(|usage| usage.banked_resets)
+        .filter(|&count| count > 0)?;
+    Some(AccountAction {
+        kind: ActionKind::UseBankedReset,
+        title: words::use_banked_reset(seen.front),
+        intent: Some(Intent::SpendReset {
+            account: key.clone().into(),
+        }),
+        window: None,
+        enabled: !busy,
+        confirm: Some(Question {
+            title: words::use_banked_reset_title(spoken_name),
+            message: words::use_banked_reset_message(held),
+            confirm: words::USE_RESET.into(),
+            destructive: false,
+            confirm_is_default: true,
+        }),
     })
 }
 
@@ -1452,6 +1488,63 @@ mod tests {
         );
         assert!(!line("spare").contains("banked"), "{}", line("spare"));
         assert!(!line("old").contains("banked"), "{}", line("old"));
+    }
+
+    /// A Codex account holding banked resets offers to spend one, asking first, and one
+    /// holding none, or not known to hold any, offers nothing of the kind.
+    #[test]
+    fn a_codex_account_holding_banked_resets_offers_to_spend_one() {
+        let codex_account = |label: &str, banked: Option<u32>| {
+            let made = account(Some(label)).of(ProviderId::Codex).read_at(NOW);
+            match banked {
+                Some(count) => made.banked(count).build(),
+                None => made.build(),
+            }
+        };
+        let state = read(
+            status(
+                vec![
+                    codex_account("work", Some(2)),
+                    codex_account("spare", Some(0)),
+                    codex_account("old", None),
+                ],
+                Vec::new(),
+            ),
+            vec![ProviderId::Codex],
+        );
+        let rows: Vec<AccountItem> = present_on(Front::MacMenuBar, &state, NOW, &Utc)
+            .sections
+            .into_iter()
+            .flat_map(|section| section.accounts)
+            .collect();
+        let spend = |label: &str| {
+            rows.iter()
+                .find(|row| row.qualified.as_deref() == Some(&format!("codex/{label}")))
+                .unwrap()
+                .actions
+                .iter()
+                .find(|action| action.kind == ActionKind::UseBankedReset)
+                .cloned()
+        };
+        let offered = spend("work").expect("offered");
+        assert_eq!(offered.title, "Use Banked Reset…");
+        assert!(offered.enabled);
+        assert_eq!(
+            offered.intent,
+            Some(Intent::SpendReset {
+                account: Key::new(ProviderId::Codex, "work").into()
+            })
+        );
+        let asked = offered.confirm.expect("asked first");
+        assert_eq!(asked.title, "Use a banked reset of “work”?");
+        assert!(
+            asked.message.contains("2 banked resets"),
+            "{}",
+            asked.message
+        );
+        assert!(!asked.destructive);
+        assert_eq!(spend("spare"), None);
+        assert_eq!(spend("old"), None);
     }
 
     #[test]

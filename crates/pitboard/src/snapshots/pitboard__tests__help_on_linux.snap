@@ -16,6 +16,7 @@ Commands:
   rename       Change the label an account is enrolled under
   forget       Drop an account and its parked login
   watch        Switch Claude Code before the account in use runs out, and warm up accounts
+  spend-reset  Spend one of a Codex account's banked resets, which resets its limits now
   warm         Start an account's five-hour period early, so it resets sooner
   statusline   One line for Claude Code's status bar; reads its session JSON on stdin
   renew        Renew every parked login that is due, and nothing else
@@ -243,6 +244,25 @@ Usage: pitboard watch uninstall [OPTIONS]
 Options:
       --json
           Print JSON instead of text
+
+  -h, --help
+          Print help
+
+== pitboard spend-reset
+Spend one of a Codex account's banked resets, which resets its limits now
+
+Usage: pitboard spend-reset [OPTIONS] <LABEL>
+
+Arguments:
+  <LABEL>
+          The Codex account to spend one of
+
+Options:
+      --json
+          Print JSON instead of text
+
+  -y, --yes
+          Do not ask first; needed without a terminal or with `--json`
 
   -h, --help
           Print help

@@ -90,6 +90,15 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     everywhere("codex_identity_is_local", "0.154.0"),
     read_from_0_164_0("codex_renewal"),
     everywhere("codex_usage_endpoint", "0.169.0"),
+    PerSystem {
+        name: "codex_banked_reset_spend",
+        macos: Read("0.173.0"),
+        linux: Read("0.173.0"),
+        windows: NotRead(
+            "its x64 build of 0.173.0 holds the same names, read as bytes on a Mac, and no \
+             Windows session has measured it",
+        ),
+    },
     everywhere("codex_revokes_on_its_own_sign_out", VERIFIED_AGAINST),
     read_from_0_164_0("codex_never_follows_a_switch"),
     PerSystem {
@@ -461,6 +470,31 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
             "chatgpt-account-id",
             "used_percent",
             "limit_window_seconds",
+        ],
+        absent: &[],
+    },
+    Assumption {
+        name: "codex_banked_reset_spend",
+        fact: "`POST https://chatgpt.com/backend-api/wham/rate-limit-reset-credits/consume` \
+               with `Authorization: Bearer`, `chatgpt-account-id` and a JSON body \
+               `{redeem_request_id}` spends one of the account's banked resets and answers 200 \
+               with `{code, credit, windows_reset}`, `code` one of `reset`, \
+               `already_redeemed`, `nothing_to_reset` and `no_credit`. An account holding none \
+               spends nothing",
+        read_from: "a live answer on 2026-12-02 to an account holding none, which said \
+                    `{\"code\": \"no_credit\", \"credit\": null, \"windows_reset\": 0}` and \
+                    held none after; the builds of 0.173.0 for macOS on Apple silicon and for \
+                    Linux on x64 hold `rate-limit-reset-credits/consume`, `redeem_request_id`, \
+                    `windows_reset` and the four codes. A spend that reset a limit is not \
+                    measured",
+        verified_against: "0.173.0",
+        depends: "provider::codex::api::spend_reset and switch::banked, which takes only those \
+                  four codes and asks the reading again after each",
+        probe: &[
+            "rate-limit-reset-credits/consume",
+            "redeem_request_id",
+            "already_redeemed",
+            "nothing_to_reset",
         ],
         absent: &[],
     },

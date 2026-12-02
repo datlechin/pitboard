@@ -665,6 +665,30 @@ pub fn runs_out(limit: &str, in_seconds: i64) -> String {
     }
 }
 
+/// What `pitboard spend-reset` asks before it spends one of `label`'s banked resets.
+pub fn spend_reset_question(label: &str) -> String {
+    format!(
+        "Spend one of {label}'s banked resets? OpenAI resets its limits now, and a spent \
+         reset is not given back. [y/N] "
+    )
+}
+
+/// What spending a banked reset of `label` did: "Spent a banked reset of codex/work: 2 limits
+/// reset, 1 banked reset left."
+pub fn reset_spent(label: &str, limits: u32, left: Option<u32>) -> String {
+    let limits = match limits {
+        1 => "1 limit reset".to_owned(),
+        limits => format!("{limits} limits reset"),
+    };
+    match left {
+        Some(left) => format!(
+            "Spent a banked reset of {label}: {limits}, {} left.",
+            banked_resets(left)
+        ),
+        None => format!("Spent a banked reset of {label}: {limits}."),
+    }
+}
+
 /// The banked resets an account holds, under its limits: "2 banked resets".
 pub fn banked_resets(count: u32) -> String {
     match count {

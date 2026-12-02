@@ -362,6 +362,11 @@ pub enum Intent {
     Forget {
         account: AccountKey,
     },
+    /// Spend one of `account`'s banked resets, once somebody has answered the question its
+    /// row asks first. What goes wrong is said in the window.
+    SpendReset {
+        account: AccountKey,
+    },
     /// Write `account`, the one in use, into its tool's config where that names another
     /// account, as `pitboard use` with it does: the button on the notice that says Claude
     /// Code's config names another account. A change like a rename and not a switch, so
@@ -760,6 +765,7 @@ pub(crate) enum Doing {
     ChangeWarm,
     Uninstall,
     Warm { account: Key },
+    SpendReset { account: Key },
     ReadUsage,
 }
 

@@ -34,6 +34,9 @@ pub(crate) fn could_not(doing: &Doing) -> String {
         Doing::Warm {
             account: Key { label, .. },
         } => format!("Couldn’t warm up {label}"),
+        Doing::SpendReset {
+            account: Key { label, .. },
+        } => format!("Couldn’t use a banked reset of {label}"),
         Doing::ReadUsage => "Couldn’t read usage".into(),
     }
 }
