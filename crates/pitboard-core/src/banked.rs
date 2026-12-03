@@ -38,11 +38,11 @@ impl ResetKind {
 
     pub fn refills(self, limit: &LimitKind) -> bool {
         match self {
-            ResetKind::Session => *limit == LimitKind::Session,
             ResetKind::Weekly => *limit != LimitKind::Session,
             ResetKind::Full => true,
-            // What one model used of the weekly limit, which no limit Pitboard reads is.
-            ResetKind::Fable => false,
+            // A Fable reset also gives back to the weekly limit what Fable used of it, which
+            // refills that limit only in part (`banked_resets`).
+            ResetKind::Session | ResetKind::Fable => *limit == LimitKind::Session,
         }
     }
 }
@@ -223,5 +223,8 @@ mod tests {
         assert!(ResetKind::Weekly.refills(&weekly));
         assert!(!ResetKind::Weekly.refills(&LimitKind::Session));
         assert!(ResetKind::Full.refills(&LimitKind::Session) && ResetKind::Full.refills(&weekly));
+        assert!(
+            ResetKind::Fable.refills(&LimitKind::Session) && !ResetKind::Fable.refills(&weekly)
+        );
     }
 }

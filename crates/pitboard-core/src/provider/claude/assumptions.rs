@@ -2179,7 +2179,13 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                     `event_props.surface` `claude_code_cli`, and two grants: a full reset \
                     with `resets_left` 0, and a Fable reset whose `type` is `full` and \
                     `gives_back_weekly` true, whose `clears` are `five_hour` and \
-                    `seven_day_overage_included`. No claim is measured",
+                    `seven_day_overage_included`. A claim of that Fable reset, sent the \
+                    same way, answered 200 with `{result: \"reset\", reason: null, reset: \
+                    true, grant_id, resets_left: 0, cleared: [five_hour, \
+                    seven_day_overage_included], weekly_resets_at, cooldown_until}`, a \
+                    cooldown about 15 minutes on, and the usage request after it gave both \
+                    grants `resets_left` 0, `usable_now` false and `unavailable_reason` \
+                    `cooldown`",
         verified_against: "2.1.335",
         depends: "provider::claude::api's usage and claim requests, sent as Claude Code \
                   sends them, and its grants and spent readers, \

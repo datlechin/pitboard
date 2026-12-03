@@ -196,7 +196,7 @@ pub(crate) fn spend_reset_message(
         (ProviderId::Codex, _) | (_, ResetKind::Full) => "its limits",
         (_, ResetKind::Session) => "its 5-hour limit",
         (_, ResetKind::Weekly) => "its weekly limits",
-        (_, ResetKind::Fable) => "what Fable used of its weekly limit",
+        (_, ResetKind::Fable) => "its 5-hour limit and what Fable used of its weekly limit",
     };
     let holds = said::resets_of(tool, held.kind, held.left);
     let mut message = format!(

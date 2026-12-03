@@ -677,6 +677,19 @@ mod tests {
         );
     }
 
+    /// The answer one Team account's claim of its Fable reset had on 2026-12-03.
+    #[test]
+    fn a_measured_claim_reads_as_spent() {
+        let body = serde_json::json!({
+            "result": "reset", "reason": null, "reset": true,
+            "grant_id": "launch-2610-fable", "resets_left": 0,
+            "cleared": ["five_hour", "seven_day_overage_included"],
+            "weekly_resets_at": "2026-12-09T22:00:00+00:00",
+            "cooldown_until": "2026-12-03T13:14:03.661755+00:00"
+        });
+        assert_eq!(spent(&body), Spend::Reset);
+    }
+
     /// A spend is read by its `result`, as Claude Code reads it: one it does not know is
     /// `unavailable`, nothing spent, unless its `reason` says the reset went unconfirmed.
     #[test]
