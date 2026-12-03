@@ -174,10 +174,9 @@ mod refusing {
         let home = tempfile::tempdir().unwrap();
         let program = super::super::program_for_a_test(home.path());
         let m = ScratchMachine::at(home.path(), |ctx| ctx.with_agy_program(program));
-        m.host.runs_at(
-            "Antigravity IDE",
-            &["/Applications/Antigravity IDE.app/Contents/MacOS/Antigravity IDE"],
-        );
+        // agy, which holds the login on every system, where the IDE's own bundle counts only on
+        // macOS.
+        m.host.runs_at("agy", &["/Users/a/.gemini/bin/agy"]);
         assert!(crate::switch::unheld(&m.ctx, &Agy).is_err());
         assert!(crate::switch::ready_to_sign_in(&m.ctx, &Agy).is_ok());
     }
@@ -232,7 +231,9 @@ mod saying {
 
     // IDE 2.8.0 on macOS starts the agy hub from `~/.gemini/bin` as a child of its plugin
     // helper (pull request #458). The hub quits with the IDE, so it is the IDE's; an agy started
-    // from a shell in the IDE's terminal is a session of its own.
+    // from a shell in the IDE's terminal is a session of its own. Only on macOS does the IDE's
+    // bundle make its helpers the IDE's.
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_agy_the_ide_starts_is_the_ides_and_one_typed_in_its_terminal_is_not() {
         let home = tempfile::tempdir().unwrap();
