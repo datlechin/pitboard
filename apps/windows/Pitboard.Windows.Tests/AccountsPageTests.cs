@@ -366,24 +366,26 @@ public sealed class AccountsPageTests
             string.Join(", ", Views.Visible<Button>(spare).Select(AutomationProperties.GetAutomationId).Where(id => id.StartsWith("detail.window", StringComparison.Ordinal) || id is "detail.rename" or "detail.remove")));
     }
 
-    // Opened, a row says how many banked resets the account holds where its service says, with a card Narrator names,
+    // Opened, a row says the banked resets the account holds where its service says, a card Narrator names to each kind,
     // and has no such card where it says nothing of them.
     [UITestMethod]
-    public async Task AnOpenedRowSaysHowManyBankedResetsTheAccountHolds()
+    public async Task AnOpenedRowSaysTheBankedResetsTheAccountHolds()
     {
-        var holding = Spare() with { Detail = Spare().Detail with { BankedResets = "2" } };
+        HeldResets[] held = [new("5-hour resets", "2, the first to use by Dec 20"), new("Weekly resets", "1, spent only at a limit")];
+        var holding = Spare() with { Detail = Spare().Detail with { BankedResets = [.. held] } };
         var (page, _, app) = await Over(Listing(holding));
         var spare = Row(page, "claude/spare");
         await Open(spare, "Saved sign-in valid until Nov 20");
 
-        var card = Views.Element<SettingsCard>(spare, "detail.bankedResets");
-        Assert.AreEqual(Words.Window.BankedResets, card.Header as string);
-        Assert.AreEqual("2", card.Description as string);
-        Assert.AreEqual(Words.Window.BankedResets, AutomationProperties.GetName(card));
+        var cards = Views.Visible<SettingsCard>(spare)
+            .Where(card => AutomationProperties.GetAutomationId(card) == "detail.bankedResets")
+            .Select(card => (card.Header as string, card.Description as string, AutomationProperties.GetName(card)))
+            .ToArray();
+        CollectionAssert.AreEqual(held.Select(kind => (kind.Name, kind.Value, kind.Name)).ToArray(), cards);
 
         app.Apply(Listing(Spare()) with { Revision = 2 });
         await Views.Until(
-            () => !Views.Visible<SettingsCard>(spare).Any(shown => shown.Header as string == Words.Window.BankedResets),
+            () => !Views.Visible<SettingsCard>(spare).Any(card => AutomationProperties.GetAutomationId(card) == "detail.bankedResets"),
             "the banked resets were still said");
     }
 

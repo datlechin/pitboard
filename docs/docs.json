@@ -53,6 +53,7 @@
           "guides/usage",
           "guides/automatic-switching",
           "guides/warm-up",
+          "guides/banked-resets",
           "guides/status-line",
           "guides/claude-code",
           "guides/codex",

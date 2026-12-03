@@ -1,6 +1,7 @@
 use anstream::{ColorChoice, eprint, eprintln, print, println};
 use anstyle::{AnsiColor, Style};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+use pitboard_core::banked::ResetKind;
 use pitboard_core::context::Context;
 use pitboard_core::doctor;
 use pitboard_core::error::Error;
@@ -189,10 +190,13 @@ enum Command {
         #[command(subcommand)]
         what: Option<watch::WatchCommand>,
     },
-    /// Spend one of a Codex account's banked resets, which resets its limits now
+    /// Spend one of an account's banked resets, which refills its limits now
     SpendReset {
-        /// The Codex account to spend one of
+        /// The Claude Code or Codex account to spend one of
         label: String,
+        /// Which kind to spend, where the account holds more than one it can spend now
+        #[arg(long, value_parser = reset_kind())]
+        kind: Option<ResetKind>,
         /// Do not ask first; needed without a terminal or with `--json`
         #[arg(short = 'y', long)]
         yes: bool,
@@ -1257,20 +1261,32 @@ fn rename(pitboard: &Pitboard, from: &str, to: &str) -> Report {
     })
 }
 
-fn spend_reset(pitboard: &Pitboard, label: &str) -> Report {
-    changed("spend-reset", pitboard.spend_banked_reset(label), |spent| {
-        (
-            json!({ "label": spent.account, "limits": spent.limits, "left": spent.left }),
-            format!(
-                "{}\n",
-                pitboard_core::words::reset_spent(
-                    &paint(BOLD, &spent.account),
-                    spent.limits,
-                    spent.left
-                )
-            ),
-        )
-    })
+fn spend_reset(pitboard: &Pitboard, label: &str, kind: Option<ResetKind>) -> Report {
+    changed(
+        "spend-reset",
+        pitboard.spend_banked_reset(label, kind),
+        |spent| {
+            (
+                json!({ "label": spent.account, "kind": spent.kind, "left": spent.left }),
+                format!(
+                    "{}\n",
+                    pitboard_core::words::reset_spent(
+                        &paint(BOLD, &spent.account),
+                        spent.tool,
+                        spent.kind,
+                        spent.left
+                    )
+                ),
+            )
+        },
+    )
+}
+
+// A kind of banked reset, as Claude Code's `/limit-reset` takes it.
+fn reset_kind() -> impl clap::builder::TypedValueParser<Value = ResetKind> {
+    use clap::builder::TypedValueParser;
+    clap::builder::PossibleValuesParser::new(ResetKind::ALL.map(ResetKind::code))
+        .map(|code| ResetKind::parse(&code).expect("a code ResetKind::ALL gives"))
 }
 
 /// What a command that deletes something does before it acts.
@@ -1532,16 +1548,21 @@ fn main() -> ExitCode {
             }
         }
         Command::Rename { from, to } => rename(&pitboard, &from, &to),
-        Command::SpendReset { label, yes } => {
+        Command::SpendReset { label, kind, yes } => {
+            let tool = pitboard.account(&label).map(|account| account.provider());
+            let what = match (tool, kind) {
+                (Some(tool), Some(kind)) => pitboard_core::words::reset_kind(tool, kind),
+                _ => "banked reset",
+            };
             // A spent reset is not given back.
-            let question = pitboard_core::words::spend_reset_question(&label);
+            let question = pitboard_core::words::spend_reset_question(&label, what);
             let confirm = match Confirm::of(&pitboard, yes, cli.json, terminal()) {
                 // A label that names no account gets its own error, as `forget`'s does.
                 Confirm::Refuse if pitboard.account(&label).is_none() => Confirm::Go,
                 confirm => confirm,
             };
             match confirm.ask("spend-reset", &question) {
-                Ok(true) => spend_reset(&pitboard, &label),
+                Ok(true) => spend_reset(&pitboard, &label, kind),
                 Ok(false) => return ExitCode::SUCCESS,
                 Err(refused) => Report::failed(Some("spend-reset"), refused),
             }

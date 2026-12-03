@@ -3,6 +3,7 @@
 //! asks for it, the banked resets it holds and the spending of one (`codex_banked_reset_spend`).
 
 use crate::api::{Refusal, agent, retry_after, server_time, test_base};
+use crate::banked::{Grant, Held, ResetKind, Spend};
 use crate::context::Context;
 use crate::permit::Permit;
 use crate::provider::{ProviderError, ProviderId};
@@ -101,30 +102,6 @@ pub struct Fresh {
     pub at: Option<i64>,
 }
 
-/// A banked reset the account can spend, as its list gives it (`codex_banked_reset_spend`).
-#[cfg_attr(not(feature = "test-support"), allow(unreachable_pub))]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Credit {
-    /// What a spend names it by.
-    pub id: String,
-    /// When it lapses unspent, in epoch seconds, where the list says.
-    pub expires_at: Option<i64>,
-}
-
-/// What spending a banked reset came to, as OpenAI said it (`codex_banked_reset_spend`).
-#[cfg_attr(not(feature = "test-support"), allow(unreachable_pub))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Spend {
-    /// It was spent, and reset this many of the account's limits.
-    Reset { limits: u32 },
-    /// It had been spent already, by another request than this one, so this one spent none.
-    AlreadySpent,
-    /// None of the account's limits had anything to reset, so it was not spent.
-    NothingToReset,
-    /// The account no longer holds it.
-    NoneHeld,
-}
-
 /// What Pitboard asks OpenAI, as a seam, for the same reason Anthropic's is one: a loopback
 /// server proves the parsing, and cannot produce on demand the timeouts, 429s and refused
 /// refresh tokens the engine has to be right about.
@@ -152,7 +129,7 @@ pub(crate) trait OpenAi: Send + Sync + std::fmt::Debug {
         ctx: &Context,
         access_token: &str,
         login: Login<'_>,
-    ) -> Result<Vec<Credit>, ProviderError>;
+    ) -> Result<Vec<Grant>, ProviderError>;
 
     // Spends the banked reset `credit` names, under `key`, which makes asking again with it
     // spend nothing more; it takes the Permit only the change gate makes.
@@ -197,7 +174,7 @@ impl OpenAi for Network {
         ctx: &Context,
         access_token: &str,
         login: Login<'_>,
-    ) -> Result<Vec<Credit>, ProviderError> {
+    ) -> Result<Vec<Grant>, ProviderError> {
         ask_credits(ctx, access_token, login)
     }
 
@@ -246,7 +223,7 @@ pub(crate) fn reset_credits(
     ctx: &Context,
     access_token: &str,
     login: Login<'_>,
-) -> Result<Vec<Credit>, ProviderError> {
+) -> Result<Vec<Grant>, ProviderError> {
     ctx.openai().reset_credits(ctx, access_token, login)
 }
 
@@ -410,7 +387,7 @@ fn ask_credits(
     ctx: &Context,
     access_token: &str,
     login: Login<'_>,
-) -> Result<Vec<Credit>, ProviderError> {
+) -> Result<Vec<Grant>, ProviderError> {
     let body = answer_of(
         agent(ctx)
             .get(credits_url(ctx, ""))
@@ -443,10 +420,10 @@ fn ask_spend(
     spent(&body)
 }
 
-// The list's banked resets that can be spent now. A list whose `credits` are not there, or
-// that holds one it cannot say the `id` and `status` of, is not understood, so nothing is
-// spent on a guess.
-fn available(body: &Value) -> Result<Vec<Credit>, ProviderError> {
+// The list's banked resets that can be spent now, each a reset of every limit. A list whose
+// `credits` are not there, or that holds one it cannot say the `id` and `status` of, is not
+// understood, so nothing is spent on a guess.
+fn available(body: &Value) -> Result<Vec<Grant>, ProviderError> {
     let credits = body
         .get("credits")
         .and_then(Value::as_array)
@@ -456,9 +433,14 @@ fn available(body: &Value) -> Result<Vec<Credit>, ProviderError> {
         .filter_map(|credit| {
             let said = |key: &str| credit.get(key).and_then(Value::as_str);
             match (said("id"), said("status")) {
-                (Some(id), Some("available")) => Some(Ok(Credit {
+                (Some(id), Some("available")) => Some(Ok(Grant {
                     id: id.to_owned(),
-                    expires_at: credit.get("expires_at").and_then(epoch_seconds),
+                    held: Held {
+                        kind: ResetKind::Full,
+                        left: 1,
+                        use_by: credit.get("expires_at").and_then(epoch_seconds),
+                        usable: true,
+                    },
                 })),
                 (Some(_), Some(_)) => None,
                 _ => Some(Err(malformed(
@@ -483,13 +465,7 @@ fn epoch_seconds(at: &Value) -> Option<i64> {
 // taken for a spend.
 fn spent(body: &Value) -> Result<Spend, ProviderError> {
     match body.get("code").and_then(Value::as_str) {
-        Some("reset") => Ok(Spend::Reset {
-            limits: body
-                .get("windows_reset")
-                .and_then(Value::as_u64)
-                .and_then(|count| u32::try_from(count).ok())
-                .unwrap_or(0),
-        }),
+        Some("reset") => Ok(Spend::Reset),
         // Each spend is asked under a key of its own and never again, so this is another
         // request's spend, such as the ChatGPT app's, and not this one's.
         Some("already_redeemed") => Ok(Spend::AlreadySpent),
@@ -537,11 +513,23 @@ fn snapshot(body: &Value, now: i64) -> Snapshot {
     }
 }
 
-// What `rate_limit_reset_credits.available_count` says (`codex_usage_endpoint`), and nothing
-// where it is missing or not a count.
-fn banked_resets(body: &Value) -> Option<u32> {
+// What `rate_limit_reset_credits.available_count` says (`codex_usage_endpoint`), each a reset
+// of every limit, and nothing where it is missing or not a count. Their ends are in the list
+// a spend reads, not here.
+fn banked_resets(body: &Value) -> Option<Vec<Held>> {
     let count = body.pointer("/rate_limit_reset_credits/available_count")?;
-    count.as_u64().and_then(|count| u32::try_from(count).ok())
+    let left = count.as_u64().and_then(|count| u32::try_from(count).ok())?;
+    Some(
+        (left > 0)
+            .then_some(Held {
+                kind: ResetKind::Full,
+                left,
+                use_by: None,
+                usable: true,
+            })
+            .into_iter()
+            .collect(),
+    )
 }
 
 fn window(value: &Value, which: &str, scope: Option<&str>) -> Option<Window> {
@@ -728,7 +716,7 @@ mod tests {
         let measured = serde_json::json!({"code": "no_credit", "credit": null, "windows_reset": 0});
         assert_eq!(spent(&measured).ok(), Some(Spend::NoneHeld));
         let reset = serde_json::json!({"code": "reset", "credit": {}, "windows_reset": 2});
-        assert_eq!(spent(&reset).ok(), Some(Spend::Reset { limits: 2 }));
+        assert_eq!(spent(&reset).ok(), Some(Spend::Reset));
         let elsewhere = serde_json::json!({"code": "already_redeemed"});
         assert_eq!(spent(&elsewhere).ok(), Some(Spend::AlreadySpent));
         let nothing = serde_json::json!({"code": "nothing_to_reset", "windows_reset": 0});
@@ -761,17 +749,32 @@ mod tests {
         assert_eq!(
             available(&list).expect("read"),
             [
-                Credit {
+                Grant {
                     id: "credit-a".into(),
-                    expires_at: Some(1_797_753_600),
+                    held: Held {
+                        kind: ResetKind::Full,
+                        left: 1,
+                        use_by: Some(1_797_753_600),
+                        usable: true,
+                    },
                 },
-                Credit {
+                Grant {
                     id: "credit-d".into(),
-                    expires_at: Some(1_790_000_000),
+                    held: Held {
+                        kind: ResetKind::Full,
+                        left: 1,
+                        use_by: Some(1_790_000_000),
+                        usable: true,
+                    },
                 },
-                Credit {
+                Grant {
                     id: "credit-e".into(),
-                    expires_at: None,
+                    held: Held {
+                        kind: ResetKind::Full,
+                        left: 1,
+                        use_by: None,
+                        usable: true,
+                    },
                 },
             ]
         );
@@ -791,9 +794,17 @@ mod tests {
     #[test]
     fn the_banked_resets_an_account_holds_are_read_beside_its_limits() {
         let mut body = measured();
-        assert_eq!(snapshot(&body, 0).banked_resets, Some(0));
+        assert_eq!(snapshot(&body, 0).banked_resets, Some(Vec::new()));
         body["rate_limit_reset_credits"]["available_count"] = serde_json::json!(2);
-        assert_eq!(snapshot(&body, 0).banked_resets, Some(2));
+        assert_eq!(
+            snapshot(&body, 0).banked_resets,
+            Some(vec![Held {
+                kind: ResetKind::Full,
+                left: 2,
+                use_by: None,
+                usable: true,
+            }])
+        );
         for nothing in [
             Value::Null,
             serde_json::json!({}),

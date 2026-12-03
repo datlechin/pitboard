@@ -1021,7 +1021,7 @@ expression: command_tree()
       "name": "spend-reset",
       "aliases": [],
       "hidden": false,
-      "about": "Spend one of a Codex account's banked resets, which resets its limits now",
+      "about": "Spend one of an account's banked resets, which refills its limits now",
       "arguments": [
         {
           "id": "label",
@@ -1041,7 +1041,32 @@ expression: command_tree()
           "possible_values": [],
           "default_values": [],
           "conflicts_with": [],
-          "help": "The Codex account to spend one of"
+          "help": "The Claude Code or Codex account to spend one of"
+        },
+        {
+          "id": "kind",
+          "long": "kind",
+          "short": null,
+          "aliases": [],
+          "short_aliases": [],
+          "value_names": [
+            "KIND"
+          ],
+          "num_args": "1",
+          "action": "Set",
+          "index": null,
+          "required": false,
+          "global": false,
+          "hidden": false,
+          "possible_values": [
+            "5-hour",
+            "weekly",
+            "full",
+            "fable"
+          ],
+          "default_values": [],
+          "conflicts_with": [],
+          "help": "Which kind to spend, where the account holds more than one it can spend now"
         },
         {
           "id": "yes",
@@ -2680,7 +2705,7 @@ expression: command_tree()
           "name": "spend-reset",
           "aliases": [],
           "hidden": false,
-          "about": "Spend one of a Codex account's banked resets, which resets its limits now",
+          "about": "Spend one of an account's banked resets, which refills its limits now",
           "arguments": [],
           "commands": []
         },

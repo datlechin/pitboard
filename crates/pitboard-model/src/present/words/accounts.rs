@@ -4,11 +4,12 @@
 
 use super::{ADD_ASKING, SWITCH, titled, uncapitalised};
 use crate::Front;
+use pitboard_core::banked::{Held, ResetKind};
 use pitboard_core::provider::ProviderId;
 use pitboard_core::status::Standing;
 use pitboard_core::time::{DAY, MINUTE};
 use pitboard_core::usage::whole;
-use pitboard_core::words::capitalised;
+use pitboard_core::words::{self as said, capitalised};
 
 // A row's note for a saved sign-in due to expire, or a Claude Desktop one that may lapse.
 pub(crate) fn sign_in_expires(left: i64, lapses: bool) -> String {
@@ -155,23 +156,64 @@ pub(crate) fn remove_account(front: Front) -> String {
 
 pub(crate) const REMOVE: &str = "Remove";
 
-pub(crate) fn spend_banked_reset(front: Front) -> String {
-    titled(front, "Spend Banked Reset…", "Spend banked reset…")
+// A kind of banked reset as a title names it: "5-Hour Reset", "Banked Reset".
+fn reset_title(tool: ProviderId, kind: ResetKind) -> &'static str {
+    match (tool, kind) {
+        (ProviderId::Codex, _) => "Banked Reset",
+        (_, ResetKind::Session) => "5-Hour Reset",
+        (_, ResetKind::Weekly) => "Weekly Reset",
+        (_, ResetKind::Full) => "Full Reset",
+        (_, ResetKind::Fable) => "Fable Reset",
+    }
+}
+
+// "Spend 5-Hour Reset…", "Spend banked reset…"
+pub(crate) fn spend_reset(front: Front, tool: ProviderId, kind: ResetKind) -> String {
+    titled(
+        front,
+        &format!("Spend {}…", reset_title(tool, kind)),
+        &format!("Spend {}…", said::reset_kind(tool, kind)),
+    )
 }
 
 // The button that spends it, once asked.
 pub(crate) const SPEND: &str = "Spend";
 
-pub(crate) fn spend_banked_reset_title(name: &str) -> String {
-    format!("Spend a banked reset of “{name}”?")
+pub(crate) fn spend_reset_title(tool: ProviderId, kind: ResetKind, name: &str) -> String {
+    format!("Spend a {} of “{name}”?", said::reset_kind(tool, kind))
 }
 
-// What spending one does, and what it holds: "… It holds 2 banked resets."
-pub(crate) fn spend_banked_reset_message(held: u32) -> String {
-    format!(
-        "OpenAI resets its limits now, and a spent reset is not given back. It holds {}.",
-        pitboard_core::words::banked_resets(held)
-    )
+// What spending one refills, what it holds, and what is left of a limit it would refill:
+// "Anthropic refills its 5-hour limit now, and a spent reset is not given back. It holds
+// 2 5-hour resets, the first to use by Dec 20. It still has 60% of its 5-hour limit left."
+pub(crate) fn spend_reset_message(
+    tool: ProviderId,
+    held: &Held,
+    use_by: Option<&str>,
+    left_before: Option<&(String, f64)>,
+) -> String {
+    let refills = match (tool, held.kind) {
+        (ProviderId::Codex, _) | (_, ResetKind::Full) => "its limits",
+        (_, ResetKind::Session) => "its 5-hour limit",
+        (_, ResetKind::Weekly) => "its weekly limits",
+        (_, ResetKind::Fable) => "its 5-hour limit and what Fable used of its weekly limit",
+    };
+    let holds = said::resets_of(tool, held.kind, held.left);
+    let mut message = format!(
+        "{} refills {refills} now, and a spent reset is not given back. It holds {holds}",
+        tool.service()
+    );
+    match use_by {
+        Some(date) => message.push_str(&format!(", the first to use by {date}.")),
+        None => message.push('.'),
+    }
+    if let Some((limit, left)) = left_before {
+        message.push_str(&format!(
+            " It still has {}% of its {limit} limit left.",
+            whole(*left)
+        ));
+    }
+    message
 }
 
 pub(crate) fn remove_title(name: &str) -> String {
@@ -385,15 +427,37 @@ pub(crate) fn with_forecast(summary: &str, forecast: &str) -> String {
     format!("{summary}. {forecast}")
 }
 
+// "…. 3 banked resets", of every kind.
 pub(crate) fn with_banked_resets(summary: &str, count: u32) -> String {
-    format!("{summary}. {}", pitboard_core::words::banked_resets(count))
+    match count {
+        1 => format!("{summary}. 1 banked reset"),
+        count => format!("{summary}. {count} banked resets"),
+    }
 }
 
-/// How many banked resets an account holds, beside "Banked Resets" in its details.
-pub(crate) fn banked_resets_held(count: u32) -> String {
-    match count {
-        0 => "None".into(),
-        count => count.to_string(),
+/// Where an account holds no banked reset, beside its details' "Banked Resets".
+pub(crate) const NONE_HELD: &str = "None";
+
+pub(crate) fn banked_resets_name(front: Front) -> String {
+    titled(front, "Banked Resets", "Banked resets")
+}
+
+// A kind of banked reset an account holds, as its details name it: "5-Hour Resets".
+pub(crate) fn held_name(front: Front, tool: ProviderId, kind: ResetKind) -> String {
+    titled(
+        front,
+        &format!("{}s", reset_title(tool, kind)),
+        &capitalised(&format!("{}s", said::reset_kind(tool, kind))),
+    )
+}
+
+// How many of a kind, and when they can be spent: "2, the first to use by Dec 20", "1, spent
+// only at a limit".
+pub(crate) fn held_value(held: &Held, use_by: Option<&str>) -> String {
+    match (held.usable, use_by) {
+        (false, _) => format!("{}, spent only at a limit", held.left),
+        (true, Some(date)) => format!("{}, the first to use by {date}", held.left),
+        (true, None) => held.left.to_string(),
     }
 }
 

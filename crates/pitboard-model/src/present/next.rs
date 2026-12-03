@@ -261,6 +261,7 @@ fn error_section(code: &str, desktop: bool) -> Option<&'static str> {
         | "warm_setting_unreadable"
         | "warm_setting_corrupt" => "warm-up",
         "banked_reset_unsupported"
+        | "banked_reset_kind_needed"
         | "banked_reset_none_held"
         | "banked_reset_nothing_to_reset"
         | "banked_reset_refused"

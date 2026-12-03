@@ -362,10 +362,10 @@ pub enum Intent {
     Forget {
         account: AccountKey,
     },
-    /// Spend one of `account`'s banked resets, once somebody has answered the question its
-    /// row asks first. What goes wrong is said in the window.
+    /// Spend one of `account`'s banked resets of `kind`, once its row's question is answered.
     SpendReset {
         account: AccountKey,
+        kind: crate::ResetKind,
     },
     /// Write `account`, the one in use, into its tool's config where that names another
     /// account, as `pitboard use` with it does: the button on the notice that says Claude

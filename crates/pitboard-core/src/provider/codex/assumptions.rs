@@ -509,9 +509,10 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                     \"credit\": null, \"windows_reset\": 0}`. No list, and no spend that \
                     reset a limit, is measured",
         verified_against: "0.173.0",
-        depends: "provider::codex::api::reset_credits and spend_reset, and switch::banked, \
-                  which spends only an `available` credit by its `id`, takes only the four \
-                  codes, and asks the reading again after each spend",
+        depends: "provider::codex::api::reset_credits and spend_reset, which give each \
+                  `available` credit as a full reset and take only the four codes, and \
+                  switch::banked, which spends the one that lapses first by its `id` and asks \
+                  the reading again after each spend",
         probe: &[
             "rate-limit-reset-credits/consume",
             "redeem_request_id",

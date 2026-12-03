@@ -495,6 +495,19 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
         windows: Read("2.1.294"),
     },
     answers("refusals_are_final"),
+    // Read as bytes on 2026-12-03 from the darwin-arm64 build of 2.1.335 alone.
+    PerSystem {
+        name: "banked_resets",
+        macos: Read("2.1.335"),
+        linux: NotRead(
+            "the requests are Anthropic's, the same from any system, but no Linux build of \
+             them is read",
+        ),
+        windows: NotRead(
+            "the requests are Anthropic's, the same from any system, but no Windows build of \
+             them is read",
+        ),
+    },
     answers("account_refusals"),
     answers("token_refusals"),
     answers("validate_names_the_login"),
@@ -2130,6 +2143,64 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                   status line, which files no session that passes a limit such a reading \
                   leaves out under that account",
         probe: &[],
+        absent: &[],
+    },
+    Assumption {
+        name: "banked_resets",
+        fact: "Claude Code asks for usage with `GET /api/oauth/usage?cedar_ember=1&skip_spend=1`, \
+               whose answer, beside the limits, holds `cedar_ember`: `eligible`, and where \
+               it is true the account's `grants`, each with an `id` matching \
+               `^[a-z0-9_-]{1,40}$`, its `resets_left`, `ends_at`, `usable_now`, `paused` \
+               and `use_requires_limit`, and what kind of reset it is: a Fable reset where \
+               `gives_back_weekly` is true, else its `type`, `session`, `weekly` or `full`, \
+               else by the limits it `clears`, `five_hour` alone a 5-hour reset, no \
+               `five_hour` a weekly one, and both a full one. It leaves out a grant it cannot \
+               read. `POST /api/organizations/{organization}/reset_rate_limits`, with the \
+               OAuth bearer and `anthropic-beta` header and a JSON body `{program: \
+               \"cedar_ember\", grant_id, request_id}`, `request_id` matching \
+               `^[A-Za-z0-9_-]{1,64}$` and sent again unchanged for a claim it asks about \
+               again, spends one, and answers with its `result`: `reset`, `already_used`, \
+               `not_limited`, `cooldown`, `ineligible` or `unavailable`, which it takes any \
+               other for, with a `reason` such as `reset_unconfirmed`, \
+               `stamp_indeterminate`, `unknown_grant` or `expired`, and `resets_left`. \
+               Claude Code names the kinds 5-hour, weekly, full and Fable resets, asks \
+               \"Which reset do you want to use?\" where more than one can be used, and takes \
+               the kind after `/limit-reset`. It sends both requests with `x-app: cli` and \
+               `User-Agent: claude-cli/<version> (external, cli)`, and Anthropic offers banked \
+               resets to no other: asked without them, `eligible` is false and \
+               `ineligible_reason` is `surface`",
+        read_from: "the darwin-arm64 build of 2.1.335, read as bytes on 2026-12-03: its usage \
+                    request, its `cedar_ember` reader and grant schema, its claim request \
+                    and its reader of the claim's answer, and its `/limit-reset` command. \
+                    The builds of 2.1.332 to 2.1.334 hold the same literals. Measured on \
+                    2026-12-03 on one Team account: the usage request without Claude Code's \
+                    `x-app` and `User-Agent` answered `eligible: false` with \
+                    `ineligible_reason: \"surface\"`, and with them `eligible: true`, \
+                    `event_props.surface` `claude_code_cli`, and two grants: a full reset \
+                    with `resets_left` 0, and a Fable reset whose `type` is `full` and \
+                    `gives_back_weekly` true, whose `clears` are `five_hour` and \
+                    `seven_day_overage_included`. A claim of that Fable reset, sent the \
+                    same way, answered 200 with `{result: \"reset\", reason: null, reset: \
+                    true, grant_id, resets_left: 0, cleared: [five_hour, \
+                    seven_day_overage_included], weekly_resets_at, cooldown_until}`, a \
+                    cooldown about 15 minutes on, and the usage request after it gave both \
+                    grants `resets_left` 0, `usable_now` false and `unavailable_reason` \
+                    `cooldown`",
+        verified_against: "2.1.335",
+        depends: "provider::claude::api's usage and claim requests, sent as Claude Code \
+                  sends them, and its grants and spent readers, \
+                  which give `Snapshot::banked_resets` only where `eligible` is true, and \
+                  switch::banked, which spends the grant of the kind asked for that lapses \
+                  first, under a request id of its own, and reads the account again after",
+        probe: &[
+            "cedar_ember=1&skip_spend=1",
+            "reset_rate_limits",
+            "gives_back_weekly",
+            "use_requires_limit",
+            "reset_unconfirmed",
+            "stamp_indeterminate",
+            "Which reset do you want to use?",
+        ],
         absent: &[],
     },
     Assumption {

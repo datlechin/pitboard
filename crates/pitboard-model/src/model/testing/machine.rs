@@ -130,8 +130,8 @@ pub(crate) struct Stub {
     pub renamed: Vec<(String, String)>,
     /// Every account forgotten, as the model named it.
     pub forgot: Vec<String>,
-    /// Every account a banked reset was spent for, as the model named it.
-    pub spent_reset: Vec<String>,
+    /// Every account a banked reset was spent for, as the model named it, and its kind.
+    pub spent_reset: Vec<(String, crate::ResetKind)>,
     /// Every account written into its tool's config, as the model named it.
     pub configs_updated: Vec<String>,
     /// Every restart of what held a switch's old login, by the account switched to and the
@@ -592,8 +592,8 @@ impl Stub {
                     done: self.forgetting.clone().map_err(|refused| refused.error()),
                 }
             }
-            Job::SpendReset { account } => {
-                self.spent_reset.push(account.qualified());
+            Job::SpendReset { account, kind } => {
+                self.spent_reset.push((account.qualified(), kind));
                 Answer::SpentReset {
                     account,
                     done: self

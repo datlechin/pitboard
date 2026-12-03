@@ -51,6 +51,7 @@ pub(crate) mod api;
 pub mod app;
 pub mod assumptions;
 pub mod audit;
+pub mod banked;
 pub mod context;
 // The Claude Desktop the tests play, reached as `testing::desktop`.
 #[cfg(any(test, feature = "test-support"))]

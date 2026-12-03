@@ -887,8 +887,8 @@ impl Worker {
                 done: core.forget(&account),
                 account,
             },
-            Job::SpendReset { account } => Answer::SpentReset {
-                done: core.spend_reset(&account),
+            Job::SpendReset { account, kind } => Answer::SpentReset {
+                done: core.spend_reset(&account, kind),
                 account,
             },
             Job::UpdateConfig { account } => Answer::ConfigUpdated(core.update_config(&account)),
@@ -1347,6 +1347,7 @@ mod tests {
             },
             Job::SpendReset {
                 account: Key::new(ProviderId::Codex, "work"),
+                kind: crate::ResetKind::Full,
             },
             Job::UpdateConfig {
                 account: Key::new(ProviderId::Claude, "work"),

@@ -246,7 +246,10 @@ pub(crate) enum Job {
     /// Drop `account`, and the login parked for it.
     Forget { account: Key },
     /// Spend one of `account`'s banked resets.
-    SpendReset { account: Key },
+    SpendReset {
+        account: Key,
+        kind: crate::ResetKind,
+    },
     /// Write `account` into its tool's config, while it is in use.
     UpdateConfig { account: Key },
     /// Start again what still runs `account`'s tool on the login its switch to `account` left,
@@ -1750,9 +1753,10 @@ impl State {
                 },
                 jobs,
             ),
-            Intent::SpendReset { account } => self.change(
+            Intent::SpendReset { account, kind } => self.change(
                 Job::SpendReset {
                     account: account.into(),
+                    kind,
                 },
                 jobs,
             ),
@@ -3708,7 +3712,7 @@ impl State {
                     self.renamed(&renaming, Err(None), now, jobs);
                 }
                 Job::Forget { account } => self.forgot(&account, Err(None), now, jobs),
-                Job::SpendReset { account } => self.spent_reset(&account, Err(None), now, jobs),
+                Job::SpendReset { account, .. } => self.spent_reset(&account, Err(None), now, jobs),
                 Job::UpdateConfig { .. } => self.config_updated(Err(None), now, jobs),
                 Job::Restart {
                     account,

@@ -1,0 +1,57 @@
+---
+title: "Spend banked resets"
+sidebarTitle: "Banked resets"
+description: "See the banked resets your Claude Code and Codex accounts hold, and spend one to refill a limit now."
+---
+
+A banked reset refills an account's limits when you choose to spend it. Anthropic grants them to some Claude Code accounts, and OpenAI to some Codex accounts. Pitboard shows what each account holds and spends one only when you ask. A spent reset is not given back.
+
+Anthropic offers banked resets only to Claude Code, so Pitboard asks for a Claude Code account's, and spends one, as Claude Code does, naming itself Claude Code (read in 2.1.335 on macOS, and measured on 3 December 2026). Anthropic's terms may cover this: see [Is this allowed](/concepts/limits#is-this-allowed).
+
+A Codex banked reset refills every limit. A Claude Code reset is one of four kinds, each named by what it refills, as [`spend-reset`](/reference/account-commands#spend-reset) lists. Anthropic lets some be spent only once a limit they refill is reached.
+
+## See what an account holds
+
+The menu ends an account's line with how many it holds in all, such as **3 banked resets**. In **Accounts**, its details give a row to each kind, with how many and when the first lapses. `pitboard status` says the same under the account's limits:
+
+```text
+    2 5-hour resets, the first to use within 9d 2h
+    1 weekly reset, spent only at a limit
+```
+
+[Account status](/reference/account-status) lists each form.
+
+## Spend one
+
+<Tabs>
+  <Tab title="macOS">
+    In **Accounts**, select the account and click **Spend 5-Hour Reset…** in the inspector, or Control-click it and choose it there.
+  </Tab>
+  <Tab title="Windows">
+    In **Accounts**, right-click the account and select **Spend 5-hour reset…**.
+  </Tab>
+  <Tab title="Linux">
+    In **Accounts**, open the account's menu and choose **Spend 5-Hour Reset…**.
+  </Tab>
+</Tabs>
+
+There is one entry for each kind the account can spend now. A Codex account's reads **Spend Banked Reset…**. Pitboard asks first, and says how much is still left of the limit the reset refills: spent before that limit is reached, a reset gives back only what was used.
+
+On the command line, name the account:
+
+```sh
+pitboard spend-reset work
+```
+
+```text
+Spend a 5-hour reset of work? It refills its limits now, and a spent reset is not given back. [y/N] y
+Spent a 5-hour reset of work. 1 5-hour reset left.
+```
+
+Where the account can spend more than one kind now, name the kind with `--kind`, such as `--kind weekly`.
+
+The account need not be in use. Pitboard spends the reset of that kind that lapses first, then reads the account's usage again, so what it shows after is what the account holds now.
+
+## When none is spent
+
+Pitboard says why, with a code that [Banked resets](/reference/errors#banked-resets) lists. Where it could not tell whether one was spent, run `pitboard status --fresh` before you try again.

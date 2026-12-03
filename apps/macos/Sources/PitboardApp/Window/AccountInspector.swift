@@ -69,8 +69,8 @@ struct AccountInspector: View {
         if let signIn = detail.signIn {
             LabeledContent(words.window.signIn, value: signIn)
         }
-        if let bankedResets = detail.bankedResets {
-            LabeledContent(words.window.bankedResets, value: bankedResets)
+        ForEach(detail.bankedResets, id: \.name) { held in
+            LabeledContent(held.name, value: held.value)
                 .accessibilityIdentifier("inspector.bankedResets")
         }
         if let warm = detail.warm {

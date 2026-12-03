@@ -1253,10 +1253,16 @@ impl AppCore {
         )
     }
 
-    pub(crate) fn spend_reset(&self, account: &Key) -> Result<(), PitboardError> {
+    pub(crate) fn spend_reset(
+        &self,
+        account: &Key,
+        kind: crate::ResetKind,
+    ) -> Result<(), PitboardError> {
         changed(
             self.front,
-            self.core().core.spend_banked_reset(&account.qualified()),
+            self.core()
+                .core
+                .spend_banked_reset(&account.qualified(), Some(kind.into())),
             |_, _| (),
         )
     }

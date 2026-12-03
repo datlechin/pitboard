@@ -7,6 +7,7 @@
 
 use super::api;
 use super::{configfile, document, live, paths as claude};
+use crate::banked::{Grant, Spend};
 use crate::context::Context;
 use crate::host::{OS, Os};
 use crate::permit::Permit;
@@ -366,11 +367,49 @@ impl Provider for Claude {
     }
 }
 
-fn token(credential: &Credential) -> Result<&str, ProviderError> {
-    access_token(&credential.raw).ok_or_else(|| ProviderError::ShapeUnexpected {
+impl crate::provider::Banks for Claude {
+    fn grants(&self, ctx: &Context, document: &Value) -> Result<Vec<Grant>, ProviderError> {
+        api::reset_grants(ctx, login_token(document)?)
+    }
+
+    // A spend names the account's organisation, which its record keeps and its login does not.
+    fn spend(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        account: &crate::state::Account,
+        document: &Value,
+        grant: &str,
+        key: &str,
+    ) -> Result<Spend, ProviderError> {
+        let organization = account
+            .claude()
+            .map(|detail| detail.organization_uuid)
+            .filter(|uuid| !uuid.is_empty())
+            .ok_or_else(|| ProviderError::ShapeUnexpected {
+                provider: ProviderId::Claude,
+                detail: "its account names no organisation to spend it in".into(),
+            })?;
+        api::spend_reset(
+            ctx,
+            permit,
+            login_token(document)?,
+            organization,
+            grant,
+            key,
+        )
+    }
+}
+
+fn login_token(login: &Value) -> Result<&str, ProviderError> {
+    access_token(login).ok_or_else(|| ProviderError::ShapeUnexpected {
         provider: ProviderId::Claude,
         detail: "it has no claudeAiOauth.accessToken".into(),
     })
+}
+
+fn token(credential: &Credential) -> Result<&str, ProviderError> {
+    login_token(&credential.raw)
 }
 
 pub(super) fn access_token(login: &Value) -> Option<&str> {

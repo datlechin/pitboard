@@ -5,13 +5,14 @@
 use super::words;
 use super::{
     AccountAction, AccountDetail, AccountItem, AccountMenuShown, AccountNote, AccountSection,
-    AccountStanding, ActionKind, Choice, ItemAction, ItemOffer, LimitKind, LimitRow, MenuNotices,
-    NoteKind, Question, RowEnd, Seen, StatusItemShown, WarmDetail,
+    AccountStanding, ActionKind, Choice, HeldResets, ItemAction, ItemOffer, LimitKind, LimitRow,
+    MenuNotices, NoteKind, Question, RowEnd, Seen, StatusItemShown, WarmDetail,
 };
 use crate::Front;
 use crate::account_windows::{forget_message, windows_of_account};
 use crate::model::{Intent, Place, SettingsSection, Sheet};
 use crate::{Account, AccountKey};
+use pitboard_core::banked::{self, Held, ResetKind};
 use pitboard_core::duty::warm;
 use pitboard_core::provider::ProviderId;
 use pitboard_core::state::Key;
@@ -341,7 +342,7 @@ pub(crate) fn item(seen: &Seen, account: &Account) -> AccountItem {
         warm: warm_choice(seen, account).map(|choice| warm_detail(seen.front, choice, warm_note)),
         read_at,
         read: read_ago,
-        banked_resets: banked_resets(account).map(words::banked_resets_held),
+        banked_resets: held_rows(seen, account),
         notes: (notes.iter())
             .filter(|note| match note.kind {
                 NoteKind::Stale => true,
@@ -531,38 +532,57 @@ fn warm_up_now(seen: &Seen, account: &Account) -> Option<AccountAction> {
     })
 }
 
-// Offered where OpenAI last said the account holds some. OpenAI answers a count out of date
-// with a refusal, and the read after it shows the count it holds.
-fn spend_banked_reset(
-    seen: &Seen,
-    account: &Account,
+// One to each kind its service last said the account holds and can spend now. A count out of
+// date is answered with a refusal, and the read after it shows what the account holds.
+fn spend_banked_reset<'a>(
+    seen: &'a Seen,
+    account: &'a Account,
     busy: bool,
-    spoken_name: &str,
-) -> Option<AccountAction> {
-    let key = account
-        .key
-        .as_ref()
-        .filter(|key| key.provider == ProviderId::Codex && account.label.is_some())?;
-    let held = account
-        .usage
-        .as_ref()
-        .and_then(|usage| usage.banked_resets)
-        .filter(|&count| count > 0)?;
-    Some(AccountAction {
-        kind: ActionKind::SpendBankedReset,
-        title: words::spend_banked_reset(seen.front),
-        intent: Some(Intent::SpendReset {
-            account: key.clone().into(),
-        }),
-        window: None,
-        enabled: !busy,
-        confirm: Some(Question {
-            title: words::spend_banked_reset_title(spoken_name),
-            message: words::spend_banked_reset_message(held),
-            confirm: words::SPEND.into(),
-            destructive: false,
-            confirm_is_default: true,
-        }),
+    spoken_name: &'a str,
+) -> impl Iterator<Item = AccountAction> + 'a {
+    let key = account.key.as_ref().filter(|_| account.label.is_some());
+    key.into_iter().flat_map(move |key| {
+        held_by_kind(account)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|held| held.usable)
+            .map(move |held| AccountAction {
+                kind: ActionKind::SpendBankedReset,
+                title: words::spend_reset(seen.front, account.provider, held.kind),
+                intent: Some(Intent::SpendReset {
+                    account: key.clone().into(),
+                    kind: held.kind.into(),
+                }),
+                window: None,
+                enabled: !busy,
+                confirm: Some(Question {
+                    title: words::spend_reset_title(account.provider, held.kind, spoken_name),
+                    message: words::spend_reset_message(
+                        account.provider,
+                        &held,
+                        held.use_by.map(|at| seen.date_of(at)).as_deref(),
+                        left_before(account, held.kind).as_ref(),
+                    ),
+                    confirm: words::SPEND.into(),
+                    destructive: false,
+                    confirm_is_default: true,
+                }),
+            })
+    })
+}
+
+// What is left of the limit a reset of `kind` would refill that is used most, where none of
+// them is used up: spending one then gives back less than it could.
+fn left_before(account: &Account, kind: ResetKind) -> Option<(String, f64)> {
+    let refilled = account.usage.as_ref()?.windows.iter();
+    let most = refilled
+        .filter(|limit| kind.refills(&limit.kind))
+        .max_by(|a, b| a.percent.total_cmp(&b.percent))?;
+    (most.percent < 100.0).then(|| {
+        (
+            pitboard_core::words::scoped_limit_name(most),
+            100.0 - most.percent,
+        )
     })
 }
 
@@ -732,15 +752,34 @@ pub(crate) fn summary(seen: &Seen, account: &Account) -> String {
         return instead;
     }
     let limits = limits_line(seen, account);
-    match banked_resets(account).filter(|count| *count > 0) {
-        Some(count) => words::with_banked_resets(&limits, count),
-        None => limits,
+    match held_by_kind(account).map(|held| banked::total(&held)) {
+        Some(count) if count > 0 => words::with_banked_resets(&limits, count),
+        _ => limits,
     }
 }
 
-// The banked resets its service last said the account holds, where it says.
-fn banked_resets(account: &Account) -> Option<u32> {
-    account.usage.as_ref()?.banked_resets
+// The banked resets its service last said the account holds, a kind at a time, where it says.
+fn held_by_kind(account: &Account) -> Option<Vec<Held>> {
+    let held = account.usage.as_ref()?.banked_resets.as_deref()?;
+    Some(banked::by_kind(held))
+}
+
+// A row to each kind it holds, or one that says it holds none, where its service says.
+fn held_rows(seen: &Seen, account: &Account) -> Vec<HeldResets> {
+    match held_by_kind(account) {
+        None => Vec::new(),
+        Some(held) if held.is_empty() => vec![HeldResets {
+            name: words::banked_resets_name(seen.front),
+            value: words::NONE_HELD.into(),
+        }],
+        Some(held) => held
+            .iter()
+            .map(|held| HeldResets {
+                name: words::held_name(seen.front, account.provider, held.kind),
+                value: words::held_value(held, held.use_by.map(|at| seen.date_of(at)).as_deref()),
+            })
+            .collect(),
+    }
 }
 
 fn limits_line(seen: &Seen, account: &Account) -> String {
@@ -1441,13 +1480,48 @@ mod tests {
             .collect()
     }
 
-    /// The banked resets a Codex account holds end the line under it in the menu, where it
-    /// holds any, a reached limit included. Its details give the
-    /// count whatever it is, so "None" answers whether there is one to spend. An account whose
-    /// service says nothing of them, as Claude Code's, says nothing of them anywhere.
+    fn held(kind: ResetKind, left: u32, use_by: Option<i64>, usable: bool) -> Held {
+        Held {
+            kind,
+            left,
+            use_by,
+            usable,
+        }
+    }
+
+    // What `account` offers to spend, and its details' rows of what it holds.
+    fn offered(
+        front: Front,
+        tool: ProviderId,
+        accounts: Vec<Account>,
+    ) -> impl Fn(&str) -> (AccountItem, Vec<AccountAction>) {
+        let state = read(status(accounts, Vec::new()), vec![tool]);
+        let rows: Vec<AccountItem> = present_on(front, &state, NOW, &Utc)
+            .sections
+            .into_iter()
+            .flat_map(|section| section.accounts)
+            .collect();
+        move |label: &str| {
+            let qualified = Key::new(tool, label).qualified();
+            let row = (rows.iter())
+                .find(|row| row.qualified.as_deref() == Some(qualified.as_str()))
+                .unwrap()
+                .clone();
+            let spends = (row.actions.iter())
+                .filter(|action| action.kind == ActionKind::SpendBankedReset)
+                .cloned()
+                .collect();
+            (row, spends)
+        }
+    }
+
+    /// The banked resets an account holds end the line under it in the menu, all kinds
+    /// together, where it holds any, a reached limit included. Its details give a row to each
+    /// kind, or "None" where it holds none, so they answer whether there is one to spend. An
+    /// account whose service says nothing of them says nothing of them anywhere.
     #[test]
     fn the_banked_resets_an_account_holds_are_in_its_line_and_its_details() {
-        let codex = |label: &str, percent: f64, banked_resets: Option<u32>| {
+        let codex = |label: &str, percent: f64, held: Option<Vec<Held>>| {
             account(Some(label))
                 .of(ProviderId::Codex)
                 .read_at(NOW)
@@ -1456,106 +1530,145 @@ mod tests {
                         .length(18_000)
                         .resets(Some(NOW + HOUR)),
                 ])
-                .banked_resets(banked_resets)
+                .banked_resets(held)
                 .build()
         };
-        let state = read(
-            status(
-                vec![
-                    codex("work", 40.0, Some(2)),
-                    codex("home", 100.0, Some(1)),
-                    codex("spare", 40.0, Some(0)),
-                    codex("old", 40.0, None),
-                ],
-                Vec::new(),
-            ),
-            vec![ProviderId::Codex],
+        let full = |left| Some(vec![held(ResetKind::Full, left, None, true)]);
+        let of = offered(
+            Front::MacMenuBar,
+            ProviderId::Codex,
+            vec![
+                codex("work", 40.0, full(2)),
+                codex("home", 100.0, full(1)),
+                codex("spare", 40.0, Some(Vec::new())),
+                codex("old", 40.0, None),
+            ],
         );
-        let rows: Vec<AccountItem> = present_on(Front::MacMenuBar, &state, NOW, &Utc)
-            .sections
-            .into_iter()
-            .flat_map(|section| section.accounts)
-            .collect();
-        let row = |label: &str| {
-            (rows.iter())
-                .find(|row| row.qualified.as_deref() == Some(&format!("codex/{label}")))
-                .unwrap()
-        };
         let said = |label: &str| {
-            let row = row(label);
-            (row.summary.as_str(), row.detail.banked_resets.as_deref())
+            let (row, _) = of(label);
+            let rows = (row.detail.banked_resets.into_iter())
+                .map(|row| format!("{}: {}", row.name, row.value))
+                .collect::<Vec<_>>();
+            (row.summary, rows)
         };
 
-        let (line, held) = said("work");
+        let (line, rows) = said("work");
         assert!(line.ends_with(". 2 banked resets"), "{line}");
-        assert_eq!(held, Some("2"));
-        let (line, held) = said("home");
+        assert_eq!(rows, ["Banked Resets: 2"]);
+        let (line, rows) = said("home");
         assert!(line.ends_with(". 1 banked reset"), "{line}");
-        assert_eq!(held, Some("1"));
-        let (line, held) = said("spare");
+        assert_eq!(rows, ["Banked Resets: 1"]);
+        let (line, rows) = said("spare");
         assert!(!line.contains("banked"), "{line}");
-        assert_eq!(held, Some("None"));
-        let (line, held) = said("old");
+        assert_eq!(rows, ["Banked Resets: None"]);
+        let (line, rows) = said("old");
         assert!(!line.contains("banked"), "{line}");
-        assert_eq!(held, None);
+        assert!(rows.is_empty());
+    }
+
+    /// A Claude Code account offers to spend each kind it can spend now, in Claude Code's
+    /// names for them, and asks first, saying what one refills, what it holds, and what is
+    /// still left of a limit it would refill. A kind spent only at a limit is said in its
+    /// details and not offered.
+    #[test]
+    fn a_claude_code_account_offers_each_kind_it_can_spend() {
+        let in_a_week = NOW + WEEK;
+        let work = account(Some("work"))
+            .read_at(NOW)
+            .limits(vec![
+                window("five_hour", 40.0)
+                    .length(18_000)
+                    .resets(Some(NOW + HOUR)),
+            ])
+            .banked_resets(Some(vec![
+                held(ResetKind::Weekly, 1, None, false),
+                held(ResetKind::Session, 2, Some(in_a_week), true),
+                held(ResetKind::Full, 1, None, true),
+            ]))
+            .build();
+        let (row, spends) = offered(Front::MacMenuBar, ProviderId::Claude, vec![work])("work");
+
+        assert!(
+            row.summary.ends_with(". 4 banked resets"),
+            "{}",
+            row.summary
+        );
+        let rows: Vec<(&str, &str)> = (row.detail.banked_resets.iter())
+            .map(|row| (row.name.as_str(), row.value.as_str()))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                ("5-Hour Resets", "2, the first to use by Jan 22"),
+                ("Weekly Resets", "1, spent only at a limit"),
+                ("Full Resets", "1"),
+            ]
+        );
+
+        let titles: Vec<&str> = spends.iter().map(|action| action.title.as_str()).collect();
+        assert_eq!(titles, ["Spend 5-Hour Reset…", "Spend Full Reset…"]);
+        let session = &spends[0];
+        assert_eq!(
+            session.intent,
+            Some(Intent::SpendReset {
+                account: Key::new(ProviderId::Claude, "work").into(),
+                kind: crate::ResetKind::Session,
+            })
+        );
+        let asked = session.confirm.clone().expect("asked first");
+        assert_eq!(asked.title, "Spend a 5-hour reset of “work”?");
+        assert_eq!(
+            asked.message,
+            "Anthropic refills its 5-hour limit now, and a spent reset is not given back. It \
+             holds 2 5-hour resets, the first to use by Jan 22. It still has 60% of its 5-hour \
+             limit left."
+        );
     }
 
     /// A Codex account holding banked resets offers to spend one, asking first, and one
     /// holding none, or not known to hold any, offers nothing of the kind.
     #[test]
     fn a_codex_account_holding_banked_resets_offers_to_spend_one() {
-        let codex_account = |label: &str, banked: Option<u32>| {
+        let codex_account = |label: &str, banked: Option<Vec<Held>>| {
             account(Some(label))
                 .of(ProviderId::Codex)
                 .read_at(NOW)
                 .banked_resets(banked)
                 .build()
         };
-        let state = read(
-            status(
-                vec![
-                    codex_account("work", Some(2)),
-                    codex_account("spare", Some(0)),
-                    codex_account("old", None),
-                ],
-                Vec::new(),
-            ),
-            vec![ProviderId::Codex],
+        let of = offered(
+            Front::MacMenuBar,
+            ProviderId::Codex,
+            vec![
+                codex_account("work", Some(vec![held(ResetKind::Full, 2, None, true)])),
+                codex_account("spare", Some(Vec::new())),
+                codex_account("old", None),
+            ],
         );
-        let rows: Vec<AccountItem> = present_on(Front::MacMenuBar, &state, NOW, &Utc)
-            .sections
-            .into_iter()
-            .flat_map(|section| section.accounts)
-            .collect();
-        let spend = |label: &str| {
-            rows.iter()
-                .find(|row| row.qualified.as_deref() == Some(&format!("codex/{label}")))
-                .unwrap()
-                .actions
-                .iter()
-                .find(|action| action.kind == ActionKind::SpendBankedReset)
-                .cloned()
+        let (_, spends) = of("work");
+        let [offered] = spends.as_slice() else {
+            panic!("one offered: {spends:?}")
         };
-        let offered = spend("work").expect("offered");
         assert_eq!(offered.title, "Spend Banked Reset…");
         assert!(offered.enabled);
         assert_eq!(
             offered.intent,
             Some(Intent::SpendReset {
-                account: Key::new(ProviderId::Codex, "work").into()
+                account: Key::new(ProviderId::Codex, "work").into(),
+                kind: crate::ResetKind::Full,
             })
         );
-        let asked = offered.confirm.expect("asked first");
+        let asked = offered.confirm.clone().expect("asked first");
         assert_eq!(asked.title, "Spend a banked reset of “work”?");
         assert_eq!(asked.confirm, "Spend");
-        assert!(
-            asked.message.contains("2 banked resets"),
-            "{}",
-            asked.message
+        assert_eq!(
+            asked.message,
+            "OpenAI refills its limits now, and a spent reset is not given back. It holds 2 \
+             banked resets."
         );
         assert!(!asked.destructive);
-        assert_eq!(spend("spare"), None);
-        assert_eq!(spend("old"), None);
+        assert!(of("spare").1.is_empty());
+        assert!(of("old").1.is_empty());
     }
 
     #[test]

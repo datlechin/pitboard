@@ -5,7 +5,8 @@ use adw::prelude::*;
 use atspi::Role;
 use pitboard_linux::window::{AccountGroup, LimitRow, NoticeRow, level_name};
 use pitboard_model::{
-    AccountNote, ActionKind, LimitPace, NoteKind, PaceStanding, RowEnd, UsageLevel,
+    AccountAction, AccountKey, AccountNote, ActionKind, HeldResets, Intent, LimitPace, NoteKind,
+    PaceStanding, ResetKind, RowEnd, Tool, UsageLevel,
 };
 
 use super::harness::{App, PATIENCE, Screen, eventually, owned, session};
@@ -137,18 +138,100 @@ fn the_banked_resets_an_account_holds_are_a_property_of_it() {
     let section = viewed.shown.snapshot().sections[0].clone();
     let mut item = section.accounts[0].clone();
     let account = group(&viewed, &item.title);
-    let label = words::app().window.banked_resets;
+    let kinds = vec![
+        HeldResets {
+            name: "5-Hour Resets".into(),
+            value: "2, the first to use by Dec 20".into(),
+        },
+        HeldResets {
+            name: "Weekly Resets".into(),
+            value: "1, spent only at a limit".into(),
+        },
+    ];
     let held = |account: &AccountGroup| {
         (every::<adw::ActionRow>(account).iter())
-            .find(|row| row.title() == label)
-            .map(|row| row.subtitle().unwrap_or_default().to_string())
+            .filter(|row| kinds.iter().any(|kind| row.title() == kind.name))
+            .map(|row| HeldResets {
+                name: row.title().to_string(),
+                value: row.subtitle().unwrap_or_default().to_string(),
+            })
+            .collect::<Vec<_>>()
     };
-    item.detail.banked_resets = Some("2".into());
+    item.detail.banked_resets = kinds.clone();
     account.show(&section, &item);
-    assert_eq!(held(&account).as_deref(), Some("2"));
-    item.detail.banked_resets = None;
+    assert_eq!(held(&account), kinds);
+    item.detail.banked_resets = Vec::new();
     account.show(&section, &item);
-    assert_eq!(held(&account), None);
+    assert_eq!(held(&account), []);
+}
+
+// Each kind of banked reset the model offers to spend is its own entry in the group's menu,
+// and the one chosen sends its own kind once its question is answered.
+#[gtk::test]
+fn each_kind_of_banked_reset_is_spent_from_its_own_entry() {
+    let viewed = Viewed::of("twoTools");
+    let section = (viewed.shown.snapshot().sections.into_iter())
+        .find(|section| {
+            section
+                .accounts
+                .iter()
+                .any(|item| item.qualified.as_deref() == Some("codex/main"))
+        })
+        .expect("Codex's section");
+    let mut item = (section.accounts.iter())
+        .find(|item| item.qualified.as_deref() == Some("codex/main"))
+        .expect("codex/main")
+        .clone();
+    let spend = (item.actions.iter())
+        .find(|action| action.kind == ActionKind::SpendBankedReset)
+        .expect("a banked reset to spend")
+        .clone();
+    let another = AccountAction {
+        title: "Spend Another Reset…".into(),
+        intent: Some(Intent::SpendReset {
+            account: AccountKey {
+                tool: Tool::Codex,
+                label: "main".into(),
+            },
+            kind: ResetKind::Session,
+        }),
+        ..spend.clone()
+    };
+    let at = (item.actions.iter())
+        .position(|action| action.kind == ActionKind::SpendBankedReset)
+        .unwrap();
+    item.actions.insert(at + 1, another.clone());
+    let account = group(&viewed, &item.title);
+    account.show(&section, &item);
+
+    let menu = every::<gtk::MenuButton>(&account)
+        .into_iter()
+        .find_map(|button| button.menu_model())
+        .expect("its menu");
+    let titles: Vec<String> = (0..menu.n_items())
+        .filter_map(|at| menu.item_link(at, gtk::gio::MENU_LINK_SECTION))
+        .flat_map(|section| {
+            (0..section.n_items())
+                .filter_map(|at| {
+                    section
+                        .item_attribute_value(at, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
+                        .and_then(|label| label.get::<String>())
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(titles.contains(&spend.title), "{titles:?}");
+    assert!(titles.contains(&another.title), "{titles:?}");
+
+    account
+        .activate_action("account.spend-banked-reset", Some(&1u32.to_variant()))
+        .expect("its menu's second spend");
+    viewed
+        .dialog()
+        .activate_action("default.activate", None)
+        .expect("the question's default");
+    viewed.until("answered", |_| viewed.window.visible_dialog().is_none());
+    assert_eq!(viewed.sent(), [another.intent.unwrap()]);
 }
 
 // Over AT-SPI, as a screen reader's user finds them: the label and the button GTK names by

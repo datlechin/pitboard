@@ -335,30 +335,34 @@ Usage: pitboard spend-reset [OPTIONS] <LABEL>
 
 | Argument or option | Description |
 | --- | --- |
-| `<LABEL>` | The Codex account to spend one of |
+| `<LABEL>` | The Claude Code or Codex account to spend one of |
+| `--kind <KIND>` | Which kind to spend, where the account holds more than one it can spend now |
 | `-y, --yes` | Do not ask first; needed without a terminal or with `--json` |
 
-`spend-reset` spends one of a Codex account's banked resets, which resets the account's limits now. `pitboard status` says how many each account holds. The account need not be in use: Pitboard spends it with the account's parked login, or with the login Codex holds for the account in use.
+`spend-reset` spends one of an account's banked resets. [Spend banked resets](/guides/banked-resets) says what they are and how Pitboard spends them.
 
-As Codex does, Pitboard asks OpenAI which banked resets the account holds, then spends one under a request ID of its own. It picks the one that lapses first, so none lapses unspent while another is spent, so OpenAI spends it once however often the request arrives. Whatever OpenAI answers, Pitboard then asks for the account's usage again, so `pitboard status` says what it holds now.
+A Codex reset is always `full`. A Claude Code reset is one of four kinds, as Claude Code names them (read in 2.1.335 on macOS):
 
-At a terminal, without `--yes` or `--json`, `spend-reset` asks on standard error:
+| `--kind` | Claude Code calls it | Refills |
+| --- | --- | --- |
+| `5-hour` | 5-hour reset | The five-hour limit |
+| `weekly` | weekly reset | The weekly limits |
+| `full` | full reset | Every limit |
+| `fable` | Fable reset | The five-hour limit, and what Fable used of the weekly limit |
 
-```text
-Spend one of codex/work's banked resets? OpenAI resets its limits now, and a spent reset is not given back. [y/N]
-```
-
-Anywhere else it needs `--yes`, and refuses with `confirmation_needed` without it. [Banked resets](/reference/errors#banked-resets) lists what it refuses.
-
-```sh
-pitboard spend-reset codex/work --yes
-```
+At a terminal, without `--yes` or `--json`, it asks on standard error:
 
 ```text
-Spent a banked reset of codex/work: 2 limits reset, 1 banked reset left.
+Spend a 5-hour reset of work? It refills its limits now, and a spent reset is not given back. [y/N]
 ```
 
-With `--json`, `data` gives `label`, `limits`, the number of limits the reset reset, and `left`, the banked resets the account holds after, or `null` where OpenAI's usage did not say.
+Anywhere else it needs `--yes`, and refuses with `confirmation_needed` without it. [Banked resets](/reference/errors#banked-resets) lists what else it refuses.
+
+```text
+Spent a 5-hour reset of work. 1 5-hour reset left.
+```
+
+With `--json`, `data` gives `label`, `kind`, as `--kind` takes it, and `left`, how many of that kind the account holds after, or `null` where its usage did not say.
 
 ## `watch`
 

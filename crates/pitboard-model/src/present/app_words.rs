@@ -56,7 +56,6 @@ pub struct WindowWords {
     pub plan: String,
     pub sign_in: String,
     pub warm_up: String,
-    pub banked_resets: String,
     // what VoiceOver and Narrator call the spinner while the checks run
     pub checking: String,
 }
@@ -398,7 +397,6 @@ pub fn app_words(front: Front) -> AppWords {
             plan: "Plan".into(),
             sign_in: titled(front, "Sign-In", "Sign-in"),
             warm_up: words::warm_up(front),
-            banked_resets: titled(front, "Banked Resets", "Banked resets"),
             checking: "Checking".into(),
         },
         activity: ActivityWords {

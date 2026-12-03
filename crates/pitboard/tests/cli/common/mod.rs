@@ -169,8 +169,7 @@ impl Env {
         }
 
         let mut server = mockito::Server::new();
-        let usage = server
-            .mock("GET", "/api/oauth/usage")
+        let usage = usage_asked(&mut server)
             .with_status(200)
             .with_body(
                 serde_json::json!({
@@ -238,9 +237,7 @@ impl Env {
     /// the one the environment started with.
     pub(crate) fn expect_usage_requests(&mut self, expected: usize) {
         self.usage.remove();
-        self.usage = self
-            .server
-            .mock("GET", "/api/oauth/usage")
+        self.usage = usage_asked(&mut self.server)
             .with_status(200)
             .with_body(
                 serde_json::json!({
@@ -308,9 +305,7 @@ impl Env {
             pitboard_core::time::local(epoch, "%Y-%m-%dT%H:%M:%S%:z")
         };
         self.usage.remove();
-        self.usage = self
-            .server
-            .mock("GET", "/api/oauth/usage")
+        self.usage = usage_asked(&mut self.server)
             .with_status(200)
             .with_body(
                 serde_json::json!({
@@ -324,13 +319,56 @@ impl Env {
             .create();
     }
 
+    /// Make Anthropic answer every Claude Code account's usage as Claude Code asks for it, with
+    /// `grants` as the banked resets its `cedar_ember` says it holds.
+    pub(crate) fn claude_grants(&mut self, grants: serde_json::Value) {
+        self.usage.remove();
+        self.usage = usage_asked(&mut self.server)
+            .with_status(200)
+            .with_body(
+                serde_json::json!({
+                    "limits": [
+                        {"kind": "session", "percent": 100, "resets_at": "2099-01-01T10:00:00+00:00"},
+                        {"kind": "weekly_all", "percent": 40, "resets_at": "2099-01-05T02:00:00+00:00"},
+                    ],
+                    "cedar_ember": {"eligible": true, "grants": grants},
+                })
+                .to_string(),
+            )
+            .create();
+    }
+
+    /// Make Anthropic answer a spend of the banked reset `grant` names, of the organisation
+    /// `organization`, named with a key of its own, with `answer`. The caller keeps the mock
+    /// alive and asserts how often it was asked.
+    pub(crate) fn claude_spends(
+        &mut self,
+        organization: &str,
+        grant: &str,
+        answer: &serde_json::Value,
+        times: usize,
+    ) -> mockito::Mock {
+        as_claude_code(self.server.mock(
+            "POST",
+            format!("/api/organizations/{organization}/reset_rate_limits").as_str(),
+        ))
+        .match_body(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::PartialJson(
+                serde_json::json!({"program": "cedar_ember", "grant_id": grant}),
+            ),
+            mockito::Matcher::Regex(r#""request_id":"[0-9a-f]{8}-[0-9a-f]{4}-4"#.into()),
+        ]))
+        .with_status(200)
+        .with_body(answer.to_string())
+        .expect(times)
+        .create()
+    }
+
     /// Make Anthropic answer as for a Team seat: a five-hour limit at 20% and one model's
     /// weekly limit, every limit listed, and no weekly limit for all models.
     pub(crate) fn team_seat_usage(&mut self) {
         self.usage.remove();
-        self.usage = self
-            .server
-            .mock("GET", "/api/oauth/usage")
+        self.usage = usage_asked(&mut self.server)
             .with_status(200)
             .with_body(
                 serde_json::json!({
@@ -1526,3 +1564,22 @@ const WHOSE: [(&str, &str); 2] = [
     ("POST", "/api/oauth/validate"),
     ("GET", "/api/oauth/profile"),
 ];
+
+/// Anthropic's usage, asked for as Claude Code asks for it: by Claude Code, with the banked
+/// resets the account holds, and without spending one.
+fn usage_asked(server: &mut mockito::Server) -> mockito::Mock {
+    as_claude_code(server.mock("GET", "/api/oauth/usage")).match_query(mockito::Matcher::AllOf(
+        vec![
+            mockito::Matcher::UrlEncoded("cedar_ember".into(), "1".into()),
+            mockito::Matcher::UrlEncoded("skip_spend".into(), "1".into()),
+        ],
+    ))
+}
+
+/// A request Claude Code sends, as it names itself: Anthropic offers banked resets to no other.
+fn as_claude_code(mock: mockito::Mock) -> mockito::Mock {
+    mock.match_header("x-app", "cli").match_header(
+        "user-agent",
+        mockito::Matcher::Regex(r"^claude-cli/\d+\.\d+\.\d+ \(external, cli\)$".into()),
+    )
+}

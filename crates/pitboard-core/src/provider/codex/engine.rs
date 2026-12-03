@@ -1,6 +1,7 @@
 //! Codex CLI behind the provider boundary, on the facts in [`super::assumptions`].
 
 use super::{api, layers, paths};
+use crate::banked::{Grant, Spend};
 use crate::context::Context;
 use crate::host::Os;
 use crate::permit::Permit;
@@ -558,32 +559,30 @@ fn asked_with<'a>(
     ))
 }
 
-/// The banked resets the account whose login `document` is can spend now.
-pub(crate) fn reset_credits(
-    ctx: &Context,
-    document: &Value,
-) -> Result<Vec<api::Credit>, ProviderError> {
-    let claims = document["tokens"]["id_token"]
-        .as_str()
-        .and_then(jwt::claims);
-    let (access, login) = asked_with(document, claims.as_ref())?;
-    api::reset_credits(ctx, access, login)
-}
+impl crate::provider::Banks for Codex {
+    fn grants(&self, ctx: &Context, document: &Value) -> Result<Vec<Grant>, ProviderError> {
+        let claims = document["tokens"]["id_token"]
+            .as_str()
+            .and_then(jwt::claims);
+        let (access, login) = asked_with(document, claims.as_ref())?;
+        api::reset_credits(ctx, access, login)
+    }
 
-/// Spends the banked reset `credit` names, of the account whose login `document` is, under
-/// `key`.
-pub(crate) fn spend_reset(
-    ctx: &Context,
-    permit: Permit,
-    document: &Value,
-    credit: &str,
-    key: &str,
-) -> Result<api::Spend, ProviderError> {
-    let claims = document["tokens"]["id_token"]
-        .as_str()
-        .and_then(jwt::claims);
-    let (access, login) = asked_with(document, claims.as_ref())?;
-    api::spend_reset(ctx, permit, access, login, credit, key)
+    fn spend(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        _account: &crate::state::Account,
+        document: &Value,
+        grant: &str,
+        key: &str,
+    ) -> Result<Spend, ProviderError> {
+        let claims = document["tokens"]["id_token"]
+            .as_str()
+            .and_then(jwt::claims);
+        let (access, login) = asked_with(document, claims.as_ref())?;
+        api::spend_reset(ctx, permit, access, login, grant, key)
+    }
 }
 
 #[cfg(test)]

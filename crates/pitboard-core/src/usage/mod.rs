@@ -124,11 +124,9 @@ pub struct Snapshot {
     #[serde(default)]
     pub lists_every_limit: bool,
     pub source: Source,
-    /// How many banked resets the account holds, as its service last said. `None` where the
-    /// answer said nothing of them: every service but OpenAI's, and a reading taken before
-    /// Pitboard read them.
+    /// As its service last said, by kind; `None` where its answer said nothing of them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub banked_resets: Option<u32>,
+    pub banked_resets: Option<Vec<crate::banked::Held>>,
 }
 
 impl Snapshot {
@@ -285,7 +283,7 @@ pub(crate) fn answered(known: Option<&Snapshot>, answer: &Snapshot, now: i64) ->
         answered_at: answer.answered_at,
         lists_every_limit: answer.lists_every_limit,
         source: answer.source,
-        banked_resets: answer.banked_resets,
+        banked_resets: answer.banked_resets.clone(),
     }
 }
 
@@ -726,24 +724,35 @@ mod tests {
     #[test]
     fn the_banked_resets_held_are_the_latest_answers() {
         let week = || vec![measured("seven_day", 40.0, Some(NOW + 50 * HOUR))];
+        let holding = |left| {
+            Some(vec![crate::banked::Held {
+                kind: crate::banked::ResetKind::Full,
+                left,
+                use_by: None,
+                usable: true,
+            }])
+        };
         let known = Snapshot {
-            banked_resets: Some(2),
+            banked_resets: holding(2),
             ..held(week(), NOW - 600, Some(NOW - 600))
         };
         let spent = Snapshot {
-            banked_resets: Some(1),
+            banked_resets: holding(1),
             ..answer(week(), NOW)
         };
-        assert_eq!(answered(Some(&known), &spent, NOW).banked_resets, Some(1));
+        assert_eq!(
+            answered(Some(&known), &spent, NOW).banked_resets,
+            holding(1)
+        );
         let silent = answer(week(), NOW);
         assert_eq!(answered(Some(&known), &silent, NOW).banked_resets, None);
         let older = Snapshot {
-            banked_resets: Some(0),
+            banked_resets: Some(Vec::new()),
             ..answer(week(), NOW - 900)
         };
         assert_eq!(
             answered(Some(&known), &older, NOW).banked_resets,
-            Some(2),
+            holding(2),
             "an answer older than the one held changes nothing"
         );
 

@@ -1049,12 +1049,16 @@ _pitboard() {
             return 0
             ;;
         pitboard__subcmd__spend__subcmd__reset)
-            opts="-y -h --yes --json --help"
+            opts="-y -h --kind --yes --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
             case "${prev}" in
+                --kind)
+                    COMPREPLY=($(compgen -W "5-hour weekly full fable" -- "${cur}"))
+                    return 0
+                    ;;
                 *)
                     COMPREPLY=()
                     ;;
