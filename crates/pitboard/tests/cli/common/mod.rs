@@ -913,6 +913,7 @@ impl Env {
                 "primary_window": window(five_hour, 18_000, 1_789_990_000),
                 "secondary_window": window(weekly, 604_800, 1_790_500_000),
             },
+            "rate_limit_reset_credits": {"available_count": 2, "applicable_available_count": 2},
         }));
     }
 

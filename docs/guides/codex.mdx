@@ -52,5 +52,6 @@ The restarted server takes the app's environment, not your shell's. If Codex nee
 - Pitboard never switches Codex by itself.
 - Pitboard identifies a Codex login from the login itself, without asking OpenAI. See [How Pitboard knows whose login it is](/concepts/identity).
 - A switch asks OpenAI whether the parked login works by [reading that account's usage](/concepts/usage#where-the-numbers-come-from), which spends none of its limits.
+- Pitboard shows how many [banked resets](/reference/account-status) each Codex account holds, from the same usage reading, and never spends one.
 - A parked Codex login shows `ready` with no `good for` time, because Codex states no lifetime for its login (read in 0.154.0).
 - On macOS, Pitboard passes every parked Codex login to `security` as an argument: see [Large logins on macOS](/security#large-logins-on-macos).

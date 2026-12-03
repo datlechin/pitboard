@@ -9,9 +9,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Pitboard shows how many banked resets each Codex account holds, under its limits in
-  `pitboard status` and at the end of its line in the app, where it holds any.
-  `pitboard status --json` gives the count as `usage.banked_resets`.
+- Pitboard shows how many banked resets each Codex account holds: in the account's details in
+  the app, and, where it holds any, at the end of its line in the menu and under its limits in
+  `pitboard status`. `pitboard status --json` gives the count as `usage.banked_resets`.
 
 ## [1.0.0-beta.16] - 2026-11-29
 

@@ -341,6 +341,7 @@ pub(crate) fn item(seen: &Seen, account: &Account) -> AccountItem {
         warm: warm_choice(seen, account).map(|choice| warm_detail(seen.front, choice, warm_note)),
         read_at,
         read: read_ago,
+        banked_resets: banked_resets(account).map(words::banked_resets_held),
         notes: (notes.iter())
             .filter(|note| match note.kind {
                 NoteKind::Stale => true,
@@ -694,14 +695,19 @@ pub(crate) fn summary(seen: &Seen, account: &Account) -> String {
     if let Some(instead) = in_place_of_limits(seen, account) {
         return instead;
     }
-    let limits = limits_summary(seen, account);
-    match (account.usage.as_ref()).and_then(|usage| usage.banked_resets) {
-        Some(count) if count > 0 => words::with_banked_resets(&limits, count),
-        _ => limits,
+    let limits = limits_line(seen, account);
+    match banked_resets(account).filter(|count| *count > 0) {
+        Some(count) => words::with_banked_resets(&limits, count),
+        None => limits,
     }
 }
 
-fn limits_summary(seen: &Seen, account: &Account) -> String {
+// The banked resets its service last said the account holds, where it says.
+fn banked_resets(account: &Account) -> Option<u32> {
+    account.usage.as_ref()?.banked_resets
+}
+
+fn limits_line(seen: &Seen, account: &Account) -> String {
     if !seen.state.preferences.show_pace || reached_limit(seen, account) {
         return limits_said(seen, account);
     }
@@ -1399,31 +1405,31 @@ mod tests {
             .collect()
     }
 
-    /// The banked resets an account holds end the line under it, where there are some, and
-    /// most of all where a limit is reached, since spending one is what lifts it.
+    /// The banked resets a Codex account holds end the line under it in the menu, where it
+    /// holds any, a reached limit included, since spending one lifts it. Its details give the
+    /// count whatever it is, so "None" answers whether there is one to spend. An account whose
+    /// service says nothing of them, as Claude Code's, says nothing of them anywhere.
     #[test]
-    fn the_banked_resets_an_account_holds_end_the_line_under_it() {
-        let codex_account = |label: &str, percent: f64, banked: Option<u32>| {
-            let made = account(Some(label))
+    fn the_banked_resets_an_account_holds_are_in_its_line_and_its_details() {
+        let codex = |label: &str, percent: f64, banked_resets: Option<u32>| {
+            account(Some(label))
                 .of(ProviderId::Codex)
                 .read_at(NOW)
                 .limits(vec![
                     window("five_hour", percent)
                         .length(18_000)
                         .resets(Some(NOW + HOUR)),
-                ]);
-            match banked {
-                Some(count) => made.banked(count).build(),
-                None => made.build(),
-            }
+                ])
+                .banked_resets(banked_resets)
+                .build()
         };
         let state = read(
             status(
                 vec![
-                    codex_account("work", 40.0, Some(2)),
-                    codex_account("home", 100.0, Some(1)),
-                    codex_account("spare", 40.0, Some(0)),
-                    codex_account("old", 40.0, None),
+                    codex("work", 40.0, Some(2)),
+                    codex("home", 100.0, Some(1)),
+                    codex("spare", 40.0, Some(0)),
+                    codex("old", 40.0, None),
                 ],
                 Vec::new(),
             ),
@@ -1434,24 +1440,28 @@ mod tests {
             .into_iter()
             .flat_map(|section| section.accounts)
             .collect();
-        let line = |label: &str| {
-            rows.iter()
+        let row = |label: &str| {
+            (rows.iter())
                 .find(|row| row.qualified.as_deref() == Some(&format!("codex/{label}")))
-                .map(|row| row.summary.clone())
                 .unwrap()
         };
-        assert!(
-            line("work").ends_with(". 2 banked resets"),
-            "{}",
-            line("work")
-        );
-        assert!(
-            line("home").ends_with(". 1 banked reset"),
-            "{}",
-            line("home")
-        );
-        assert!(!line("spare").contains("banked"), "{}", line("spare"));
-        assert!(!line("old").contains("banked"), "{}", line("old"));
+        let said = |label: &str| {
+            let row = row(label);
+            (row.summary.as_str(), row.detail.banked_resets.as_deref())
+        };
+
+        let (line, held) = said("work");
+        assert!(line.ends_with(". 2 banked resets"), "{line}");
+        assert_eq!(held, Some("2"));
+        let (line, held) = said("home");
+        assert!(line.ends_with(". 1 banked reset"), "{line}");
+        assert_eq!(held, Some("1"));
+        let (line, held) = said("spare");
+        assert!(!line.contains("banked"), "{line}");
+        assert_eq!(held, Some("None"));
+        let (line, held) = said("old");
+        assert!(!line.contains("banked"), "{line}");
+        assert_eq!(held, None);
     }
 
     #[test]

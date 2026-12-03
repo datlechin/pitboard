@@ -524,7 +524,7 @@ impl Stage {
             answered_at: Some(self.now),
             lists_every_limit: person.tool == ProviderId::Claude,
             source: usage::Source::Live,
-            banked_resets: None,
+            banked_resets: banked_resets(person),
         }
     }
 
@@ -1082,6 +1082,16 @@ fn uses(machine: &Stage, person: &Person) {
         machine.has_used(person, &[("seven_day", 7.0, week, 500_000)]);
     } else if *person == codex_spare() {
         machine.has_used(person, &[("seven_day", 0.0, week, week)]);
+    }
+}
+
+/// The banked resets `person`'s service says they hold. OpenAI's answer always says, none
+/// included (`codex_usage_endpoint`), and Anthropic's never does.
+fn banked_resets(person: &Person) -> Option<u32> {
+    match person.tool {
+        ProviderId::Codex if *person == codex_main() => Some(2),
+        ProviderId::Codex => Some(0),
+        _ => None,
     }
 }
 

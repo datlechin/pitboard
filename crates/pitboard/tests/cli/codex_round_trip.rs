@@ -342,3 +342,21 @@ fn a_codex_answer_gives_a_models_limits_and_nothing_of_another_account() {
     assert!(another["usage"].is_null(), "{another}");
     assert_eq!(another["stale"], "answer_not_understood");
 }
+
+/// OpenAI's usage answer says how many banked resets the account holds
+/// (`codex_usage_endpoint`). `status` says so under its limits, and the reading keeps it, so
+/// `--offline` says it too.
+#[test]
+fn the_banked_resets_a_codex_account_holds_are_said_and_kept() {
+    let mut env = Env::new("codex-banked-resets");
+    env.codex_usage(10.0, 20.0);
+    env.sign_in_codex(&env.uuid('w'), "w@example.com", "codex-refresh-w");
+    let (_, err, code) = env.run(&["enroll", "codex/work"]);
+    assert_eq!(code, 0, "enroll codex/work: {err}");
+
+    for args in [&["status", "--fresh"][..], &["status", "--offline"]] {
+        let (out, err, code) = env.run(args);
+        assert_eq!(code, 0, "{args:?}: {err}");
+        assert!(out.contains("2 banked resets"), "{args:?}: {out}");
+    }
+}

@@ -195,7 +195,7 @@ Each object in `accounts`:
 | `switchable` | boolean | `true` when `pitboard use` can switch to it: it is not in use, the `refresh_expires_at` of its parked login has not passed, and its service did not refuse that login (`login_refused`). |
 | `parked` | object or null | The parked login's `parked_at` and its expiries, as the next table lists, or `null` when nothing is parked. |
 | `lasts` | object or null | `seconds` and `why`. For the account in use, until its first limit runs out at its [pace](/concepts/usage#pace) (`why` is `filling`), or else until its first reset (`resets`). For any other account, until its first reset. `null` when no limit has a reset ahead. |
-| `usage` | object or null | The reading: `source`, `observed_at` (when it was taken), `banked_resets` and `windows`. `banked_resets` is how many banked resets the account holds, as its service last said, `0` included; `null` where its service says nothing of them, as for every account but Codex's. `null` when no usage is known. |
+| `usage` | object or null | The reading: `source`, `observed_at` (when it was taken), `banked_resets` and `windows`. `null` when no usage is known. |
 | `stale` | string or null | Why the reading is not live, as [Stale codes](/reference/errors#stale-codes) lists. |
 | `provider` | string | `claude`, `codex`, `desktop` or `agy`. |
 | `qualified` | string or null | The label with its tool, such as `claude/work`. `null` for a login nobody enrolled. |
@@ -212,6 +212,8 @@ Which expiries `parked` gives depends on the tool. A time is `null` where it is 
 | Claude Desktop | Always `null` | Always `null` | The expiry its session cookie carries |
 
 `source` is `live` when Pitboard asked the service this time. It is `remembered` for the last reading Pitboard recorded, from the command line, the app or a Claude Code status line.
+
+`banked_resets` is how many banked resets a Codex account holds, as OpenAI last said, `0` included. It is `null` on an account of any other tool, whose service says nothing of them.
 
 Each object in `windows` is one limit:
 

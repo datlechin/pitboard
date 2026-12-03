@@ -366,6 +366,27 @@ public sealed class AccountsPageTests
             string.Join(", ", Views.Visible<Button>(spare).Select(AutomationProperties.GetAutomationId).Where(id => id.StartsWith("detail.window", StringComparison.Ordinal) || id is "detail.rename" or "detail.remove")));
     }
 
+    // Opened, a row says how many banked resets the account holds where its service says, with a card Narrator names,
+    // and has no such card where it says nothing of them.
+    [UITestMethod]
+    public async Task AnOpenedRowSaysHowManyBankedResetsTheAccountHolds()
+    {
+        var holding = Spare() with { Detail = Spare().Detail with { BankedResets = "2" } };
+        var (page, _, app) = await Over(Listing(holding));
+        var spare = Row(page, "claude/spare");
+        await Open(spare, "Saved sign-in valid until Nov 20");
+
+        var card = Views.Element<SettingsCard>(spare, "detail.bankedResets");
+        Assert.AreEqual(Words.Window.BankedResets, card.Header as string);
+        Assert.AreEqual("2", card.Description as string);
+        Assert.AreEqual(Words.Window.BankedResets, AutomationProperties.GetName(card));
+
+        app.Apply(Listing(Spare()) with { Revision = 2 });
+        await Views.Until(
+            () => !Views.Visible<SettingsCard>(spare).Any(shown => shown.Header as string == Words.Window.BankedResets),
+            "the banked resets were still said");
+    }
+
     // Plan 7: an opened row offers what the row's shortcut menu does past the row's own button, such as Sign in again…
     // for a saved sign-in about to expire, whose note names no button of its own.
     [UITestMethod]

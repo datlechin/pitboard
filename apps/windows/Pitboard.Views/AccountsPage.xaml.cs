@@ -134,6 +134,10 @@ public sealed partial class AccountsPage : Page
 
     public static Visibility SignInShown(AccountItem item) => Look.Shown(item.Detail.SignIn is not null);
 
+    public static string BankedResetsOf(AccountItem item) => item.Detail.BankedResets ?? "";
+
+    public static Visibility BankedResetsShown(AccountItem item) => Look.Shown(item.Detail.BankedResets is not null);
+
     public static string WarmOf(AccountItem item) => item.Detail.Warm?.Said ?? "";
 
     public static Visibility WarmShown(AccountItem item) => Look.Shown(item.Detail.Warm is not null);
