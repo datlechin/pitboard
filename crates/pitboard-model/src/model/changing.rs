@@ -250,7 +250,7 @@ fn a_banked_reset_is_spent_for_its_account_and_a_refusal_is_said() {
     assert_eq!(refused.code.as_deref(), Some("banked_reset_none_held"));
     assert_eq!(
         words::could_not(&refused.doing),
-        "Couldn’t use a banked reset of work"
+        "Couldn’t spend a banked reset of work"
     );
 }
 

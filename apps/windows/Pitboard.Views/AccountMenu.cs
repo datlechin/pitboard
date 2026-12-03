@@ -55,7 +55,7 @@ public static class AccountMenu
         ActionKind.Add => "A",
         ActionKind.Rename => "M",
         ActionKind.WarmUpNow => "W",
-        ActionKind.UseBankedReset => "B",
+        ActionKind.SpendBankedReset => "B",
         ActionKind.OpenWindow => "O",
         ActionKind.Remove => "R",
         _ => "",

@@ -340,7 +340,7 @@ Usage: pitboard spend-reset [OPTIONS] <LABEL>
 
 `spend-reset` spends one of a Codex account's banked resets, which resets the account's limits now. `pitboard status` says how many each account holds. The account need not be in use: Pitboard spends it with the account's parked login, or with the login Codex holds for the account in use.
 
-Each spend is sent once, under a request ID of its own, and Pitboard asks OpenAI for the account's usage again after it, whatever OpenAI answered.
+As Codex does, Pitboard asks OpenAI which banked resets the account holds and spends the one that lapses first, under a request ID of its own, so OpenAI spends it once however often the request arrives. Whatever OpenAI answers, Pitboard then asks for the account's usage again, so `pitboard status` says what it holds now.
 
 At a terminal, without `--yes` or `--json`, `spend-reset` asks on standard error:
 

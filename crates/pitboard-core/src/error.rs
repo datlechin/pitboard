@@ -298,11 +298,21 @@ pub enum Error {
     )]
     BankedResetNothingToReset { label: String },
 
+    /// OpenAI answered, and spent none: the request never reached a spend, or was refused.
+    #[error("none of `{label}`'s banked resets was spent: {detail}.")]
+    BankedResetRefused {
+        label: String,
+        cause: Option<Cause>,
+        detail: String,
+    },
+
+    /// A spend was asked for, and no answer Pitboard can read came back, so one may have been
+    /// spent.
     #[error(
-        "a banked reset of `{label}` may not have been spent ({detail}). Run `pitboard status` \
+        "a banked reset of `{label}` may have been spent: {detail}. Run `pitboard status --fresh` \
          to see how many it holds before you try again."
     )]
-    BankedResetFailed {
+    BankedResetUnconfirmed {
         label: String,
         cause: Option<Cause>,
         detail: String,
@@ -1104,7 +1114,8 @@ impl Error {
             BankedResetUnsupported { .. } => "banked_reset_unsupported",
             BankedResetNoneHeld { .. } => "banked_reset_none_held",
             BankedResetNothingToReset { .. } => "banked_reset_nothing_to_reset",
-            BankedResetFailed { .. } => "banked_reset_failed",
+            BankedResetRefused { .. } => "banked_reset_refused",
+            BankedResetUnconfirmed { .. } => "banked_reset_unconfirmed",
             StateNamesUnknownTool { .. } => "state_names_unknown_tool",
             StateWrongMachine { .. } => "state_wrong_machine",
             StateWriteFailed { .. } => "state_write_failed",
@@ -1217,7 +1228,9 @@ impl Error {
             IdentityUnverifiable { cause, .. } | LeftLoginUnidentified { cause, .. } => {
                 Some(*cause)
             }
-            RenewalFailed { cause, .. } | BankedResetFailed { cause, .. } => *cause,
+            RenewalFailed { cause, .. }
+            | BankedResetRefused { cause, .. }
+            | BankedResetUnconfirmed { cause, .. } => *cause,
             SessionExpired { refused: true, .. } | LiveLoginRefused { .. } => {
                 Some(Cause::LoginRefused)
             }

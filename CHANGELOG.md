@@ -14,7 +14,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `pitboard status`. `pitboard status --json` gives the count as `usage.banked_resets`.
 - `pitboard spend-reset codex/<label>` spends one of a Codex account's banked resets, which
   resets its limits now, after asking, or with `--yes`. In the app, an account holding any
-  offers **Use Banked Reset…** in its menu, which asks first too.
+  offers **Spend Banked Reset…** in its menu, which asks first too. Pitboard spends the one
+  that lapses first, as Codex does, and says when it cannot tell whether one was spent.
 
 ### Changed
 

@@ -246,7 +246,8 @@ An interrupted Claude Desktop move shows `move_waiting` on each read, as [Warnin
 | `banked_reset_unsupported` | 1 | `pitboard spend-reset` named a Claude Code, Claude Desktop or Antigravity account. Only Codex accounts hold banked resets. | Name a Codex account. |
 | `banked_reset_none_held` | 1 | OpenAI said the account holds no banked reset, and spent nothing. | Check how many it holds with `pitboard status`. |
 | `banked_reset_nothing_to_reset` | 1 | OpenAI said none of the account's limits had anything to reset, and spent nothing. | Spend one once a limit is used. |
-| `banked_reset_failed` | 1 | OpenAI could not be reached, refused the login, or answered in a way Pitboard does not read. A reset may have been spent. | Run `pitboard status` to see how many the account holds before you try again. If the login was refused, [sign in to the account again](/guides/sign-in-again). |
+| `banked_reset_refused` | 1 | OpenAI refused the login or the request, asked Pitboard to wait, or could not be reached before anything was asked to be spent. None was spent. | Try again later. If the login was refused, [sign in to the account again](/guides/sign-in-again). |
+| `banked_reset_unconfirmed` | 1 | Pitboard asked for one to be spent and got no answer it could read, so one may have been spent. | Run `pitboard status --fresh` to see how many the account holds before you try again. |
 
 ## Root, sudo and administrator
 

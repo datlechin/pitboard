@@ -1,6 +1,6 @@
 //! What Pitboard asks OpenAI about a Codex login: a renewal and its usage
-//! (`codex_renewal`, `codex_usage_endpoint`), neither of which costs quota, and the spending
-//! of a banked reset somebody asked for (`codex_banked_reset_spend`).
+//! (`codex_renewal`, `codex_usage_endpoint`), neither of which costs quota, and, when somebody
+//! asks for it, the banked resets it holds and the spending of one (`codex_banked_reset_spend`).
 
 use crate::api::{Refusal, agent, retry_after, server_time, test_base};
 use crate::context::Context;
@@ -66,11 +66,10 @@ fn usage_url(ctx: &Context) -> String {
     )
 }
 
-fn spend_url(ctx: &Context) -> String {
-    test_base(ctx).map_or_else(
-        || format!("{USAGE_BASE}/wham/rate-limit-reset-credits/consume"),
-        |base| format!("{base}/wham/rate-limit-reset-credits/consume"),
-    )
+// The banked resets an account holds, and, under it, the spending of one.
+fn credits_url(ctx: &Context, under: &str) -> String {
+    let base = test_base(ctx).unwrap_or_else(|| USAGE_BASE.to_owned());
+    format!("{base}/wham/rate-limit-reset-credits{under}")
 }
 
 fn network(detail: String) -> ProviderError {
@@ -102,16 +101,26 @@ pub struct Fresh {
     pub at: Option<i64>,
 }
 
+/// A banked reset the account can spend, as its list gives it (`codex_banked_reset_spend`).
+#[cfg_attr(not(feature = "test-support"), allow(unreachable_pub))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Credit {
+    /// What a spend names it by.
+    pub id: String,
+    /// When it lapses unspent, in epoch seconds, where the list says.
+    pub expires_at: Option<i64>,
+}
+
 /// What spending a banked reset came to, as OpenAI said it (`codex_banked_reset_spend`).
 #[cfg_attr(not(feature = "test-support"), allow(unreachable_pub))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Spend {
-    /// One was spent, and reset this many of the account's limits. Also what a request
-    /// already answered says, asked again under the same key.
+    /// It was spent, and reset this many of the account's limits. Also what a spend already
+    /// answered says, asked again under the same key.
     Reset { limits: u32 },
-    /// None of the account's limits had anything to reset, so none was spent.
+    /// None of the account's limits had anything to reset, so it was not spent.
     NothingToReset,
-    /// The account holds none.
+    /// The account no longer holds it.
     NoneHeld,
 }
 
@@ -136,14 +145,23 @@ pub(crate) trait OpenAi: Send + Sync + std::fmt::Debug {
         authority: &Authority,
     ) -> Result<Fresh, ProviderError>;
 
-    // Spends one of the account's banked resets, under `key`, which makes asking again with
-    // it spend nothing more; it takes the Permit for that.
+    // The banked resets the account can spend now, which costs nothing.
+    fn reset_credits(
+        &self,
+        ctx: &Context,
+        access_token: &str,
+        login: Login<'_>,
+    ) -> Result<Vec<Credit>, ProviderError>;
+
+    // Spends the banked reset `credit` names, under `key`, which makes asking again with it
+    // spend nothing more; it takes the Permit only the change gate makes.
     fn spend_reset(
         &self,
         ctx: &Context,
         permit: Permit,
         access_token: &str,
         login: Login<'_>,
+        credit: &str,
         key: &str,
     ) -> Result<Spend, ProviderError>;
 }
@@ -173,15 +191,25 @@ impl OpenAi for Network {
         ask_renew(ctx, permit, refresh_token, authority)
     }
 
+    fn reset_credits(
+        &self,
+        ctx: &Context,
+        access_token: &str,
+        login: Login<'_>,
+    ) -> Result<Vec<Credit>, ProviderError> {
+        ask_credits(ctx, access_token, login)
+    }
+
     fn spend_reset(
         &self,
         ctx: &Context,
         permit: Permit,
         access_token: &str,
         login: Login<'_>,
+        credit: &str,
         key: &str,
     ) -> Result<Spend, ProviderError> {
-        ask_spend(ctx, permit, access_token, login, key)
+        ask_spend(ctx, permit, access_token, login, credit, key)
     }
 }
 
@@ -212,16 +240,26 @@ pub(crate) fn usage(
     ctx.openai().usage(ctx, access_token, login, now)
 }
 
-/// Spends one of the account's banked resets, through this context.
+/// The banked resets the account can spend now, through this context.
+pub(crate) fn reset_credits(
+    ctx: &Context,
+    access_token: &str,
+    login: Login<'_>,
+) -> Result<Vec<Credit>, ProviderError> {
+    ctx.openai().reset_credits(ctx, access_token, login)
+}
+
+/// Spends the banked reset `credit` names, under `key`, through this context.
 pub(crate) fn spend_reset(
     ctx: &Context,
     permit: Permit,
     access_token: &str,
     login: Login<'_>,
+    credit: &str,
     key: &str,
 ) -> Result<Spend, ProviderError> {
     ctx.openai()
-        .spend_reset(ctx, permit, access_token, login, key)
+        .spend_reset(ctx, permit, access_token, login, credit, key)
 }
 
 fn ask_renew(
@@ -309,21 +347,29 @@ fn ask_usage(
     login: Login<'_>,
     now: i64,
 ) -> Result<Snapshot, ProviderError> {
-    let mut response = agent(ctx)
-        .get(usage_url(ctx))
-        .header("Authorization", format!("Bearer {access_token}"))
-        .header("chatgpt-account-id", login.account_id)
-        .call()
-        .map_err(|e| network(e.to_string()))?;
+    let body = answer_of(
+        agent(ctx)
+            .get(usage_url(ctx))
+            .header("Authorization", format!("Bearer {access_token}"))
+            .header("chatgpt-account-id", login.account_id)
+            .call(),
+    )?;
+    answered_for(&body, login.account_id, login.user_id)?;
+    Ok(snapshot(&body, now))
+}
+
+// The JSON a 200 carries, or what the status says in its place.
+fn answer_of(
+    sent: Result<ureq::http::Response<ureq::Body>, ureq::Error>,
+) -> Result<Value, ProviderError> {
+    let mut response = sent.map_err(|e| network(e.to_string()))?;
     match response.status().as_u16() {
         200 => {
             let text = response
                 .body_mut()
                 .read_to_string()
                 .map_err(|e| network(e.to_string()))?;
-            let body: Value = serde_json::from_str(&text).map_err(|e| malformed(e.to_string()))?;
-            answered_for(&body, login.account_id, login.user_id)?;
-            Ok(snapshot(&body, now))
+            serde_json::from_str(&text).map_err(|e| malformed(e.to_string()))
         }
         401 | 403 => Err(ProviderError::Unauthorized),
         429 => Err(ProviderError::RateLimited {
@@ -357,45 +403,83 @@ fn answered_for(
     Ok(())
 }
 
-// A POST whose `redeem_request_id` is `key`, the request's idempotency key
+// A GET that spends nothing: each banked reset the account holds, and where each stands
+// (`codex_banked_reset_spend`).
+fn ask_credits(
+    ctx: &Context,
+    access_token: &str,
+    login: Login<'_>,
+) -> Result<Vec<Credit>, ProviderError> {
+    let body = answer_of(
+        agent(ctx)
+            .get(credits_url(ctx, ""))
+            .header("Authorization", format!("Bearer {access_token}"))
+            .header("chatgpt-account-id", login.account_id)
+            .call(),
+    )?;
+    available(&body)
+}
+
+// A POST naming the banked reset to spend and `key`, the request's idempotency key
 // (`codex_banked_reset_spend`).
 fn ask_spend(
     ctx: &Context,
     _: Permit,
     access_token: &str,
     login: Login<'_>,
+    credit: &str,
     key: &str,
 ) -> Result<Spend, ProviderError> {
-    let body = serde_json::json!({ "redeem_request_id": key });
-    let mut response = agent(ctx)
-        .post(spend_url(ctx))
-        .header("Authorization", format!("Bearer {access_token}"))
-        .header("chatgpt-account-id", login.account_id)
-        .header("Content-Type", "application/json")
-        .send(body.to_string())
-        .map_err(|e| network(e.to_string()))?;
-    match response.status().as_u16() {
-        200 => {
-            let text = response
-                .body_mut()
-                .read_to_string()
-                .map_err(|e| network(e.to_string()))?;
-            let body: Value = serde_json::from_str(&text).map_err(|e| malformed(e.to_string()))?;
-            spent(&body)
-        }
-        401 | 403 => Err(ProviderError::Unauthorized),
-        429 => Err(ProviderError::RateLimited {
-            service: ProviderId::Codex.service(),
-            retry_after: retry_after(response.headers()),
-        }),
-        _ => Err(ProviderError::answered(
-            ProviderId::Codex.service(),
-            Refusal::of(&mut response),
-        )),
-    }
+    let request = serde_json::json!({ "credit_id": credit, "redeem_request_id": key });
+    let body = answer_of(
+        agent(ctx)
+            .post(credits_url(ctx, "/consume"))
+            .header("Authorization", format!("Bearer {access_token}"))
+            .header("chatgpt-account-id", login.account_id)
+            .header("Content-Type", "application/json")
+            .send(request.to_string()),
+    )?;
+    spent(&body)
 }
 
-// Its `code`, as measured (`codex_banked_reset_spend`): any other is not taken for a spend.
+// The list's banked resets that can be spent now. A list whose `credits` are not there, or
+// that holds one it cannot say the `id` and `status` of, is not understood, so nothing is
+// spent on a guess.
+fn available(body: &Value) -> Result<Vec<Credit>, ProviderError> {
+    let credits = body
+        .get("credits")
+        .and_then(Value::as_array)
+        .ok_or_else(|| malformed("its list of banked resets has no `credits`".into()))?;
+    credits
+        .iter()
+        .filter_map(|credit| {
+            let said = |key: &str| credit.get(key).and_then(Value::as_str);
+            match (said("id"), said("status")) {
+                (Some(id), Some("available")) => Some(Ok(Credit {
+                    id: id.to_owned(),
+                    expires_at: credit.get("expires_at").and_then(epoch_seconds),
+                })),
+                (Some(_), Some(_)) => None,
+                _ => Some(Err(malformed(
+                    "its list of banked resets holds one without an `id` or a `status`".into(),
+                ))),
+            }
+        })
+        .collect()
+}
+
+// A time given as epoch seconds or as an RFC 3339 timestamp.
+fn epoch_seconds(at: &Value) -> Option<i64> {
+    at.as_i64().or_else(|| {
+        at.as_str()?
+            .parse::<jiff::Timestamp>()
+            .ok()
+            .map(jiff::Timestamp::as_second)
+    })
+}
+
+// Its `code`, as Codex's own client reads it (`codex_banked_reset_spend`): any other is not
+// taken for a spend.
 fn spent(body: &Value) -> Result<Spend, ProviderError> {
     match body.get("code").and_then(Value::as_str) {
         Some("reset" | "already_redeemed") => Ok(Spend::Reset {
@@ -634,7 +718,7 @@ mod tests {
     }
 
     /// Spending one is read by its `code` alone: the answer measured from an account holding
-    /// none, and the codes Codex 0.173.0 names. Any other code is not taken for a spend.
+    /// none, and the codes Codex's own client reads. Any other code is not taken for a spend.
     #[test]
     fn a_spend_is_read_by_its_code() {
         let measured = serde_json::json!({"code": "no_credit", "credit": null, "windows_reset": 0});
@@ -651,6 +735,50 @@ mod tests {
             serde_json::json!([]),
         ] {
             assert!(spent(&unknown).is_err(), "{unknown}");
+        }
+    }
+
+    /// The list gives the banked resets that can be spent now, by `id`, with when each lapses
+    /// as Codex's client reads it, a timestamp, or in epoch seconds. One being redeemed or
+    /// redeemed is not offered, and a list Pitboard cannot read whole is not understood.
+    #[test]
+    fn the_banked_resets_that_can_be_spent_are_read_from_the_list() {
+        let list = serde_json::json!({
+            "credits": [
+                {"id": "credit-a", "status": "available", "reset_type": "full",
+                 "granted_at": "2026-11-20T08:00:00Z", "expires_at": "2026-12-20T08:00:00Z"},
+                {"id": "credit-b", "status": "redeeming", "expires_at": "2026-12-10T08:00:00Z"},
+                {"id": "credit-c", "status": "redeemed"},
+                {"id": "credit-d", "status": "available", "expires_at": 1_790_000_000},
+                {"id": "credit-e", "status": "available"}
+            ],
+            "available_count": 3
+        });
+        assert_eq!(
+            available(&list).expect("read"),
+            [
+                Credit {
+                    id: "credit-a".into(),
+                    expires_at: Some(1_797_753_600),
+                },
+                Credit {
+                    id: "credit-d".into(),
+                    expires_at: Some(1_790_000_000),
+                },
+                Credit {
+                    id: "credit-e".into(),
+                    expires_at: None,
+                },
+            ]
+        );
+        let none = serde_json::json!({"credits": [], "available_count": 0});
+        assert_eq!(available(&none).expect("read"), []);
+        for unread in [
+            serde_json::json!({"available_count": 1}),
+            serde_json::json!({"credits": [{"status": "available"}]}),
+            serde_json::json!({"credits": [{"id": "credit-a"}]}),
+        ] {
+            assert!(available(&unread).is_err(), "{unread}");
         }
     }
 

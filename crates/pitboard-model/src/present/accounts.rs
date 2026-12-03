@@ -491,7 +491,7 @@ fn actions(
     add.into_iter()
         .chain(named.into_iter().flatten())
         .chain(warm_up_now(seen, account))
-        .chain(use_banked_reset(seen, account, busy, spoken_name))
+        .chain(spend_banked_reset(seen, account, busy, spoken_name))
         .chain(windows)
         .chain(forget(seen, account, spoken_name))
         .collect()
@@ -533,7 +533,7 @@ fn warm_up_now(seen: &Seen, account: &Account) -> Option<AccountAction> {
 
 // Offered where OpenAI last said the account holds some. OpenAI answers a count out of date
 // with a refusal, and the read after it shows the count it holds.
-fn use_banked_reset(
+fn spend_banked_reset(
     seen: &Seen,
     account: &Account,
     busy: bool,
@@ -549,17 +549,17 @@ fn use_banked_reset(
         .and_then(|usage| usage.banked_resets)
         .filter(|&count| count > 0)?;
     Some(AccountAction {
-        kind: ActionKind::UseBankedReset,
-        title: words::use_banked_reset(seen.front),
+        kind: ActionKind::SpendBankedReset,
+        title: words::spend_banked_reset(seen.front),
         intent: Some(Intent::SpendReset {
             account: key.clone().into(),
         }),
         window: None,
         enabled: !busy,
         confirm: Some(Question {
-            title: words::use_banked_reset_title(spoken_name),
-            message: words::use_banked_reset_message(held),
-            confirm: words::USE_RESET.into(),
+            title: words::spend_banked_reset_title(spoken_name),
+            message: words::spend_banked_reset_message(held),
+            confirm: words::SPEND.into(),
             destructive: false,
             confirm_is_default: true,
         }),
@@ -1533,11 +1533,11 @@ mod tests {
                 .unwrap()
                 .actions
                 .iter()
-                .find(|action| action.kind == ActionKind::UseBankedReset)
+                .find(|action| action.kind == ActionKind::SpendBankedReset)
                 .cloned()
         };
         let offered = spend("work").expect("offered");
-        assert_eq!(offered.title, "Use Banked Reset…");
+        assert_eq!(offered.title, "Spend Banked Reset…");
         assert!(offered.enabled);
         assert_eq!(
             offered.intent,
@@ -1546,7 +1546,8 @@ mod tests {
             })
         );
         let asked = offered.confirm.expect("asked first");
-        assert_eq!(asked.title, "Use a banked reset of “work”?");
+        assert_eq!(asked.title, "Spend a banked reset of “work”?");
+        assert_eq!(asked.confirm, "Spend");
         assert!(
             asked.message.contains("2 banked resets"),
             "{}",

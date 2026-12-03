@@ -2318,6 +2318,7 @@ dependencies = [
  "toml 1.2.0+spec-1.1.0",
  "unicode-normalization",
  "ureq",
+ "uuid",
  "windows",
  "windows-registry",
  "windows-sys 0.61.2",

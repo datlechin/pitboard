@@ -674,18 +674,22 @@ pub fn spend_reset_question(label: &str) -> String {
 }
 
 /// What spending a banked reset of `label` did: "Spent a banked reset of codex/work: 2 limits
-/// reset, 1 banked reset left."
+/// reset, 1 banked reset left." What OpenAI did not say is left out.
 pub fn reset_spent(label: &str, limits: u32, left: Option<u32>) -> String {
-    let limits = match limits {
-        1 => "1 limit reset".to_owned(),
-        limits => format!("{limits} limits reset"),
-    };
-    match left {
-        Some(left) => format!(
-            "Spent a banked reset of {label}: {limits}, {} left.",
-            banked_resets(left)
-        ),
-        None => format!("Spent a banked reset of {label}: {limits}."),
+    let said: Vec<String> = [
+        match limits {
+            0 => None,
+            1 => Some("1 limit reset".to_owned()),
+            limits => Some(format!("{limits} limits reset")),
+        },
+        left.map(|left| format!("{} left", banked_resets(left))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    match said.is_empty() {
+        true => format!("Spent a banked reset of {label}."),
+        false => format!("Spent a banked reset of {label}: {}.", said.join(", ")),
     }
 }
 
@@ -1513,6 +1517,27 @@ pub(crate) fn names_what_linux_has_not(said: &str) -> bool {
 mod tests {
 
     use super::*;
+
+    /// A spend says what OpenAI said of it, and leaves out what it did not.
+    #[test]
+    fn a_spend_says_what_openai_said_of_it() {
+        assert_eq!(
+            reset_spent("codex/work", 2, Some(1)),
+            "Spent a banked reset of codex/work: 2 limits reset, 1 banked reset left."
+        );
+        assert_eq!(
+            reset_spent("codex/work", 1, None),
+            "Spent a banked reset of codex/work: 1 limit reset."
+        );
+        assert_eq!(
+            reset_spent("codex/work", 0, Some(0)),
+            "Spent a banked reset of codex/work: 0 banked resets left."
+        );
+        assert_eq!(
+            reset_spent("codex/work", 0, None),
+            "Spent a banked reset of codex/work."
+        );
+    }
 
     // Google's own pages, and what Pitboard does and does not do, before the y/N.
     #[test]

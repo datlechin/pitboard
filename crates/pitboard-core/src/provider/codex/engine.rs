@@ -558,18 +558,32 @@ fn asked_with<'a>(
     ))
 }
 
-/// Spends one of the banked resets of the account whose login `document` is, under `key`.
+/// The banked resets the account whose login `document` is can spend now.
+pub(crate) fn reset_credits(
+    ctx: &Context,
+    document: &Value,
+) -> Result<Vec<api::Credit>, ProviderError> {
+    let claims = document["tokens"]["id_token"]
+        .as_str()
+        .and_then(jwt::claims);
+    let (access, login) = asked_with(document, claims.as_ref())?;
+    api::reset_credits(ctx, access, login)
+}
+
+/// Spends the banked reset `credit` names, of the account whose login `document` is, under
+/// `key`.
 pub(crate) fn spend_reset(
     ctx: &Context,
     permit: Permit,
     document: &Value,
+    credit: &str,
     key: &str,
 ) -> Result<api::Spend, ProviderError> {
     let claims = document["tokens"]["id_token"]
         .as_str()
         .and_then(jwt::claims);
     let (access, login) = asked_with(document, claims.as_ref())?;
-    api::spend_reset(ctx, permit, access, login, key)
+    api::spend_reset(ctx, permit, access, login, credit, key)
 }
 
 #[cfg(test)]

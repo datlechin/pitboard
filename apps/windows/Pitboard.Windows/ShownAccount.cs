@@ -98,7 +98,7 @@ public sealed partial class ShownAccount : INotifyPropertyChanged
         .. item.Actions.Where(action => action is { Kind: ActionKind.OpenWindow, Window: not null })
             .Select(action => new ShownCommand($"detail.window.{action.Window!.Site.Host}", action, HeldStores.Note(action.Window!, held))),
         .. item.Actions
-            .Where(action => action is { Kind: ActionKind.SignInAgain or ActionKind.Rename or ActionKind.WarmUpNow or ActionKind.UseBankedReset, Enabled: true }
+            .Where(action => action is { Kind: ActionKind.SignInAgain or ActionKind.Rename or ActionKind.WarmUpNow or ActionKind.SpendBankedReset, Enabled: true }
                 && !Equals(action.Intent, item.Action?.Intent))
             .Select(action => new ShownCommand($"detail.{Identifiers.Of(action.Kind)}", action)),
         .. item.Actions.Where(action => action.Kind is ActionKind.Remove)

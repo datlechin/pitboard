@@ -263,7 +263,8 @@ fn error_section(code: &str, desktop: bool) -> Option<&'static str> {
         "banked_reset_unsupported"
         | "banked_reset_none_held"
         | "banked_reset_nothing_to_reset"
-        | "banked_reset_failed" => "banked-resets",
+        | "banked_reset_refused"
+        | "banked_reset_unconfirmed" => "banked-resets",
         "elevated" => "root-sudo-and-administrator",
         "system_too_old" | "windows_not_released" => "windows",
         _ => return None,

@@ -33,7 +33,7 @@ fn action_name(kind: ActionKind) -> Option<&'static str> {
         ActionKind::Add => Some("account.add"),
         ActionKind::Rename => Some("account.rename"),
         ActionKind::WarmUpNow => Some("account.warm-up-now"),
-        ActionKind::UseBankedReset => Some("account.use-banked-reset"),
+        ActionKind::SpendBankedReset => Some("account.spend-banked-reset"),
         ActionKind::Remove => Some("account.remove"),
         // No account windows until WebKitGTK 2.56 (docs/facts/linux-app.md, Account windows),
         // and the model offers none.
@@ -47,7 +47,7 @@ const KINDS: [ActionKind; 8] = [
     ActionKind::Add,
     ActionKind::Rename,
     ActionKind::WarmUpNow,
-    ActionKind::UseBankedReset,
+    ActionKind::SpendBankedReset,
     ActionKind::OpenWindow,
     ActionKind::Remove,
 ];
