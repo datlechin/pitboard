@@ -185,7 +185,7 @@ pub(crate) struct AccountMade {
     read_at: i64,
     parked: Option<Parked>,
     explanation: Option<String>,
-    banked_resets: Option<u32>,
+    banked_resets: Option<Vec<pitboard_core::banked::Held>>,
 }
 
 impl AccountMade {
@@ -223,7 +223,10 @@ impl AccountMade {
     }
 
     /// Holding the banked resets its service said, or none it said anything of.
-    pub(crate) fn banked_resets(self, banked_resets: Option<u32>) -> AccountMade {
+    pub(crate) fn banked_resets(
+        self,
+        banked_resets: Option<Vec<pitboard_core::banked::Held>>,
+    ) -> AccountMade {
         AccountMade {
             banked_resets,
             ..self

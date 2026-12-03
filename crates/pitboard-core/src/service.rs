@@ -788,9 +788,12 @@ impl Pitboard {
         Self::warming(settled, switch::warm::Target::Account(key))
     }
 
-    /// Spends one of the banked resets of the Codex account `typed` names, which resets its
-    /// limits now.
-    pub fn spend_banked_reset(&self, typed: &str) -> Changing<switch::banked::Spent> {
+    /// Spends a banked reset of `typed`'s account: of `kind`, else of the one kind it can spend.
+    pub fn spend_banked_reset(
+        &self,
+        typed: &str,
+        kind: Option<crate::banked::ResetKind>,
+    ) -> Changing<switch::banked::Spent> {
         let permit = self.permitted()?;
         let key = self.named(permit, "spend-reset", typed)?;
         let subject = key.typed();
@@ -799,7 +802,7 @@ impl Pitboard {
             "spend-reset",
             &subject,
             Some(key.provider),
-            |settled| switch::banked::spend(settled, &key).map(|spent| (spent, Vec::new())),
+            |settled| switch::banked::spend(settled, &key, kind).map(|spent| (spent, Vec::new())),
         )
     }
 

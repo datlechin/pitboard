@@ -1,18 +1,18 @@
-//! Spending one of a Codex account's banked resets, which resets its limits now, under the lock
-//! every change takes. As Codex's own client does (`codex_banked_reset_spend`), it lists the
-//! banked resets the account holds, then spends one by its id under a key of its own, which
-//! OpenAI answers once. Pitboard picks the one that lapses first, so none it could have spent
-//! lapses unspent. Whatever comes of it, the account's reading is asked again, so what it holds
-//! is what OpenAI says and not a count kept here.
+//! Spending one of an account's banked resets ([`crate::banked`]), which refills the limits of
+//! its kind now, under the lock every change takes. As each tool's own client does, it lists
+//! the banked resets the account holds, then spends one by its id under a key of its own,
+//! which the service answers once. Of the kind asked for, Pitboard spends the one that lapses
+//! first, so none lapses unspent while another is spent. Whatever comes of it, the account's
+//! reading is asked again, so what it holds is what its service says and not a count kept here.
 
 use super::{Result, Settled, identify, renew};
+use crate::banked::{self, Grant, ResetKind, Spend};
 use crate::error::{Cause, Error};
 use crate::park;
-use crate::provider::codex::api::{Credit, Spend};
-use crate::provider::codex::engine;
 use crate::provider::{self, ProviderError, ProviderId};
 use crate::state::Key;
 use crate::status::{self, Login};
+use crate::words;
 
 /// How long ahead of its expiry a parked access token is renewed before it is sent.
 const AHEAD_SECONDS: i64 = 60;
@@ -22,14 +22,14 @@ const AHEAD_SECONDS: i64 = 60;
 pub struct Spent {
     /// The account, as it is typed.
     pub account: String,
-    /// How many of its limits the reset reset, as OpenAI said.
-    pub limits: u32,
-    /// The banked resets it holds now, where a reading taken after it said.
+    pub tool: ProviderId,
+    pub kind: ResetKind,
+    /// The banked resets of its kind it holds now, where a reading taken after it said.
     pub left: Option<u32>,
 }
 
-/// Spends one of the banked resets of the account `key` names.
-pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
+/// Spends a banked reset of `key`'s account: of `kind`, else of the one kind it can spend.
+pub(crate) fn spend(settled: Settled, key: &Key, kind: Option<ResetKind>) -> Result<Spent> {
     let Settled {
         _exclusive,
         mut state,
@@ -45,16 +45,16 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
             label: label.clone(),
             enrolled: state.labels(key.provider),
         })?;
-    if key.provider != ProviderId::Codex {
+    let Some((tool, bank)) = provider::banks(key.provider) else {
         return Err(Error::BankedResetUnsupported {
             tool: key.provider,
             label,
         });
-    }
-    let tool = provider::codex();
+    };
+    let service = key.provider.service();
     // The account's own login: its parked one, renewed first where it would lapse, or the one
-    // Codex has stored. That one is never renewed here: a running Codex keeps its refresh token
-    // and would be signed out by a renewal it did not make (`codex_never_follows_a_switch`).
+    // its tool has stored. That one is never renewed here: the tool keeps its refresh token and
+    // would be signed out by a renewal it did not make.
     let (login, which) = match account.parked.clone() {
         Some(mut held) => {
             if held
@@ -65,8 +65,9 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
                     || Error::BankedResetRefused {
                         label: label.clone(),
                         cause: Some(Cause::Unreachable),
-                        detail: "its parked login needs renewing, and OpenAI did not renew it now"
-                            .into(),
+                        detail: format!(
+                            "its parked login needs renewing, and {service} did not renew it now"
+                        ),
                     },
                 )?;
             }
@@ -103,27 +104,49 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
         }
     };
 
-    let credits = engine::reset_credits(ctx, &login).map_err(|error| failed(error, true))?;
-    let Some(credit) = lapses_first(&credits, ctx.now()) else {
-        read_again();
-        return Err(Error::BankedResetNoneHeld { label });
+    let grants = bank
+        .grants(ctx, &login)
+        .map_err(|error| failed(error, true))?;
+    let kind = match kind {
+        Some(kind) => kind,
+        None => only_kind(&grants, key.provider, &label)?,
     };
-    let key = uuid::Uuid::new_v4().to_string();
-    let spent = engine::spend_reset(ctx, permit, &login, &credit.id, &key);
+    let Some(grant) = banked::lapses_first(&grants, kind, ctx.now()) else {
+        read_again();
+        return Err(none_now(&grants, key.provider, kind, label));
+    };
+    let request = uuid::Uuid::new_v4().to_string();
+    let spent = bank.spend(ctx, permit, &account, &login, &grant.id, &request);
     let reading = read_again();
     match spent {
-        Ok(Spend::Reset { limits }) => Ok(Spent {
+        Ok(Spend::Reset) => Ok(Spent {
             account: label,
-            limits,
-            left: reading.and_then(|reading| reading.banked_resets),
+            tool: key.provider,
+            kind,
+            left: reading
+                .and_then(|reading| reading.banked_resets)
+                .map(|held| banked::count(&held, kind)),
         }),
         Ok(Spend::AlreadySpent) => Err(Error::BankedResetRefused {
             label,
             cause: None,
-            detail: "OpenAI said the one Pitboard picked had been spent already".into(),
+            detail: format!("{service} said the one Pitboard picked had been spent already"),
         }),
         Ok(Spend::NothingToReset) => Err(Error::BankedResetNothingToReset { label }),
-        Ok(Spend::NoneHeld) => Err(Error::BankedResetNoneHeld { label }),
+        Ok(Spend::NoneHeld) => Err(Error::BankedResetNoneHeld {
+            label,
+            what: words::reset_kind(key.provider, kind).into(),
+        }),
+        Ok(Spend::Declined(detail)) => Err(Error::BankedResetRefused {
+            label,
+            cause: None,
+            detail,
+        }),
+        Ok(Spend::Unconfirmed(detail)) => Err(Error::BankedResetUnconfirmed {
+            label,
+            cause: None,
+            detail,
+        }),
         Err(error) => {
             let spent_none = spent_none(&error);
             Err(failed(error, spent_none))
@@ -131,18 +154,59 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
     }
 }
 
-// The banked reset to spend: of those that have not lapsed by `now`, the one that lapses
-// first, and one with no end last.
-fn lapses_first(credits: &[Credit], now: i64) -> Option<&Credit> {
-    credits
-        .iter()
-        .filter(|credit| credit.expires_at.is_none_or(|at| at > now))
-        .min_by_key(|credit| credit.expires_at.unwrap_or(i64::MAX))
+// The kind to spend where none was named: the one kind of those held that can be spent now.
+fn only_kind(grants: &[Grant], tool: ProviderId, label: &str) -> Result<ResetKind> {
+    let usable = banked::spendable_kinds(grants);
+    match usable[..] {
+        [kind] => Ok(kind),
+        [] => Err(Error::BankedResetNoneHeld {
+            label: label.into(),
+            what: words::reset_kind(tool, ResetKind::Full).into(),
+        }),
+        _ => Err(Error::BankedResetKindNeeded {
+            label: label.into(),
+            kinds: usable
+                .iter()
+                .map(|&kind| {
+                    format!(
+                        "{} (`--kind {}`)",
+                        words::reset_kind(tool, kind),
+                        kind.code()
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(", "),
+        }),
+    }
 }
 
-// Whether OpenAI answered a spend and spent nothing: it refused the login, turned the request
-// away, or asked for it later. With no answer, or one Pitboard cannot read, one may have been
-// spent.
+// Why none of `kind` can be spent: it holds none, or holds some it cannot spend now.
+fn none_now(grants: &[Grant], tool: ProviderId, kind: ResetKind, label: String) -> Error {
+    let what = words::reset_kind(tool, kind);
+    if grants
+        .iter()
+        .any(|grant| grant.held.kind == kind && grant.held.left > 0)
+    {
+        Error::BankedResetRefused {
+            label,
+            cause: None,
+            detail: format!(
+                "{} says none of its {what}s can be spent now; some are spent only at a limit \
+                 they refill",
+                tool.service()
+            ),
+        }
+    } else {
+        Error::BankedResetNoneHeld {
+            label,
+            what: what.into(),
+        }
+    }
+}
+
+// Whether the service answered a spend and spent nothing: it refused the login, turned the
+// request away, or asked for it later. With no answer, or one Pitboard cannot read, one may
+// have been spent.
 fn spent_none(error: &ProviderError) -> bool {
     matches!(
         error,
@@ -163,26 +227,40 @@ fn cause_of(error: &ProviderError) -> Option<Cause> {
 mod tests {
     use super::*;
     use crate::api::scripted::{Answer, Asked, Trouble};
+    use crate::banked::Held;
     use crate::service::Pitboard;
     use crate::switch::harness::{NOW, audit_lines, codex_access, codex_machine, machine, window};
     use crate::usage::{Snapshot, Source};
 
-    fn holding(count: u32) -> Snapshot {
+    fn reading(held: Vec<Held>) -> Snapshot {
         Snapshot {
             windows: vec![window("five_hour", 100.0)],
             observed_at: Some(NOW),
             answered_at: Some(NOW),
             lists_every_limit: false,
             source: Source::Live,
-            banked_resets: Some(count),
+            banked_resets: Some(held),
         }
     }
 
-    fn credit(id: &str, expires_at: Option<i64>) -> Credit {
-        Credit {
-            id: id.into(),
-            expires_at,
+    fn held(kind: ResetKind, left: u32, use_by: Option<i64>, usable: bool) -> Held {
+        Held {
+            kind,
+            left,
+            use_by,
+            usable,
         }
+    }
+
+    fn grant(id: &str, held: Held) -> Grant {
+        Grant {
+            id: id.into(),
+            held,
+        }
+    }
+
+    fn full(id: &str, use_by: Option<i64>) -> Grant {
+        grant(id, held(ResetKind::Full, 1, use_by, true))
     }
 
     // Each spend asked for: the banked reset it named, and its key.
@@ -190,58 +268,62 @@ mod tests {
         asked
             .iter()
             .filter_map(|asked| match asked {
-                Asked::SpendReset { credit, key, .. } => Some((credit.clone(), key.clone())),
+                Asked::SpendReset { grant, key, .. } => Some((grant.clone(), key.clone())),
                 _ => None,
             })
             .collect()
     }
 
-    /// A parked account lists its banked resets with its own login and spends the one that
-    /// lapses first of those that have not lapsed already, under a key of its own each time, then says how many it holds after, as
-    /// OpenAI then says.
+    fn read_again(asked: &[Asked], access: &str) -> bool {
+        asked
+            .iter()
+            .any(|asked| matches!(asked, Asked::Usage(token) if token == access))
+    }
+
+    /// A parked Codex account lists its banked resets with its own login and spends the one
+    /// that lapses first of those that have not lapsed, under a key of its own each time,
+    /// then says how many it holds after, as OpenAI then says.
     #[test]
     fn a_parked_account_spends_the_banked_reset_that_lapses_first() {
         let m = codex_machine("banked-parked");
         let access = codex_access("there-refresh");
         m.api
-            .using(&access, holding(3))
+            .using(&access, reading(vec![held(ResetKind::Full, 3, None, true)]))
             .holds_resets(
                 &access,
                 Answer::Give(vec![
-                    credit("lasts", None),
-                    credit("lapsed", Some(NOW - 60)),
-                    credit("later", Some(NOW + 20 * 86_400)),
-                    credit("sooner", Some(NOW + 86_400)),
+                    full("lasts", None),
+                    full("lapsed", Some(NOW - 60)),
+                    full("later", Some(NOW + 20 * 86_400)),
+                    full("sooner", Some(NOW + 86_400)),
                 ]),
             )
             .spends_reset(
                 &access,
-                Answer::Give(Spend::Reset { limits: 2 }),
-                Some(Snapshot {
-                    windows: vec![window("five_hour", 0.0)],
-                    ..holding(2)
-                }),
+                Answer::Give(Spend::Reset),
+                Some(reading(vec![held(ResetKind::Full, 2, None, true)])),
             );
         let pitboard = Pitboard::new(m.ctx.clone());
 
         let spent = pitboard
-            .spend_banked_reset("codex/there")
+            .spend_banked_reset("codex/there", None)
             .expect("spent")
             .value;
         assert_eq!(
             spent,
             Spent {
                 account: "codex/there".into(),
-                limits: 2,
+                tool: ProviderId::Codex,
+                kind: ResetKind::Full,
                 left: Some(2),
             }
         );
         pitboard
-            .spend_banked_reset("codex/there")
+            .spend_banked_reset("codex/there", None)
             .expect("spent again");
         let spends = spends(&m.api.asked());
         assert_eq!(spends.len(), 2, "{spends:?}");
-        assert!(spends.iter().all(|(credit, _)| credit == "sooner"));
+        assert!(spends.iter().all(|(grant, _)| grant == "sooner"));
         assert_ne!(
             spends[0].1, spends[1].1,
             "each spend is asked under its own key"
@@ -259,22 +341,22 @@ mod tests {
         );
     }
 
-    /// The account in use spends one with the login Codex has stored.
+    /// The Codex account in use spends one with the login Codex has stored.
     #[test]
-    fn the_account_in_use_spends_one_with_the_login_codex_has_stored() {
+    fn the_account_in_use_spends_one_with_the_login_its_tool_has_stored() {
         let m = codex_machine("banked-in-use");
         let access = codex_access("here-refresh");
         m.api
-            .using(&access, holding(1))
-            .holds_resets(&access, Answer::Give(vec![credit("only", None)]))
+            .using(&access, reading(vec![held(ResetKind::Full, 1, None, true)]))
+            .holds_resets(&access, Answer::Give(vec![full("only", None)]))
             .spends_reset(
                 &access,
-                Answer::Give(Spend::Reset { limits: 1 }),
-                Some(holding(0)),
+                Answer::Give(Spend::Reset),
+                Some(reading(Vec::new())),
             );
 
         let spent = Pitboard::new(m.ctx.clone())
-            .spend_banked_reset("codex/here")
+            .spend_banked_reset("codex/here", None)
             .expect("spent")
             .value;
         assert_eq!(spent.left, Some(0));
@@ -293,41 +375,42 @@ mod tests {
         let m = codex_machine("banked-none-listed");
         let access = codex_access("there-refresh");
         m.api
-            .using(&access, holding(1))
+            .using(&access, reading(vec![held(ResetKind::Full, 1, None, true)]))
             .holds_resets(&access, Answer::Give(Vec::new()));
 
         let refused = Pitboard::new(m.ctx.clone())
-            .spend_banked_reset("codex/there")
+            .spend_banked_reset("codex/there", Some(ResetKind::Full))
             .expect_err("none held");
         assert_eq!(refused.error.code(), "banked_reset_none_held");
         let asked = m.api.asked();
         assert!(spends(&asked).is_empty(), "{asked:?}");
-        assert!(
-            asked
-                .iter()
-                .any(|asked| matches!(asked, Asked::Usage(token) if *token == access)),
-            "the reading is asked again"
-        );
+        assert!(read_again(&asked, &access), "the reading is asked again");
     }
 
-    /// What OpenAI says spent nothing is a refusal, in its own code, and the reading is asked
-    /// again all the same. One another request spent first is not taken for this one's.
+    /// What the service says spent nothing is a refusal, in its own code, and the reading is
+    /// asked again all the same. One another request spent first is not taken for this one's,
+    /// and one the service could not confirm may have been spent.
     #[test]
     fn what_spent_nothing_is_refused_in_its_own_code() {
         for (answer, code) in [
             (Spend::NoneHeld, "banked_reset_none_held"),
             (Spend::NothingToReset, "banked_reset_nothing_to_reset"),
             (Spend::AlreadySpent, "banked_reset_refused"),
+            (Spend::Declined("not now".into()), "banked_reset_refused"),
+            (
+                Spend::Unconfirmed("unsure".into()),
+                "banked_reset_unconfirmed",
+            ),
         ] {
             let m = codex_machine(code);
             let access = codex_access("there-refresh");
             m.api
-                .using(&access, holding(1))
-                .holds_resets(&access, Answer::Give(vec![credit("only", None)]))
-                .spends_reset(&access, Answer::Give(answer), Some(holding(0)));
+                .using(&access, reading(vec![held(ResetKind::Full, 1, None, true)]))
+                .holds_resets(&access, Answer::Give(vec![full("only", None)]))
+                .spends_reset(&access, Answer::Give(answer), Some(reading(Vec::new())));
 
             let refused = Pitboard::new(m.ctx.clone())
-                .spend_banked_reset("codex/there")
+                .spend_banked_reset("codex/there", None)
                 .expect_err("nothing spent");
             assert_eq!(refused.error.code(), code);
             assert_eq!(
@@ -335,18 +418,14 @@ mod tests {
                 [("codex/there".to_owned(), code.to_owned())]
             );
             assert!(
-                m.api
-                    .asked()
-                    .iter()
-                    .any(|asked| matches!(asked, Asked::Usage(token) if *token == access)),
+                read_again(&m.api.asked(), &access),
                 "the reading is asked again"
             );
         }
     }
 
-    /// A spend OpenAI turned away spent none, and says so. One whose answer never came may
-    /// have spent one, says so, and its reading is asked again all the same, so `status` shows
-    /// what it holds.
+    /// A spend turned away spent none, and says so. One whose answer never came may have
+    /// spent one, says so, and its reading is asked again all the same.
     #[test]
     fn a_spend_turned_away_spent_none_and_one_unanswered_may_have() {
         for (trouble, code, cause) in [
@@ -364,27 +443,17 @@ mod tests {
             let m = codex_machine(code);
             let access = codex_access("there-refresh");
             m.api
-                .using(&access, holding(1))
-                .holds_resets(&access, Answer::Give(vec![credit("only", None)]))
+                .using(&access, reading(vec![held(ResetKind::Full, 1, None, true)]))
+                .holds_resets(&access, Answer::Give(vec![full("only", None)]))
                 .spends_reset(&access, Answer::Fail(trouble), None);
 
             let refused = Pitboard::new(m.ctx.clone())
-                .spend_banked_reset("codex/there")
+                .spend_banked_reset("codex/there", None)
                 .expect_err("not answered with a spend");
             assert_eq!(refused.error.code(), code);
             assert_eq!(refused.error.cause(), Some(cause));
-            let said = refused.error.to_string();
-            match code {
-                "banked_reset_refused" => assert!(said.contains("was spent"), "{said}"),
-                _ => assert!(said.contains("may have been spent"), "{said}"),
-            }
             assert!(
-                m.api
-                    .asked()
-                    .iter()
-                    .filter(|asked| matches!(asked, Asked::Usage(token) if *token == access))
-                    .count()
-                    >= 1,
+                read_again(&m.api.asked(), &access),
                 "the reading is asked again"
             );
         }
@@ -396,25 +465,119 @@ mod tests {
         let m = codex_machine("banked-unlisted");
         let access = codex_access("there-refresh");
         m.api
-            .using(&access, holding(1))
+            .using(&access, reading(vec![held(ResetKind::Full, 1, None, true)]))
             .holds_resets(&access, Answer::Fail(Trouble::Offline));
 
         let refused = Pitboard::new(m.ctx.clone())
-            .spend_banked_reset("codex/there")
+            .spend_banked_reset("codex/there", None)
             .expect_err("no list");
         assert_eq!(refused.error.code(), "banked_reset_refused");
         assert!(spends(&m.api.asked()).is_empty());
     }
 
-    /// Only a Codex account holds banked resets Pitboard can spend, and nothing is asked for
-    /// another.
+    /// A Claude Code account holding more than one kind it can spend is asked which, and
+    /// spends nothing until it is told; told, it spends the one of that kind that lapses
+    /// first, and says how many of it are left.
     #[test]
-    fn only_a_codex_account_spends_one() {
-        let m = machine("banked-claude");
-        let refused = Pitboard::new(m.ctx.clone())
-            .spend_banked_reset("there")
-            .expect_err("a Claude Code account");
-        assert_eq!(refused.error.code(), "banked_reset_unsupported");
+    fn a_claude_code_account_spends_the_kind_it_is_told() {
+        let m = machine("banked-claude-kinds");
+        let access = "access-there-refresh";
+        let session = |id: &str, use_by| grant(id, held(ResetKind::Session, 1, use_by, true));
+        m.api
+            .using(
+                access,
+                reading(vec![held(ResetKind::Session, 2, None, true)]),
+            )
+            .holds_resets(
+                access,
+                Answer::Give(vec![
+                    session("session-later", Some(NOW + 9 * 86_400)),
+                    session("session-sooner", Some(NOW + 86_400)),
+                    grant("weekly", held(ResetKind::Weekly, 1, None, true)),
+                    grant("full-at-a-limit", held(ResetKind::Full, 1, None, false)),
+                ]),
+            )
+            .spends_reset(
+                access,
+                Answer::Give(Spend::Reset),
+                Some(reading(vec![held(ResetKind::Session, 1, None, true)])),
+            );
+        let pitboard = Pitboard::new(m.ctx.clone());
+
+        let asked = pitboard
+            .spend_banked_reset("there", None)
+            .expect_err("two kinds held");
+        assert_eq!(asked.error.code(), "banked_reset_kind_needed");
+        let said = asked.error.to_string();
+        assert!(
+            said.contains("--kind 5-hour") && said.contains("--kind weekly"),
+            "{said}"
+        );
+        assert!(
+            !said.contains("--kind full"),
+            "one it cannot spend now: {said}"
+        );
         assert!(spends(&m.api.asked()).is_empty());
+
+        let spent = pitboard
+            .spend_banked_reset("there", Some(ResetKind::Session))
+            .expect("spent")
+            .value;
+        assert_eq!(
+            spent,
+            Spent {
+                account: "there".into(),
+                tool: ProviderId::Claude,
+                kind: ResetKind::Session,
+                left: Some(1),
+            }
+        );
+        assert_eq!(
+            spends(&m.api.asked())
+                .into_iter()
+                .map(|(grant, _)| grant)
+                .collect::<Vec<_>>(),
+            ["session-sooner"]
+        );
+    }
+
+    /// A kind held only of resets that cannot be spent now asks nothing to be spent, and says
+    /// why: none was spent.
+    #[test]
+    fn a_kind_that_cannot_be_spent_now_asks_nothing() {
+        let m = machine("banked-claude-unusable");
+        let access = "access-there-refresh";
+        m.api
+            .using(access, reading(vec![held(ResetKind::Full, 1, None, false)]))
+            .holds_resets(
+                access,
+                Answer::Give(vec![grant(
+                    "at-a-limit",
+                    held(ResetKind::Full, 1, None, false),
+                )]),
+            );
+
+        let pitboard = Pitboard::new(m.ctx.clone());
+        let refused = pitboard
+            .spend_banked_reset("there", Some(ResetKind::Full))
+            .expect_err("cannot be spent now");
+        assert_eq!(refused.error.code(), "banked_reset_refused");
+        let none = pitboard
+            .spend_banked_reset("there", None)
+            .expect_err("nothing it can spend now");
+        assert_eq!(none.error.code(), "banked_reset_none_held");
+        assert!(spends(&m.api.asked()).is_empty());
+    }
+
+    /// Only a tool Pitboard spends banked resets of spends one: Claude Code's and Codex's.
+    #[test]
+    fn only_claude_code_and_codex_bank_resets() {
+        for tool in ProviderId::ALL {
+            assert_eq!(
+                provider::banks(*tool).is_some(),
+                matches!(tool, ProviderId::Claude | ProviderId::Codex),
+                "{tool}"
+            );
+        }
     }
 }

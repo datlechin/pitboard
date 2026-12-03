@@ -33,7 +33,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand rename 'Change the label an account is enrolled under'
             cand forget 'Drop an account and its parked login'
             cand watch 'Switch Claude Code before the account in use runs out, and warm up accounts'
-            cand spend-reset 'Spend one of a Codex account''s banked resets, which resets its limits now'
+            cand spend-reset 'Spend one of an account''s banked resets, which refills its limits now'
             cand warm 'Start an account''s five-hour period early, so it resets sooner'
             cand statusline 'One line for Claude Code''s status bar; reads its session JSON on stdin'
             cand renew 'Renew every parked login that is due, and nothing else'
@@ -131,6 +131,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
         &'pitboard;watch;help;help'= {
         }
         &'pitboard;spend-reset'= {
+            cand --kind 'Which kind to spend, where the account holds more than one it can spend now'
             cand -y 'Do not ask first; needed without a terminal or with `--json`'
             cand --yes 'Do not ask first; needed without a terminal or with `--json`'
             cand --json 'Print JSON instead of text'
@@ -314,7 +315,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand rename 'Change the label an account is enrolled under'
             cand forget 'Drop an account and its parked login'
             cand watch 'Switch Claude Code before the account in use runs out, and warm up accounts'
-            cand spend-reset 'Spend one of a Codex account''s banked resets, which resets its limits now'
+            cand spend-reset 'Spend one of an account''s banked resets, which refills its limits now'
             cand warm 'Start an account''s five-hour period early, so it resets sooner'
             cand statusline 'One line for Claude Code''s status bar; reads its session JSON on stdin'
             cand renew 'Renew every parked login that is due, and nothing else'

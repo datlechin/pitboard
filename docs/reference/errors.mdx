@@ -241,15 +241,18 @@ An interrupted Claude Desktop move shows `move_waiting` on each read, as [Warnin
 
 ## Banked resets
 
+`pitboard spend-reset` spends nothing when it refuses, except where it says `banked_reset_unconfirmed`.
+
 | Code | Exit | Meaning | What to do |
 | --- | --- | --- | --- |
-| `banked_reset_unsupported` | 1 | `pitboard spend-reset` named a Claude Code, Claude Desktop or Antigravity account. Only Codex accounts hold banked resets. | Name a Codex account. |
-| `banked_reset_none_held` | 1 | OpenAI said the account holds no banked reset, and spent nothing. | Check how many it holds with `pitboard status`. |
-| `banked_reset_nothing_to_reset` | 1 | OpenAI said none of the account's limits had anything to reset, and spent nothing. | Spend one once a limit is used. |
-| `banked_reset_refused` | 1 | OpenAI refused the login or the request, asked Pitboard to wait, said the one Pitboard picked had been spent already, or could not be reached before anything was asked to be spent. None was spent. | Try again later. If the login was refused, [sign in to the account again](/guides/sign-in-again). |
-| `banked_reset_unconfirmed` | 1 | Pitboard asked for one to be spent and got no answer it could read, so one may have been spent. | Run `pitboard status --fresh` to see how many the account holds before you try again. |
-
-`pitboard spend-reset` refuses an account with no login to spend one with, neither parked nor in use, with `nothing_parked`, and a label that names no account with `account_unknown`, whether or not it was given `--yes`.
+| `banked_reset_unsupported` | 1 | The label names a Claude Desktop or Antigravity account, which holds no banked resets. | Name a Claude Code or Codex account. |
+| `banked_reset_kind_needed` | 1 | The account can spend more than one kind now, and `--kind` named none. The message names each. | Run it again with `--kind`. |
+| `banked_reset_none_held` | 1 | The account holds none of that kind that it can spend now. | Check what it holds with `pitboard status`. |
+| `banked_reset_nothing_to_reset` | 1 | Anthropic or OpenAI said the limits it refills had nothing to reset. | Spend one once a limit is used. |
+| `banked_reset_refused` | 1 | Anthropic or OpenAI refused the account's login. | [Sign in to the account again](/guides/sign-in-again). |
+| `banked_reset_refused` | 1 | Anthropic or OpenAI asked Pitboard to wait, refused the request, or could not be reached. | Try again later. |
+| `banked_reset_refused` | 1 | Another request had spent the reset Pitboard picked. | Run `pitboard status --fresh` to see what the account holds. |
+| `banked_reset_unconfirmed` | 1 | Pitboard got no answer that confirms whether the reset was spent, so it may have been. | Run `pitboard status --fresh` to see what the account holds before you try again. |
 
 ## Root, sudo and administrator
 

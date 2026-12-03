@@ -4,8 +4,9 @@
 //! needs doing about it, its sign-in, the banked resets it holds and its warm-up.
 //!
 //! What the menu offers is the group's own actions under `account.`, one for each kind of
-//! action the model offers, dimmed while the model holds it back. An action the model asks a
-//! question for asks it first. A row is made again only when what the rows are changes, so a
+//! action the model offers, dimmed while the model holds it back. A kind the model may offer
+//! more than one of, a banked reset to spend of each kind held, takes which as its target. An
+//! action the model asks a question for asks it first. A row is made again only when what the rows are changes, so a
 //! button in one keeps the focus while its words move.
 
 use std::cell::{OnceCell, RefCell};
@@ -16,7 +17,7 @@ use adw::subclass::prelude::*;
 use gtk::{gio, glib};
 use pitboard_model::{
     AccountAction, AccountDetail, AccountItem, AccountNote, AccountSection, ActionKind, Front,
-    Intent, RowEnd,
+    HeldResets, Intent, RowEnd,
 };
 
 use super::Host;
@@ -41,6 +42,12 @@ fn action_name(kind: ActionKind) -> Option<&'static str> {
     }
 }
 
+// Whether the model may offer more than one action of `kind`, whose group action then takes
+// which, counted from 0, as its target.
+fn repeats(kind: ActionKind) -> bool {
+    kind == ActionKind::SpendBankedReset
+}
+
 const KINDS: [ActionKind; 8] = [
     ActionKind::Switch,
     ActionKind::SignInAgain,
@@ -52,8 +59,9 @@ const KINDS: [ActionKind; 8] = [
     ActionKind::Remove,
 ];
 
-// The menu's entries, each its words and its action, in its three sections.
-type Menu = [Vec<(String, &'static str)>; 3];
+// The menu's entries, each its words, its action and that action's target, in its three
+// sections.
+type Menu = [Vec<(String, &'static str, Option<u32>)>; 3];
 
 // What the rows under the header are made of, which they are made again for once it changes.
 #[derive(Clone, PartialEq)]
@@ -62,7 +70,7 @@ struct Details {
     runs_out: Option<String>,
     notes: Vec<AccountNote>,
     sign_in: Option<String>,
-    banked_resets: Option<String>,
+    banked_resets: Vec<HeldResets>,
     warm: Option<(String, pitboard_model::Choice)>,
     offered: Option<Intent>,
 }
@@ -86,6 +94,13 @@ impl Details {
             offered: offered(item),
         }
     }
+}
+
+// The actions of `kind` the model offers, in its order.
+fn actions_of(item: &AccountItem, kind: ActionKind) -> impl Iterator<Item = &AccountAction> {
+    item.actions
+        .iter()
+        .filter(move |action| action.kind == kind)
 }
 
 // What the header's own button sends, where it shows one.
@@ -129,8 +144,20 @@ mod imp {
         fn class_init(class: &mut Self::Class) {
             class.bind_template();
             for kind in KINDS {
-                if let Some(name) = action_name(kind) {
-                    class.install_action(name, None, move |group, _, _| group.act(kind));
+                let Some(name) = action_name(kind) else {
+                    continue;
+                };
+                if repeats(kind) {
+                    class.install_action(
+                        name,
+                        Some(glib::VariantTy::UINT32),
+                        move |group, _, which| {
+                            let which = which.and_then(u32::from_variant).unwrap_or_default();
+                            group.act(kind, which as usize);
+                        },
+                    );
+                } else {
+                    class.install_action(name, None, move |group, _, _| group.act(kind, 0));
                 }
             }
             class.install_action(COPY_EMAIL, None, |group, _, _| group.copy_email());
@@ -230,26 +257,26 @@ impl AccountGroup {
     // lists changes, since a menu given anew closes the one open.
     fn offer(&self, item: &AccountItem) {
         let words = pitboard_model::app_words(Front::Gnome).menu;
-        let mut sections: [Vec<(String, &'static str)>; 3] = Default::default();
+        let mut sections: Menu = Default::default();
         let offered = offered(item);
         for kind in KINDS {
             let Some(name) = action_name(kind) else {
                 continue;
             };
-            let action = self.action_of(item, kind);
-            self.action_set_enabled(name, action.is_some_and(|action| action.enabled));
-            let Some(action) = action else {
-                continue;
-            };
-            if action.intent.is_some() && action.intent == offered {
-                continue;
+            let enabled = actions_of(item, kind).any(|action| action.enabled);
+            self.action_set_enabled(name, enabled);
+            for (which, action) in actions_of(item, kind).enumerate() {
+                if action.intent.is_some() && action.intent == offered {
+                    continue;
+                }
+                let section = if kind == ActionKind::Remove { 2 } else { 0 };
+                let target = repeats(kind).then_some(which as u32);
+                sections[section].push((action.title.clone(), name, target));
             }
-            let section = if kind == ActionKind::Remove { 2 } else { 0 };
-            sections[section].push((action.title.clone(), name));
         }
         self.action_set_enabled(COPY_EMAIL, !item.email.is_empty());
         if !item.email.is_empty() {
-            sections[1].push((words.copy_email, COPY_EMAIL));
+            sections[1].push((words.copy_email, COPY_EMAIL, None));
         }
         let imp = self.imp();
         if imp.menu.borrow().as_ref() == Some(&sections) {
@@ -258,8 +285,13 @@ impl AccountGroup {
         let menu = gio::Menu::new();
         for entries in sections.iter().filter(|entries| !entries.is_empty()) {
             let section = gio::Menu::new();
-            for (title, name) in entries {
-                section.append(Some(title), Some(name));
+            for (title, name, target) in entries {
+                let entry = gio::MenuItem::new(Some(title), None);
+                entry.set_action_and_target_value(
+                    Some(name),
+                    target.map(|which| which.to_variant()).as_ref(),
+                );
+                section.append_item(&entry);
             }
             menu.append_section(None, &section);
         }
@@ -268,16 +300,16 @@ impl AccountGroup {
         imp.menu.replace(Some(sections));
     }
 
-    fn action_of<'a>(&self, item: &'a AccountItem, kind: ActionKind) -> Option<&'a AccountAction> {
-        item.actions.iter().find(|action| action.kind == kind)
-    }
-
-    fn act(&self, kind: ActionKind) {
+    // The `which`th action of `kind` the model offers, counted from 0.
+    fn act(&self, kind: ActionKind, which: usize) {
         let item = self.imp().item.borrow().clone();
         let Some(host) = self.host() else {
             return;
         };
-        let Some(action) = item.as_ref().and_then(|item| self.action_of(item, kind)) else {
+        let Some(action) = item
+            .as_ref()
+            .and_then(|item| actions_of(item, kind).nth(which))
+        else {
             return;
         };
         if let Some(intent) = action.intent.clone() {
@@ -354,8 +386,8 @@ impl AccountGroup {
         if let Some(sign_in) = &details.sign_in {
             rows.push(property(&words.sign_in, sign_in).upcast());
         }
-        if let Some(banked_resets) = &details.banked_resets {
-            rows.push(property(&words.banked_resets, banked_resets).upcast());
+        for held in &details.banked_resets {
+            rows.push(property(&held.name, &held.value).upcast());
         }
         if let Some((said, settings)) = &details.warm {
             let row = property(&words.warm_up, said);

@@ -213,7 +213,14 @@ Which expiries `parked` gives depends on the tool. A time is `null` where it is 
 
 `source` is `live` when Pitboard asked the service this time. It is `remembered` for the last reading Pitboard recorded, from the command line, the app or a Claude Code status line.
 
-`banked_resets` is how many banked resets a Codex account holds, as OpenAI last said, `0` included. It is `null` where the reading says nothing of them: on an account of any other tool, and on a Codex reading taken before Pitboard read them.
+`banked_resets` lists the banked resets a Claude Code or Codex account holds, as Anthropic or OpenAI last said, one object to each kind, and is `[]` where it holds none. It is `null` where the reading says nothing of them: on a Claude Code account Anthropic does not offer them, and on an account of any other tool.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `kind` | string | `5-hour`, `weekly`, `full` or `fable`, as [`spend-reset --kind`](/reference/account-commands#spend-reset) takes it. A Codex account's are `full`. |
+| `left` | number | How many of the kind it holds. |
+| `use_by` | number or null | When the first of them lapses, in Unix seconds. `null` where the service did not say. |
+| `usable` | boolean | Whether one can be spent now. `false` for one spent only at a limit it refills. |
 
 Each object in `windows` is one limit:
 

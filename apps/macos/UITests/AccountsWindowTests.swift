@@ -366,8 +366,8 @@ final class AccountsWindowTests: FixtureTestCase {
         XCTAssertTrue(switchTo.waitForNonExistence(timeout: 5), "not to the account in use")
     }
 
-    // A Codex account's details say how many banked resets it holds, none included, and a
-    // Claude Code account's say nothing of them.
+    // A Codex account's details say how many banked resets it holds, none included, and an
+    // account whose service says nothing of them says nothing of them.
     @MainActor
     func testTheInspectorSaysHowManyBankedResetsACodexAccountHolds() {
         let app = launch(.twoTools)

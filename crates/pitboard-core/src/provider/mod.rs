@@ -968,6 +968,36 @@ pub(crate) fn of(tool: ProviderId) -> LoginKind {
     }
 }
 
+/// A tool whose banked resets Pitboard spends with the login of the account that holds them.
+pub(crate) trait Banks: Sync {
+    /// The banked resets the account whose login `document` is holds now.
+    fn grants(
+        &self,
+        ctx: &Context,
+        document: &Value,
+    ) -> Result<Vec<crate::banked::Grant>, ProviderError>;
+
+    /// Spends the banked reset `grant` names under `key`, which makes asking again spend no more.
+    fn spend(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        account: &crate::state::Account,
+        document: &Value,
+        grant: &str,
+        key: &str,
+    ) -> Result<crate::banked::Spend, ProviderError>;
+}
+
+/// The tool, and what spends its banked resets, where Pitboard spends them.
+pub(crate) fn banks(tool: ProviderId) -> Option<(&'static dyn Provider, &'static dyn Banks)> {
+    match tool {
+        ProviderId::Claude => Some((&claude::engine::Claude, &claude::engine::Claude)),
+        ProviderId::Codex => Some((&codex::engine::Codex, &codex::engine::Codex)),
+        ProviderId::Desktop | ProviderId::Agy => None,
+    }
+}
+
 pub(crate) fn claude_code() -> &'static dyn Provider {
     &claude::engine::Claude
 }

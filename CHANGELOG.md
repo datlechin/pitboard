@@ -9,19 +9,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Pitboard shows how many banked resets each Codex account holds: in the account's details in
-  the app, and, where it holds any, at the end of its line in the menu and under its limits in
-  `pitboard status`. `pitboard status --json` gives the count as `usage.banked_resets`.
-- `pitboard spend-reset codex/<label>` spends one of a Codex account's banked resets, which
-  resets its limits now, after asking, or with `--yes`. In the app, an account holding any
-  offers **Spend Banked Reset…** in its menu, which asks first too. Pitboard spends the one
-  that lapses first, and says when it cannot tell whether one was spent.
+- Pitboard shows the banked resets each Claude Code and Codex account holds: how many in all at
+  the end of its line in the menu, and how many of each kind, and when the first lapses, in its
+  details and in `pitboard status`. A Claude Code account's are Anthropic's 5-hour, weekly,
+  full and Fable resets. `pitboard status --json` lists them as `usage.banked_resets`.
+- Pitboard spends a banked reset when you ask: in the app with **Spend 5-Hour Reset…** and the
+  like in the account's menu, and with `pitboard spend-reset <label>`, whose `--kind` names the
+  kind. It asks first, saying how much is still left of the limit the reset refills, spends
+  the one of that kind that lapses first, and says when it cannot tell whether one was spent.
 
 ### Changed
 
 - **Breaking:** `usage::Snapshot` in the public API of `pitboard-core` has a new field,
-  `banked_resets`; [its documentation](https://docs.rs/pitboard-core/0.23.0/pitboard_core/)
-  shows it.
+  `banked_resets`, which lists the new module `banked`'s `Held`;
+  [its documentation](https://docs.rs/pitboard-core/0.23.0/pitboard_core/) shows them.
 - On macOS, where the Antigravity IDE alone holds Antigravity's login, the app offers to quit
   it for a switch and opens it again after, as it does the Antigravity app.
 - Pitboard adds an Antigravity account while Antigravity is open.

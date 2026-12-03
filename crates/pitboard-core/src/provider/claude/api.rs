@@ -1,11 +1,13 @@
-//! What Pitboard asks of Anthropic: who a login belongs to and how much it has left, both
-//! read with an access token, and fresh tokens for a parked login.
+//! What Pitboard asks of Anthropic: who a login belongs to and how much it has left, with the
+//! banked resets it holds, all read with an access token; fresh tokens for a parked login;
+//! and, when somebody asks for it, the spending of a banked reset (`banked_resets`).
 //!
 //! Renewing is only ever done for a parked login, which Pitboard alone holds. The login
 //! signed in is Claude Code's to renew: two holders renewing one refresh chain would break
 //! it for both.
 
 use crate::api::{Refusal, agent, retry_after, server_time, test_base};
+use crate::banked::{Grant, Held, ResetKind, Spend};
 use crate::context::Context;
 use crate::permit::Permit;
 use crate::provider::{Owner, ProviderError, ProviderId};
@@ -83,6 +85,18 @@ pub(crate) trait Api: Send + Sync + std::fmt::Debug {
         scopes: &[String],
         client_id: Option<&str>,
     ) -> Result<Renewed, ProviderError>;
+    /// The banked resets the account holds, by the ids a spend names them by.
+    fn reset_grants(&self, ctx: &Context, access_token: &str) -> Result<Vec<Grant>, ProviderError>;
+    /// Spends the banked reset `grant` names under `key`, which makes asking again spend no more.
+    fn spend_reset(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        access_token: &str,
+        organization: &str,
+        grant: &str,
+        key: &str,
+    ) -> Result<Spend, ProviderError>;
 }
 
 /// Anthropic, over the network. What every real context uses.
@@ -112,6 +126,23 @@ impl Api for Anthropic {
     ) -> Result<Renewed, ProviderError> {
         ask_renew(ctx, permit, refresh_token, scopes, client_id)
     }
+
+    fn reset_grants(&self, ctx: &Context, access_token: &str) -> Result<Vec<Grant>, ProviderError> {
+        let body = get(ctx, USAGE, access_token)?;
+        Ok(grants(&body).unwrap_or_default())
+    }
+
+    fn spend_reset(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        access_token: &str,
+        organization: &str,
+        grant: &str,
+        key: &str,
+    ) -> Result<Spend, ProviderError> {
+        ask_spend(ctx, permit, access_token, organization, grant, key)
+    }
 }
 
 /// Ask Anthropic through this context.
@@ -125,6 +156,22 @@ pub(crate) fn owner(ctx: &Context, access_token: &str) -> Result<Owner, Provider
 
 pub(crate) fn usage(ctx: &Context, access_token: &str) -> Result<Snapshot, ProviderError> {
     ctx.api().usage(ctx, access_token)
+}
+
+pub(crate) fn reset_grants(ctx: &Context, access_token: &str) -> Result<Vec<Grant>, ProviderError> {
+    ctx.api().reset_grants(ctx, access_token)
+}
+
+pub(crate) fn spend_reset(
+    ctx: &Context,
+    permit: Permit,
+    access_token: &str,
+    organization: &str,
+    grant: &str,
+    key: &str,
+) -> Result<Spend, ProviderError> {
+    ctx.api()
+        .spend_reset(ctx, permit, access_token, organization, grant, key)
 }
 
 pub(crate) fn renew(
@@ -344,9 +391,126 @@ fn ask_owner(ctx: &Context, access_token: &str) -> Result<Owner, ProviderError> 
     parse_owner(&body)
 }
 
+// The account's usage, with the banked resets it holds, as Claude Code asks for them: an
+// answer that spends nothing (`banked_resets`).
+const USAGE: &str = "/api/oauth/usage?cedar_ember=1&skip_spend=1";
+
 fn ask_usage(ctx: &Context, access_token: &str) -> Result<Snapshot, ProviderError> {
-    let body = get(ctx, "/api/oauth/usage", access_token)?;
-    Ok(usage::from_usage_object(&body, ctx.now()))
+    let body = get(ctx, USAGE, access_token)?;
+    Ok(Snapshot {
+        banked_resets: grants(&body)
+            .map(|grants| grants.into_iter().map(|grant| grant.held).collect()),
+        ..usage::from_usage_object(&body, ctx.now())
+    })
+}
+
+// The banked resets the answer's `cedar_ember` says the account holds, as Claude Code reads
+// them (`banked_resets`): nothing where the account is not offered them, and a grant
+// Claude Code would not read left out, as it leaves one out.
+fn grants(body: &Value) -> Option<Vec<Grant>> {
+    let block = body.get("cedar_ember")?;
+    if block.get("eligible").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    let listed = block.get("grants").and_then(Value::as_array);
+    Some(listed.into_iter().flatten().filter_map(grant).collect())
+}
+
+fn grant(item: &Value) -> Option<Grant> {
+    let id = item.get("id").and_then(Value::as_str).filter(|id| {
+        (1..=40).contains(&id.len())
+            && id
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+    })?;
+    let left = u32::try_from(item.get("resets_left")?.as_u64()?).ok()?;
+    let flag = |key: &str| item.get(key).and_then(Value::as_bool).unwrap_or(false);
+    let clears: Vec<&str> = item
+        .get("clears")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let kind = match item.get("type").and_then(Value::as_str) {
+        _ if flag("gives_back_weekly") => ResetKind::Fable,
+        Some("session") => ResetKind::Session,
+        Some("weekly") => ResetKind::Weekly,
+        Some("full") => ResetKind::Full,
+        _ => match (
+            clears.contains(&"five_hour"),
+            clears.iter().any(|limit| *limit != "five_hour"),
+        ) {
+            (true, false) => ResetKind::Session,
+            (false, true) => ResetKind::Weekly,
+            _ => ResetKind::Full,
+        },
+    };
+    Some(Grant {
+        id: id.to_owned(),
+        held: Held {
+            kind,
+            left,
+            use_by: item
+                .get("ends_at")
+                .and_then(Value::as_str)
+                .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                .map(jiff::Timestamp::as_second),
+            usable: flag("usable_now") && !flag("paused"),
+        },
+    })
+}
+
+// A POST naming the program, the grant and `key`, the request's idempotency key, as Claude
+// Code sends it (`banked_resets`).
+fn ask_spend(
+    ctx: &Context,
+    _: Permit,
+    access_token: &str,
+    organization: &str,
+    grant: &str,
+    key: &str,
+) -> Result<Spend, ProviderError> {
+    let request = serde_json::json!({
+        "program": "cedar_ember",
+        "grant_id": grant,
+        "request_id": key,
+    });
+    let response = agent(ctx)
+        .post(format!(
+            "{}/api/organizations/{organization}/reset_rate_limits",
+            base(ctx)
+        ))
+        .header("Authorization", format!("Bearer {access_token}"))
+        .header("anthropic-beta", "oauth-2025-04-20")
+        .header("Content-Type", "application/json")
+        .send(request.to_string())
+        .map_err(network)?;
+    Ok(spent(&read(response)?))
+}
+
+// Its `result`, as Claude Code reads it (`banked_resets`), which takes one it does not
+// know for `unavailable`: nothing spent.
+fn spent(body: &Value) -> Spend {
+    let said = |key: &str| body.get(key).and_then(Value::as_str);
+    match said("result") {
+        Some("reset") => Spend::Reset,
+        Some("already_used") => Spend::AlreadySpent,
+        Some("not_limited") => Spend::NothingToReset,
+        Some("cooldown") => {
+            Spend::Declined("Anthropic takes another only once the last one's cooldown ends".into())
+        }
+        Some("ineligible") => {
+            Spend::Declined("Anthropic does not offer it this account now".into())
+        }
+        _ => match said("reason") {
+            Some("reset_unconfirmed" | "stamp_indeterminate") => {
+                Spend::Unconfirmed("Anthropic could not confirm it".into())
+            }
+            Some("unknown_grant" | "expired") => Spend::NoneHeld,
+            _ => Spend::Declined("Anthropic could not reset its limits now".into()),
+        },
+    }
 }
 
 fn parse_owner(body: &Value) -> Result<Owner, ProviderError> {
@@ -367,6 +531,114 @@ fn parse_owner(body: &Value) -> Result<Owner, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The banked resets an account holds are its `cedar_ember` grants, of a kind as Claude
+    /// Code names them: by `gives_back_weekly`, its `type`, or the limits it `clears`. Each
+    /// says how many it holds, when they lapse and whether one can be spent now. A grant
+    /// Claude Code would not read is left out, and an account Anthropic does not offer them to
+    /// holds none Pitboard says.
+    #[test]
+    fn the_banked_resets_are_read_from_the_cedar_ember_block() {
+        let body = serde_json::json!({
+            "limits": [],
+            "cedar_ember": {
+                "eligible": true,
+                "at_limit": false,
+                "next_grant_id": "g-session",
+                "grants": [
+                    {"id": "g-session", "label": "", "resets_total": 3, "resets_left": 2,
+                     "starts_at": "2026-11-20T08:00:00Z", "ends_at": "2026-12-20T08:00:00Z",
+                     "clears": ["five_hour"], "paused": false, "usable_now": true,
+                     "use_requires_limit": false, "percent_used": {}, "blocking": []},
+                    {"id": "g-weekly", "resets_left": 1, "clears": ["seven_day"],
+                     "usable_now": false, "use_requires_limit": true},
+                    {"id": "g-typed", "resets_left": 1, "type": "full", "clears": [],
+                     "usable_now": true, "paused": true},
+                    {"id": "g-fable", "resets_left": 1, "clears": ["seven_day_overage_included"],
+                     "gives_back_weekly": true, "usable_now": true},
+                    {"id": "g-both", "resets_left": 1, "clears": ["five_hour", "seven_day"],
+                     "usable_now": true},
+                    {"id": "Not An Id", "resets_left": 1, "usable_now": true},
+                    {"id": "g-no-count", "usable_now": true}
+                ]
+            }
+        });
+        let read: Vec<(String, ResetKind, u32, Option<i64>, bool)> = grants(&body)
+            .expect("offered")
+            .into_iter()
+            .map(|grant| {
+                let held = grant.held;
+                (grant.id, held.kind, held.left, held.use_by, held.usable)
+            })
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (
+                    "g-session".into(),
+                    ResetKind::Session,
+                    2,
+                    Some(1_797_753_600),
+                    true
+                ),
+                ("g-weekly".into(), ResetKind::Weekly, 1, None, false),
+                ("g-typed".into(), ResetKind::Full, 1, None, false),
+                ("g-fable".into(), ResetKind::Fable, 1, None, true),
+                ("g-both".into(), ResetKind::Full, 1, None, true),
+            ]
+        );
+        for unoffered in [
+            serde_json::json!({"limits": []}),
+            serde_json::json!({"cedar_ember": null}),
+            serde_json::json!({"cedar_ember": {"eligible": false, "ineligible_reason": "tier"}}),
+        ] {
+            assert_eq!(grants(&unoffered), None, "{unoffered}");
+        }
+        let none = serde_json::json!({"cedar_ember": {"eligible": true, "grants": []}});
+        assert_eq!(grants(&none), Some(Vec::new()));
+    }
+
+    /// A spend is read by its `result`, as Claude Code reads it: one it does not know is
+    /// `unavailable`, nothing spent, unless its `reason` says the reset went unconfirmed.
+    #[test]
+    fn a_spend_is_read_by_its_result() {
+        let read = |body: Value| spent(&body);
+        assert_eq!(
+            read(
+                serde_json::json!({"result": "reset", "resets_left": 1, "cleared": ["five_hour"]})
+            ),
+            Spend::Reset
+        );
+        assert_eq!(
+            read(serde_json::json!({"result": "already_used"})),
+            Spend::AlreadySpent
+        );
+        assert_eq!(
+            read(serde_json::json!({"result": "not_limited"})),
+            Spend::NothingToReset
+        );
+        assert_eq!(
+            read(serde_json::json!({"result": "unavailable", "reason": "expired"})),
+            Spend::NoneHeld
+        );
+        for unconfirmed in ["reset_unconfirmed", "stamp_indeterminate"] {
+            assert!(matches!(
+                read(serde_json::json!({"result": "unavailable", "reason": unconfirmed})),
+                Spend::Unconfirmed(_)
+            ));
+        }
+        for declined in [
+            serde_json::json!({"result": "cooldown", "cooldown_until": "2026-12-04T00:00:00Z"}),
+            serde_json::json!({"result": "ineligible", "reason": "tier"}),
+            serde_json::json!({"result": "unavailable"}),
+            serde_json::json!({"result": "something_new"}),
+        ] {
+            assert!(
+                matches!(read(declined.clone()), Spend::Declined(_)),
+                "{declined}"
+            );
+        }
+    }
     use serde_json::json;
 
     #[test]

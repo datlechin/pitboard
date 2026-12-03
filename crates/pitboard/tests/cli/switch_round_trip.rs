@@ -1559,3 +1559,39 @@ fn a_login_left_behind_credential_manager_is_parked_for_its_account_and_the_file
         "refresh-b2"
     );
 }
+
+/// A Claude Code account holding banked resets of two kinds says each under its limits, is
+/// asked which to spend, and spends the kind named with `--kind` in its own organisation, as
+/// Claude Code spends one.
+#[test]
+fn a_claude_code_banked_reset_is_spent_by_kind() {
+    let mut env = two_accounts("claude-spend-reset");
+    env.claude_grants(serde_json::json!([
+        {"id": "g-session", "resets_left": 2, "clears": ["five_hour"], "usable_now": true,
+         "ends_at": "2099-01-20T08:00:00Z"},
+        {"id": "g-weekly", "resets_left": 1, "clears": ["seven_day"], "usable_now": true},
+    ]));
+    let organization = env.uuid('p');
+    let spend = env.claude_spends(
+        &organization,
+        "g-session",
+        &serde_json::json!({"result": "reset", "resets_left": 1, "cleared": ["five_hour"]}),
+        1,
+    );
+
+    let (out, err, code) = env.run(&["status", "--fresh"]);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("2 5-hour resets"), "{out}");
+    assert!(out.contains("1 weekly reset"), "{out}");
+
+    let (out, _, code) = env.run(&["--json", "spend-reset", "beta", "--yes"]);
+    assert_eq!(code, 1, "{out}");
+    assert_eq!(envelope(&out)["error"]["code"], "banked_reset_kind_needed");
+
+    let (out, err, code) = env.run(&["--json", "spend-reset", "beta", "--kind", "5-hour", "--yes"]);
+    assert_eq!(code, 0, "{err}");
+    let data = &envelope(&out)["data"];
+    assert_eq!(data["label"], "beta");
+    assert_eq!(data["kind"], "5-hour");
+    spend.assert();
+}

@@ -1,6 +1,5 @@
 ---
 source: crates/pitboard/tests/cli/contract.rs
-assertion_line: 498
 expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
 ---
 {
@@ -124,7 +123,14 @@ expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
           "usage": {
             "source": "live",
             "observed_at": "[time]",
-            "banked_resets": 2,
+            "banked_resets": [
+              {
+                "kind": "full",
+                "left": 2,
+                "use_by": null,
+                "usable": true
+              }
+            ],
             "windows": [
               {
                 "kind": "session",

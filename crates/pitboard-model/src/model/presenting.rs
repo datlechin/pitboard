@@ -547,7 +547,7 @@ fn the_detail_carries_email_plan_and_sign_in_life() {
             read_at: Some(NOON - 300),
             read: None,
             notes: Vec::new(),
-            banked_resets: None,
+            banked_resets: Vec::new(),
         }
     );
     let work = described(

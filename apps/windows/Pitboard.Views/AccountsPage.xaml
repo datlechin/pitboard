@@ -242,12 +242,19 @@
                               Description="{x:Bind local:AccountsPage.SignInOf(Item), Mode=OneWay}"
                               Visibility="{x:Bind local:AccountsPage.SignInShown(Item), Mode=OneWay}"
                               AutomationProperties.Name="{x:Bind shown:Words.Window.SignIn}" />
-                          <toolkit:SettingsCard
-                              Header="{x:Bind shown:Words.Window.BankedResets}"
-                              Description="{x:Bind local:AccountsPage.BankedResetsOf(Item), Mode=OneWay}"
-                              Visibility="{x:Bind local:AccountsPage.BankedResetsShown(Item), Mode=OneWay}"
-                              AutomationProperties.AutomationId="detail.bankedResets"
-                              AutomationProperties.Name="{x:Bind shown:Words.Window.BankedResets}" />
+                          <!-- A card to each kind of banked reset the account holds, where its service says. -->
+                          <ItemsControl ItemsSource="{x:Bind local:AccountsPage.BankedResetsOf(Item), Mode=OneWay}" IsTabStop="False">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="core:HeldResets">
+                                <toolkit:SettingsCard
+                                    Header="{x:Bind Name}"
+                                    Description="{x:Bind Value}"
+                                    Style="{StaticResource DefaultSettingsExpanderItemStyle}"
+                                    AutomationProperties.AutomationId="detail.bankedResets"
+                                    AutomationProperties.Name="{x:Bind Name}" />
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
                           <toolkit:SettingsCard
                               Header="{x:Bind shown:Words.Window.WarmUp}"
                               Description="{x:Bind local:AccountsPage.WarmOf(Item), Mode=OneWay}"

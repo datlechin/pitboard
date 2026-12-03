@@ -115,6 +115,38 @@ pub enum Tool {
     Agy,
 }
 
+/// The core's `ResetKind`, mirrored for the reason [`Tool`] is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+pub enum ResetKind {
+    Session,
+    Weekly,
+    Full,
+    Fable,
+}
+
+impl From<ResetKind> for pitboard_core::banked::ResetKind {
+    fn from(kind: ResetKind) -> Self {
+        match kind {
+            ResetKind::Session => Self::Session,
+            ResetKind::Weekly => Self::Weekly,
+            ResetKind::Full => Self::Full,
+            ResetKind::Fable => Self::Fable,
+        }
+    }
+}
+
+impl From<pitboard_core::banked::ResetKind> for ResetKind {
+    fn from(kind: pitboard_core::banked::ResetKind) -> Self {
+        use pitboard_core::banked::ResetKind as Core;
+        match kind {
+            Core::Session => Self::Session,
+            Core::Weekly => Self::Weekly,
+            Core::Full => Self::Full,
+            Core::Fable => Self::Fable,
+        }
+    }
+}
+
 impl From<Tool> for ProviderId {
     fn from(tool: Tool) -> ProviderId {
         match tool {

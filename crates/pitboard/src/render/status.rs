@@ -275,16 +275,12 @@ pub(crate) fn human(report: &Report) -> String {
                     paint(BAD, words::runs_out(&name, in_seconds))
                 ));
             }
-            if let Some(count) = row
-                .usage
-                .as_ref()
-                .and_then(|u| u.banked_resets)
-                .filter(|count| *count > 0)
-            {
+            let held = row.usage.as_ref().and_then(|u| u.banked_resets.as_deref());
+            for kind in pitboard_core::banked::by_kind(held.unwrap_or_default()) {
                 block.push_str(&format!(
                     "    {}  {}\n",
                     pad("", name_width),
-                    paint(DIM, words::banked_resets(count))
+                    paint(DIM, words::held_resets(row.provider, &kind, now))
                 ));
             }
             let note = row.usage.as_ref().and_then(|u| provenance(u, now));
@@ -873,15 +869,25 @@ mod tests {
         );
     }
 
-    /// Banked resets are said under the limits they would reset, and only where there are
-    /// some to spend, so an account without any reads as it always did. `--json` gives the
-    /// count as its service said it, none included.
+    /// Banked resets are said under the limits they would reset, a line to each kind, and only
+    /// where there are some, so an account without any reads as it always did. `--json` gives
+    /// them as their service said them, none included.
     #[test]
     fn the_banked_resets_an_account_holds_are_said_under_its_limits() {
         let holding = |label: &str, count: Option<u32>| {
             let mut account = codex(Some(label), label == "work");
             account.usage = Some(Snapshot {
-                banked_resets: count,
+                banked_resets: count.map(|left| {
+                    (left > 0)
+                        .then_some(pitboard_core::banked::Held {
+                            kind: pitboard_core::banked::ResetKind::Full,
+                            left,
+                            use_by: None,
+                            usable: true,
+                        })
+                        .into_iter()
+                        .collect()
+                }),
                 ..reading(100.0, Source::Live)
             });
             account
@@ -915,8 +921,11 @@ mod tests {
         assert!(!under("old").contains("banked"), "{text}");
 
         let value = json(&report(accounts()));
-        assert_eq!(value["accounts"][0]["usage"]["banked_resets"], 2);
-        assert_eq!(value["accounts"][2]["usage"]["banked_resets"], 0);
+        assert_eq!(
+            value["accounts"][0]["usage"]["banked_resets"],
+            json!([{"kind": "full", "left": 2, "use_by": null, "usable": true}])
+        );
+        assert_eq!(value["accounts"][2]["usage"]["banked_resets"], json!([]));
         assert!(value["accounts"][3]["usage"]["banked_resets"].is_null());
     }
 

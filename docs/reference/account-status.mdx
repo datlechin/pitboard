@@ -19,7 +19,10 @@ On Windows, the app writes the same words in sentence case, such as **In use** a
 | **Resetting now** | `resetting now` | The reset time has passed. The figure is the last one measured until the next reading. |
 | None | `│` in a bar, and `55% over pace` or `18% under pace` | The mark is where an even [pace](/concepts/usage#pace) would be when the numbers were measured. Red: faster than that. Green: slower. `on pace`, with no mark: within 5 points of it. |
 | None | `weekly limit runs out in 11h 05m at this pace` | For the account in use, the limit that runs out first at its pace, and when. Under a minute, it reads `weekly limit is about to run out`. |
-| **2 banked resets** at the end of the line in the menu, and **Banked Resets** in its details | `2 banked resets` under the limits | How many banked resets the Codex account holds, as OpenAI last said. Pitboard spends one only when you ask, with **Spend Banked Reset…** or [`pitboard spend-reset`](/reference/account-commands#spend-reset). Where it holds none, its details say **None** and the menu and `pitboard status` say nothing. |
+| **3 banked resets** at the end of its line in the menu | None | How many [banked resets](/guides/banked-resets) the account holds, of every kind. |
+| A row to each kind in its details, such as **5-Hour Resets: 2, the first to use by Dec 20** | `2 5-hour resets, the first to use within 9d 2h` under the limits | How many of the kind it holds, and when the first lapses. |
+| **Weekly Resets: 1, spent only at a limit** in its details | `1 weekly reset, spent only at a limit` | A kind Anthropic lets the account spend only once a limit it refills is reached. |
+| **Banked Resets: None** in its details | None | The account holds none. |
 | **5-hour limit reached, resets 10:12 PM** in the menu, or **5-hour limit reached** with no reset known | `100%` in red | The account has used all of the limit until it resets. Once that time has passed, the menu gives the last figure until the next reading. |
 | **Saved sign-in valid until Nov 20** in its details | `ready · good for 26d 4h` | You can switch to the Claude Code account. Its [parked login](/concepts/switching#parked-logins) lasts until then. |
 | No date in its details | `ready` | You can switch to the Codex account. Pitboard knows no expiry for a Codex login. |

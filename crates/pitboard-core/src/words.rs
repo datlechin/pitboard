@@ -9,8 +9,10 @@
 //! All of it is English. Clock times are not here: the command line writes them with
 //! `time::moment`, and the app in the format its Mac is set to.
 
+use crate::banked::{Held, ResetKind};
 use crate::doctor::Level;
 use crate::host::{Keyring, Os, SecretStore, WINDOWS_FLOOR, token};
+use crate::provider::ProviderId;
 use crate::schedule::Job;
 use crate::state::sign_in_due;
 use crate::time::{DAY, HOUR, MINUTE, WEEK};
@@ -412,7 +414,7 @@ pub const ANTIGRAVITY_FAQ_URL: &str = "https://antigravity.google/docs/faq/";
 /// its login with other software, `None` for every other tool. Google's own words, read on 28
 /// November 2026: its terms forbid "third party software, tools, or services to access the
 /// Service", and its FAQ does not support "automating account rotation".
-pub fn terms_question(tool: crate::provider::ProviderId) -> Option<String> {
+pub fn terms_question(tool: ProviderId) -> Option<String> {
     let [terms, faq] = tool.terms() else {
         return None;
     };
@@ -665,39 +667,50 @@ pub fn runs_out(limit: &str, in_seconds: i64) -> String {
     }
 }
 
-/// What `pitboard spend-reset` asks before it spends one of `label`'s banked resets.
-pub fn spend_reset_question(label: &str) -> String {
-    format!(
-        "Spend one of {label}'s banked resets? OpenAI resets its limits now, and a spent \
-         reset is not given back. [y/N] "
-    )
-}
-
-/// What spending a banked reset of `label` did: "Spent a banked reset of codex/work: 2 limits
-/// reset, 1 banked reset left." What OpenAI did not say is left out.
-pub fn reset_spent(label: &str, limits: u32, left: Option<u32>) -> String {
-    let said: Vec<String> = [
-        match limits {
-            0 => None,
-            1 => Some("1 limit reset".to_owned()),
-            limits => Some(format!("{limits} limits reset")),
-        },
-        left.map(|left| format!("{} left", banked_resets(left))),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    match said.is_empty() {
-        true => format!("Spent a banked reset of {label}."),
-        false => format!("Spent a banked reset of {label}: {}.", said.join(", ")),
+/// A banked reset of `kind` as its tool names it: "banked reset", "5-hour reset".
+pub fn reset_kind(tool: ProviderId, kind: ResetKind) -> &'static str {
+    match (tool, kind) {
+        (ProviderId::Codex, _) => "banked reset",
+        (_, ResetKind::Session) => "5-hour reset",
+        (_, ResetKind::Weekly) => "weekly reset",
+        (_, ResetKind::Full) => "full reset",
+        (_, ResetKind::Fable) => "Fable reset",
     }
 }
 
-/// The banked resets an account holds, under its limits: "2 banked resets".
-pub fn banked_resets(count: u32) -> String {
+/// `count` banked resets of `kind`: "2 5-hour resets", "1 banked reset".
+pub fn resets_of(tool: ProviderId, kind: ResetKind, count: u32) -> String {
+    let name = reset_kind(tool, kind);
     match count {
-        1 => "1 banked reset".into(),
-        count => format!("{count} banked resets"),
+        1 => format!("1 {name}"),
+        count => format!("{count} {name}s"),
+    }
+}
+
+/// "2 5-hour resets, the first to use within 9d 2h", under the limits in `pitboard status`.
+pub fn held_resets(tool: ProviderId, held: &Held, now: i64) -> String {
+    let count = resets_of(tool, held.kind, held.left);
+    match (held.usable, held.use_by.filter(|&at| at > now)) {
+        (false, _) => format!("{count}, spent only at a limit"),
+        (true, Some(at)) => format!("{count}, the first to use within {}", span(at - now)),
+        (true, None) => count,
+    }
+}
+
+/// What `pitboard spend-reset` asks before it spends a `what` of `label`.
+pub fn spend_reset_question(label: &str, what: &str) -> String {
+    format!(
+        "Spend a {what} of {label}? It refills its limits now, and a spent reset is not given \
+         back. [y/N] "
+    )
+}
+
+/// "Spent a 5-hour reset of work. 1 5-hour reset left."
+pub fn reset_spent(label: &str, tool: ProviderId, kind: ResetKind, left: Option<u32>) -> String {
+    let spent = format!("Spent a {} of {label}.", reset_kind(tool, kind));
+    match left {
+        Some(left) => format!("{spent} {} left.", resets_of(tool, kind, left)),
+        None => spent,
     }
 }
 
@@ -733,7 +746,7 @@ pub fn renewal_note(due: usize, renewed: usize) -> String {
 
 /// A login as a message names it: by its email, and as another organisation's, or for
 /// Codex another workspace's, where the account it is told apart from has that email too.
-pub(crate) fn login(tool: crate::provider::ProviderId, email: &str, shares_email: bool) -> String {
+pub(crate) fn login(tool: ProviderId, email: &str, shares_email: bool) -> String {
     use crate::provider::ProviderId;
     let group = match tool {
         ProviderId::Claude => "organisation",
@@ -758,8 +771,7 @@ pub enum Spelling {
 }
 
 impl Spelling {
-    pub fn of(self, tool: crate::provider::ProviderId) -> &'static str {
-        use crate::provider::ProviderId;
+    pub fn of(self, tool: ProviderId) -> &'static str {
         match (self, tool) {
             (Spelling::Cmd, ProviderId::Claude) => "claude.cmd",
             (Spelling::Cmd, ProviderId::Codex) => "codex.cmd",
@@ -768,10 +780,7 @@ impl Spelling {
     }
 }
 
-pub(crate) fn spelled(
-    ctx: &crate::context::Context,
-    tool: crate::provider::ProviderId,
-) -> Spelling {
+pub(crate) fn spelled(ctx: &crate::context::Context, tool: ProviderId) -> Spelling {
     match ctx.os {
         Os::MacOs | Os::Linux => Spelling::Bare,
         Os::Windows => spelling(
@@ -782,11 +791,7 @@ pub(crate) fn spelled(
     }
 }
 
-pub(crate) fn spelling(
-    os: Os,
-    tool: crate::provider::ProviderId,
-    found: Option<&std::path::Path>,
-) -> Spelling {
+pub(crate) fn spelling(os: Os, tool: ProviderId, found: Option<&std::path::Path>) -> Spelling {
     use crate::provider::ProviderId;
     let found_as = |file: &str| {
         found
@@ -805,11 +810,7 @@ pub(crate) fn spelling(
 }
 
 // What signs a tool in, to start a sentence (`starts`) or to go on with one.
-pub(crate) fn sign_in_yourself(
-    tool: crate::provider::ProviderId,
-    program: &str,
-    starts: bool,
-) -> String {
+pub(crate) fn sign_in_yourself(tool: ProviderId, program: &str, starts: bool) -> String {
     use crate::provider::ProviderId;
     let said = match tool {
         ProviderId::Claude => format!("Run `{program}`"),
@@ -822,7 +823,7 @@ pub(crate) fn sign_in_yourself(
 }
 
 // What runs a tool once, as its sessions do.
-pub(crate) fn run_it(tool: crate::provider::ProviderId, program: &str, starts: bool) -> String {
+pub(crate) fn run_it(tool: ProviderId, program: &str, starts: bool) -> String {
     use crate::provider::ProviderId;
     let said = match tool {
         ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!("Run `{program}`"),
@@ -832,7 +833,7 @@ pub(crate) fn run_it(tool: crate::provider::ProviderId, program: &str, starts: b
 }
 
 // What reads a tool's login from where it was, where this run reads another place.
-pub(crate) fn pointing_where_it_did(tool: crate::provider::ProviderId) -> String {
+pub(crate) fn pointing_where_it_did(tool: ProviderId) -> String {
     use crate::provider::ProviderId;
     match tool {
         ProviderId::Claude => "Run Pitboard with CLAUDE_CONFIG_DIR pointing where it did",
@@ -854,11 +855,7 @@ fn starting(said: &str, starts: bool) -> String {
         .unwrap_or_default()
 }
 
-pub(crate) fn nothing_signed_in(
-    tool: crate::provider::ProviderId,
-    program: &str,
-    label: Option<&str>,
-) -> String {
+pub(crate) fn nothing_signed_in(tool: ProviderId, program: &str, label: Option<&str>) -> String {
     use crate::provider::ProviderId;
     match tool {
         ProviderId::Claude | ProviderId::Codex | ProviderId::Agy => format!(
@@ -1088,7 +1085,7 @@ pub(crate) fn undetermined_way_out() -> String {
 }
 
 // For a move interrupted while the app kept its data somewhere else.
-pub(crate) fn elsewhere_way_out(tool: crate::provider::ProviderId) -> String {
+pub(crate) fn elsewhere_way_out(tool: ProviderId) -> String {
     format!(
         "{}, or `pitboard abandon` to keep every folder and move on.",
         pointing_where_it_did(tool)
@@ -1114,7 +1111,7 @@ pub(crate) fn mixed_way_out(label: &str) -> String {
 }
 
 // Claude Code's only such setting is a managed one.
-pub(crate) fn restricted_way_out(tool: crate::provider::ProviderId) -> &'static str {
+pub(crate) fn restricted_way_out(tool: ProviderId) -> &'static str {
     use crate::provider::ProviderId;
     match tool {
         ProviderId::Claude => {
@@ -1240,7 +1237,7 @@ pub fn session_life_column(session_expires_at: i64, now: i64) -> String {
 }
 
 pub fn enrolled_lines(
-    tool: crate::provider::ProviderId,
+    tool: ProviderId,
     enrolled: &crate::switch::Enrolled,
     name: &str,
     to_use: &str,
@@ -1296,7 +1293,7 @@ pub fn enrolled_lines(
 }
 
 // `tool` is None for a label that names no account.
-pub fn forget_question(tool: Option<crate::provider::ProviderId>, label: &str) -> String {
+pub fn forget_question(tool: Option<ProviderId>, label: &str) -> String {
     use crate::provider::ProviderId;
     match tool {
         None | Some(ProviderId::Claude | ProviderId::Codex | ProviderId::Agy) => format!(
@@ -1313,7 +1310,7 @@ pub fn forget_question(tool: Option<crate::provider::ProviderId>, label: &str) -
 // Claude Code's config names `email` as signed in and no store Pitboard reads on `os` holds a
 // login: Pitboard is looking in the wrong place.
 // `name` is the account as the front end says it.
-pub fn replacing(tool: crate::provider::ProviderId, name: &str, detail: &str) -> String {
+pub fn replacing(tool: ProviderId, name: &str, detail: &str) -> String {
     format!(
         "{} no longer accepts {}'s login in use ({detail}), so putting {name}'s login in its \
          place loses nothing.",
@@ -1322,7 +1319,7 @@ pub fn replacing(tool: crate::provider::ProviderId, name: &str, detail: &str) ->
     )
 }
 
-pub fn replace_question(tool: crate::provider::ProviderId, label: &str, detail: &str) -> String {
+pub fn replace_question(tool: ProviderId, label: &str, detail: &str) -> String {
     format!("{}\nReplace it? [y/N] ", replacing(tool, label, detail))
 }
 
@@ -1518,31 +1515,58 @@ mod tests {
 
     use super::*;
 
-    /// A spend says what OpenAI said of it, and leaves out what it did not.
+    /// A spend names what it spent as its tool does, and says how many of it are left where
+    /// the service said.
     #[test]
-    fn a_spend_says_what_openai_said_of_it() {
+    fn a_spend_says_what_it_spent_as_its_tool_names_it() {
+        use crate::banked::ResetKind;
         assert_eq!(
-            reset_spent("codex/work", 2, Some(1)),
-            "Spent a banked reset of codex/work: 2 limits reset, 1 banked reset left."
+            reset_spent("codex/work", ProviderId::Codex, ResetKind::Full, Some(1)),
+            "Spent a banked reset of codex/work. 1 banked reset left."
         );
         assert_eq!(
-            reset_spent("codex/work", 1, None),
-            "Spent a banked reset of codex/work: 1 limit reset."
+            reset_spent("work", ProviderId::Claude, ResetKind::Session, Some(2)),
+            "Spent a 5-hour reset of work. 2 5-hour resets left."
         );
         assert_eq!(
-            reset_spent("codex/work", 0, Some(0)),
-            "Spent a banked reset of codex/work: 0 banked resets left."
+            reset_spent("work", ProviderId::Claude, ResetKind::Weekly, None),
+            "Spent a weekly reset of work."
+        );
+    }
+
+    /// A kind held is said with how many, and when the first lapses or that it is spent only
+    /// at a limit.
+    #[test]
+    fn a_kind_held_says_when_it_can_be_spent() {
+        use crate::banked::{Held, ResetKind};
+        let held = |left, use_by, usable| Held {
+            kind: ResetKind::Session,
+            left,
+            use_by,
+            usable,
+        };
+        let now = 1_000_000;
+        assert_eq!(
+            held_resets(
+                ProviderId::Claude,
+                &held(2, Some(now + 9 * DAY + 2 * HOUR), true),
+                now
+            ),
+            "2 5-hour resets, the first to use within 9d 2h"
         );
         assert_eq!(
-            reset_spent("codex/work", 0, None),
-            "Spent a banked reset of codex/work."
+            held_resets(ProviderId::Claude, &held(1, None, false), now),
+            "1 5-hour reset, spent only at a limit"
+        );
+        assert_eq!(
+            held_resets(ProviderId::Codex, &held(3, None, true), now),
+            "3 banked resets"
         );
     }
 
     // Google's own pages, and what Pitboard does and does not do, before the y/N.
     #[test]
     fn only_antigravity_asks_about_its_makers_terms() {
-        use crate::provider::ProviderId;
         for tool in [ProviderId::Claude, ProviderId::Codex, ProviderId::Desktop] {
             assert_eq!(terms_question(tool), None, "{tool}");
         }
@@ -1664,7 +1688,6 @@ mod tests {
 
     #[test]
     fn claude_desktops_words_hedge_what_nobody_measured() {
-        use crate::provider::ProviderId;
         assert_eq!(
             adopted_folders(&["desktop/work".into(), "desktop/home".into()]),
             "Pitboard set aside the parked Claude Desktop logins of `desktop/work` and \
@@ -1688,7 +1711,6 @@ mod tests {
     // npm leaves `claude.cmd` and `claude.ps1`, the native installer and WinGet `claude.exe`.
     #[test]
     fn a_hint_names_the_cmd_only_where_pitboard_found_one_on_windows() {
-        use crate::provider::ProviderId;
         let npm = "C:/Users/x/AppData/Roaming/npm";
         for (os, tool, found, spelled) in [
             (
@@ -1775,7 +1797,6 @@ mod tests {
 
     #[test]
     fn enrolled_lines_say_what_main_said_for_claude_code_and_codex() {
-        use crate::provider::ProviderId;
         use crate::switch::Enrolled;
         let email = || "a@example.com".to_string();
         for tool in [ProviderId::Claude, ProviderId::Codex] {
@@ -1816,7 +1837,6 @@ mod tests {
 
     #[test]
     fn enrolled_lines_for_claude_desktop_name_the_account_claude_is_signed_in_to() {
-        use crate::provider::ProviderId;
         use crate::switch::Enrolled;
         let said = |enrolled: Enrolled| {
             enrolled_lines(
@@ -1865,7 +1885,6 @@ mod tests {
 
     #[test]
     fn the_forget_question_says_a_claude_desktop_account_signs_in_again_in_claude() {
-        use crate::provider::ProviderId;
         let main = "Forget work and delete its parked login? Adding it again needs a browser \
                     sign-in. [y/N] ";
         for tool in [None, Some(ProviderId::Claude), Some(ProviderId::Codex)] {
@@ -2351,7 +2370,6 @@ mod tests {
     #[test]
     fn a_move_not_given_up_says_why_and_never_that_nothing_changed() {
         use crate::error::Error;
-        use crate::provider::ProviderId;
         let tool = ProviderId::Desktop;
         let app = "Claude";
         let said = |why| move_not_given_up("desktop/work", &why);
@@ -2413,7 +2431,6 @@ mod tests {
 
     #[test]
     fn a_login_refused_for_good_is_replaced_by_the_account_named() {
-        use crate::provider::ProviderId;
         let refused = crate::error::Error::LiveLoginRefused {
             tool: ProviderId::Claude,
             label: "work".into(),
@@ -2436,7 +2453,6 @@ mod tests {
     #[test]
     fn a_move_not_settled_says_why_and_never_that_nothing_changed() {
         use crate::error::{Error, Then};
-        use crate::provider::ProviderId;
         let tool = ProviderId::Desktop;
         let app = "Claude";
         let label = || "desktop/work".to_string();

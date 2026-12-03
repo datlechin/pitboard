@@ -343,8 +343,7 @@ fn a_codex_answer_gives_a_models_limits_and_nothing_of_another_account() {
     assert_eq!(another["stale"], "answer_not_understood");
 }
 
-/// A banked reset is spent only once asked for with `--yes`, and the account's limits and what
-/// it holds after are said as OpenAI says them.
+/// A banked reset is spent only once asked for with `--yes`, and what it spent is said.
 #[test]
 fn a_banked_reset_is_spent_only_with_yes() {
     let mut env = two_codex_accounts("codex-spend-reset");
@@ -361,7 +360,7 @@ fn a_banked_reset_is_spent_only_with_yes() {
     assert_eq!(code, 0, "{err}");
     let data = &envelope(&out)["data"];
     assert_eq!(data["label"], "codex/personal");
-    assert_eq!(data["limits"], 2);
+    assert_eq!(data["kind"], "full");
     spend.assert();
 }
 

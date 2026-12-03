@@ -36,7 +36,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             [CompletionResult]::new('rename', 'rename', [CompletionResultType]::ParameterValue, 'Change the label an account is enrolled under')
             [CompletionResult]::new('forget', 'forget', [CompletionResultType]::ParameterValue, 'Drop an account and its parked login')
             [CompletionResult]::new('watch', 'watch', [CompletionResultType]::ParameterValue, 'Switch Claude Code before the account in use runs out, and warm up accounts')
-            [CompletionResult]::new('spend-reset', 'spend-reset', [CompletionResultType]::ParameterValue, 'Spend one of a Codex account''s banked resets, which resets its limits now')
+            [CompletionResult]::new('spend-reset', 'spend-reset', [CompletionResultType]::ParameterValue, 'Spend one of an account''s banked resets, which refills its limits now')
             [CompletionResult]::new('warm', 'warm', [CompletionResultType]::ParameterValue, 'Start an account''s five-hour period early, so it resets sooner')
             [CompletionResult]::new('statusline', 'statusline', [CompletionResultType]::ParameterValue, 'One line for Claude Code''s status bar; reads its session JSON on stdin')
             [CompletionResult]::new('renew', 'renew', [CompletionResultType]::ParameterValue, 'Renew every parked login that is due, and nothing else')
@@ -149,6 +149,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             break
         }
         'pitboard;spend-reset' {
+            [CompletionResult]::new('--kind', '--kind', [CompletionResultType]::ParameterName, 'Which kind to spend, where the account holds more than one it can spend now')
             [CompletionResult]::new('-y', '-y', [CompletionResultType]::ParameterName, 'Do not ask first; needed without a terminal or with `--json`')
             [CompletionResult]::new('--yes', '--yes', [CompletionResultType]::ParameterName, 'Do not ask first; needed without a terminal or with `--json`')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON instead of text')
@@ -370,7 +371,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             [CompletionResult]::new('rename', 'rename', [CompletionResultType]::ParameterValue, 'Change the label an account is enrolled under')
             [CompletionResult]::new('forget', 'forget', [CompletionResultType]::ParameterValue, 'Drop an account and its parked login')
             [CompletionResult]::new('watch', 'watch', [CompletionResultType]::ParameterValue, 'Switch Claude Code before the account in use runs out, and warm up accounts')
-            [CompletionResult]::new('spend-reset', 'spend-reset', [CompletionResultType]::ParameterValue, 'Spend one of a Codex account''s banked resets, which resets its limits now')
+            [CompletionResult]::new('spend-reset', 'spend-reset', [CompletionResultType]::ParameterValue, 'Spend one of an account''s banked resets, which refills its limits now')
             [CompletionResult]::new('warm', 'warm', [CompletionResultType]::ParameterValue, 'Start an account''s five-hour period early, so it resets sooner')
             [CompletionResult]::new('statusline', 'statusline', [CompletionResultType]::ParameterValue, 'One line for Claude Code''s status bar; reads its session JSON on stdin')
             [CompletionResult]::new('renew', 'renew', [CompletionResultType]::ParameterValue, 'Renew every parked login that is due, and nothing else')

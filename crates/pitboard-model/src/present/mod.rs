@@ -239,10 +239,18 @@ pub struct AccountDetail {
     pub read: Option<String>,
     // the account's notes its values don't say: old numbers, or a login Pitboard can't use
     pub notes: Vec<AccountNote>,
-    /// How many banked resets it holds, "2" or "None", where its service says: a Codex
-    /// account's.
+    /// A row to each kind of banked reset it holds, where its service says.
     #[uniffi(default)]
-    pub banked_resets: Option<String>,
+    pub banked_resets: Vec<HeldResets>,
+}
+
+/// One kind of banked reset an account holds, beside its name in the account's details.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct HeldResets {
+    // "5-Hour Resets", "Banked Resets"
+    pub name: String,
+    // "2, the first to use by Dec 20", "1, spent only at a limit", "None"
+    pub value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -280,7 +288,7 @@ pub enum ActionKind {
     Add,
     Rename,
     WarmUpNow,
-    // spends one of a Codex account's banked resets
+    // spends one of an account's banked resets, of the kind its title names
     SpendBankedReset,
     OpenWindow,
     Remove,

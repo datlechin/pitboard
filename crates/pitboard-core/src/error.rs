@@ -283,14 +283,21 @@ pub enum Error {
     WarmUpInProgress,
 
     #[error(
-        "`{label}` is a {} account, and only a Codex account holds banked resets Pitboard can \
-         spend.",
+        "`{label}` is a {} account, and Pitboard spends banked resets only of Claude Code and \
+         Codex accounts.",
         tool.name()
     )]
     BankedResetUnsupported { tool: ProviderId, label: String },
 
-    #[error("`{label}` holds no banked reset, so none was spent.")]
-    BankedResetNoneHeld { label: String },
+    /// `what` is a kind of banked reset, as its tool names it.
+    #[error("`{label}` holds no {what} it can spend now, so none was spent.")]
+    BankedResetNoneHeld { label: String, what: String },
+
+    #[error(
+        "`{label}` holds more than one kind of banked reset it can spend now: {kinds}. Name the \
+         one to spend with `--kind`."
+    )]
+    BankedResetKindNeeded { label: String, kinds: String },
 
     #[error(
         "none of `{label}`'s limits has anything to reset, so no banked reset was spent. Spend \
@@ -1113,6 +1120,7 @@ impl Error {
             WarmUpInProgress => "warm_up_in_progress",
             BankedResetUnsupported { .. } => "banked_reset_unsupported",
             BankedResetNoneHeld { .. } => "banked_reset_none_held",
+            BankedResetKindNeeded { .. } => "banked_reset_kind_needed",
             BankedResetNothingToReset { .. } => "banked_reset_nothing_to_reset",
             BankedResetRefused { .. } => "banked_reset_refused",
             BankedResetUnconfirmed { .. } => "banked_reset_unconfirmed",

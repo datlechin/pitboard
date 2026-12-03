@@ -19,6 +19,7 @@ use crate::model::{
 };
 use crate::{AppCore, Front, Made};
 use pitboard_core::app::AppFile;
+use pitboard_core::banked;
 use pitboard_core::context::Context;
 use pitboard_core::host::{OS, Os};
 use pitboard_core::provider::Owner;
@@ -1086,11 +1087,17 @@ fn uses(machine: &Stage, person: &Person) {
 }
 
 /// The banked resets `person`'s service says they hold. OpenAI's answer always says, none
-/// included (`codex_usage_endpoint`), and Anthropic's never does.
-fn banked_resets(person: &Person) -> Option<u32> {
+/// included (`codex_usage_endpoint`). Anthropic's says only where it offers them, which it does
+/// to none of these.
+fn banked_resets(person: &Person) -> Option<Vec<banked::Held>> {
     match person.tool {
-        ProviderId::Codex if *person == codex_main() => Some(2),
-        ProviderId::Codex => Some(0),
+        ProviderId::Codex if *person == codex_main() => Some(vec![banked::Held {
+            kind: banked::ResetKind::Full,
+            left: 2,
+            use_by: None,
+            usable: true,
+        }]),
+        ProviderId::Codex => Some(Vec::new()),
         _ => None,
     }
 }

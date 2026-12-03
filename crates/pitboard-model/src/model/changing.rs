@@ -218,17 +218,21 @@ fn a_refused_forget_is_reported() {
     );
 }
 
-/// Spending a banked reset names the Codex account it was asked for, reads the accounts after
-/// it, and says what refused it in an alert titled for it.
+/// Spending a banked reset names the account and the kind it was asked for, reads the accounts
+/// after it, and says what refused it in an alert titled for it.
 #[test]
 fn a_banked_reset_is_spent_for_its_account_and_a_refusal_is_said() {
     let mut model = Hand::new();
     let mut machine = Stub::reading(Ok(status(Vec::new())));
     model.send(Intent::SpendReset {
-        account: AccountKey::from(Key::new(ProviderId::Codex, "work")),
+        account: AccountKey::from(Key::new(ProviderId::Claude, "work")),
+        kind: crate::ResetKind::Session,
     });
     model.run(&mut machine);
-    assert_eq!(machine.spent_reset, ["codex/work"]);
+    assert_eq!(
+        machine.spent_reset,
+        [("claude/work".to_owned(), crate::ResetKind::Session)]
+    );
     assert_eq!(model.state.presented, None);
 
     machine.spending_reset = Err(refusal(
@@ -238,6 +242,7 @@ fn a_banked_reset_is_spent_for_its_account_and_a_refusal_is_said() {
     ));
     model.send(Intent::SpendReset {
         account: AccountKey::from(Key::new(ProviderId::Codex, "work")),
+        kind: crate::ResetKind::Full,
     });
     model.run(&mut machine);
     let refused = model.state.presented.clone().expect("said");
