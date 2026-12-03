@@ -170,13 +170,14 @@ fn the_banked_resets_an_account_holds_are_a_property_of_it() {
 #[gtk::test]
 fn each_kind_of_banked_reset_is_spent_from_its_own_entry() {
     let viewed = Viewed::of("twoTools");
-    let section = (viewed.shown.snapshot().sections.into_iter())
+    let section = (viewed.shown.snapshot().sections.iter())
         .find(|section| {
             section
                 .accounts
                 .iter()
                 .any(|item| item.qualified.as_deref() == Some("codex/main"))
         })
+        .cloned()
         .expect("Codex's section");
     let mut item = (section.accounts.iter())
         .find(|item| item.qualified.as_deref() == Some("codex/main"))
@@ -209,12 +210,12 @@ fn each_kind_of_banked_reset_is_spent_from_its_own_entry() {
         .find_map(|button| button.menu_model())
         .expect("its menu");
     let titles: Vec<String> = (0..menu.n_items())
-        .filter_map(|at| menu.item_link(at, gtk::gio::MENU_LINK_SECTION))
+        .filter_map(|at| menu.item_link(at, gio::MENU_LINK_SECTION))
         .flat_map(|section| {
             (0..section.n_items())
                 .filter_map(|at| {
                     section
-                        .item_attribute_value(at, gtk::gio::MENU_ATTRIBUTE_LABEL, None)
+                        .item_attribute_value(at, gio::MENU_ATTRIBUTE_LABEL, None)
                         .and_then(|label| label.get::<String>())
                 })
                 .collect::<Vec<_>>()
