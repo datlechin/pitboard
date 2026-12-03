@@ -143,7 +143,11 @@ test.describe("macOS", () => {
     await box.focus();
     await page.keyboard.press("Space");
     await expect(list).toBeVisible();
-    await expect(list.getByRole("option")).toHaveText(["Most Left", "Resets Soonest"]);
+    await expect(list.getByRole("option")).toHaveText([
+      "Most Left",
+      "Resets Soonest",
+      "In Your Order",
+    ]);
     await expect(box).toHaveAttribute("aria-activedescendant", "auto-mac-order-most-left");
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
@@ -259,7 +263,11 @@ test.describe("Windows", () => {
     const tall = await height(fig);
     await box.click();
     await expect(list).toBeVisible();
-    await expect(list.getByRole("option")).toHaveText(["Most left", "Resets soonest"]);
+    await expect(list.getByRole("option")).toHaveText([
+      "Most left",
+      "Resets soonest",
+      "In your order",
+    ]);
     await page.keyboard.press("Escape");
     // WinUI changes the choice in place while closed
     await page.keyboard.press("ArrowDown");
@@ -428,9 +436,12 @@ for (const system of ["gnome", "kde"] as const)
       await expect(chosen(box)).toHaveText("Most Left");
       await box.click();
       await expect(list).toBeVisible();
-      await expect(list.getByRole("option")).toHaveText(["Most Left", "Resets Soonest"], {
-        useInnerText: true,
-      });
+      await expect(list.getByRole("option")).toHaveText(
+        ["Most Left", "Resets Soonest", "In Your Order"],
+        {
+          useInnerText: true,
+        },
+      );
       // the list opens under its own row
       const row = (await fig.locator('[data-part="order-row"]').boundingBox())!;
       expect((await list.boundingBox())!.y).toBeGreaterThan(row.y + row.height / 2);

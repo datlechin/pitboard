@@ -14,6 +14,7 @@ public sealed class SettingsViewModelTests
     private static readonly string[] AtLimitChoices = ["Do nothing", "Notify me", "Switch automatically"];
 
     private static readonly string[] OrderChoices = ["Most left", "Resets soonest", "In your order"];
+    private static readonly string[] OrderedTitles = ["work", "side"];
 
     private static readonly WarmShown TwoWarmed = new(
         Title: "Warm-up", From: 360, To: 24 * 60, RangeLabel: "6:00 AM to midnight",
@@ -489,7 +490,7 @@ public sealed class SettingsViewModelTests
             AtLimit = Switching with { Order = SwitchOrder.InYourOrder, Listed = listed },
         }));
 
-        CollectionAssert.AreEqual(new[] { "work", "side" }, shown.OrderedAccounts.Select(row => row.Title).ToArray());
+        CollectionAssert.AreEqual(OrderedTitles, shown.OrderedAccounts.Select(row => row.Title).ToArray());
         Assert.AreEqual("Claude Code", shown.OrderedAccounts[0].Tool);
         Assert.IsFalse(shown.OrderedAccounts[0].CanMoveUp);
         Assert.AreEqual("Move side up", shown.OrderedAccounts[1].UpLabel);

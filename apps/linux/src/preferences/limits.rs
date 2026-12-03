@@ -318,7 +318,14 @@ fn moved(preferences: &Preferences, qualified: &str, up: bool) {
     let account = (machine.at_limit.listed.iter())
         .flat_map(|group| &group.accounts)
         .find(|account| account.qualified == qualified);
-    if let Some(intent) = account.and_then(|account| if up { &account.up } else { &account.down }) {
+    let intent = account.and_then(|account| {
+        if up {
+            account.up.as_ref()
+        } else {
+            account.down.as_ref()
+        }
+    });
+    if let Some(intent) = intent {
         preferences.host().send(intent.clone());
     }
 }
