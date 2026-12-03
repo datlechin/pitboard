@@ -348,21 +348,20 @@ impl Env {
         answer: &serde_json::Value,
         times: usize,
     ) -> mockito::Mock {
-        self.server
-            .mock(
-                "POST",
-                format!("/api/organizations/{organization}/reset_rate_limits").as_str(),
-            )
-            .match_body(mockito::Matcher::AllOf(vec![
-                mockito::Matcher::PartialJson(
-                    serde_json::json!({"program": "cedar_ember", "grant_id": grant}),
-                ),
-                mockito::Matcher::Regex(r#""request_id":"[0-9a-f]{8}-[0-9a-f]{4}-4"#.into()),
-            ]))
-            .with_status(200)
-            .with_body(answer.to_string())
-            .expect(times)
-            .create()
+        as_claude_code(self.server.mock(
+            "POST",
+            format!("/api/organizations/{organization}/reset_rate_limits").as_str(),
+        ))
+        .match_body(mockito::Matcher::AllOf(vec![
+            mockito::Matcher::PartialJson(
+                serde_json::json!({"program": "cedar_ember", "grant_id": grant}),
+            ),
+            mockito::Matcher::Regex(r#""request_id":"[0-9a-f]{8}-[0-9a-f]{4}-4"#.into()),
+        ]))
+        .with_status(200)
+        .with_body(answer.to_string())
+        .expect(times)
+        .create()
     }
 
     /// Make Anthropic answer as for a Team seat: a five-hour limit at 20% and one model's
@@ -1566,13 +1565,21 @@ const WHOSE: [(&str, &str); 2] = [
     ("GET", "/api/oauth/profile"),
 ];
 
-/// Anthropic's usage, asked for as Claude Code asks for it: with the banked resets the account
-/// holds, and without spending one.
+/// Anthropic's usage, asked for as Claude Code asks for it: by Claude Code, with the banked
+/// resets the account holds, and without spending one.
 fn usage_asked(server: &mut mockito::Server) -> mockito::Mock {
-    server
-        .mock("GET", "/api/oauth/usage")
-        .match_query(mockito::Matcher::AllOf(vec![
+    as_claude_code(server.mock("GET", "/api/oauth/usage")).match_query(mockito::Matcher::AllOf(
+        vec![
             mockito::Matcher::UrlEncoded("cedar_ember".into(), "1".into()),
             mockito::Matcher::UrlEncoded("skip_spend".into(), "1".into()),
-        ]))
+        ],
+    ))
+}
+
+/// A request Claude Code sends, as it names itself: Anthropic offers banked resets to no other.
+fn as_claude_code(mock: mockito::Mock) -> mockito::Mock {
+    mock.match_header("x-app", "cli").match_header(
+        "user-agent",
+        mockito::Matcher::Regex(r"^claude-cli/\d+\.\d+\.\d+ \(external, cli\)$".into()),
+    )
 }

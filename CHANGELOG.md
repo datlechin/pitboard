@@ -12,7 +12,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Pitboard shows the banked resets each Claude Code and Codex account holds: how many in all at
   the end of its line in the menu, and how many of each kind, and when the first lapses, in its
   details and in `pitboard status`. A Claude Code account's are Anthropic's 5-hour, weekly,
-  full and Fable resets. `pitboard status --json` lists them as `usage.banked_resets`.
+  full and Fable resets, which Anthropic offers only to Claude Code, so Pitboard asks for them,
+  and spends one, naming itself Claude Code. `pitboard status --json` lists them as
+  `usage.banked_resets`.
 - Pitboard spends a banked reset when you ask: in the app with **Spend 5-Hour Reset…** and the
   like in the account's menu, and with `pitboard spend-reset <label>`, whose `--kind` names the
   kind. It asks first, saying how much is still left of the limit the reset refills, spends

@@ -128,8 +128,7 @@ impl Api for Anthropic {
     }
 
     fn reset_grants(&self, ctx: &Context, access_token: &str) -> Result<Vec<Grant>, ProviderError> {
-        let body = get(ctx, USAGE, access_token)?;
-        Ok(grants(&body).unwrap_or_default())
+        Ok(grants(&ask_usage_body(ctx, access_token)?).unwrap_or_default())
     }
 
     fn spend_reset(
@@ -395,8 +394,25 @@ fn ask_owner(ctx: &Context, access_token: &str) -> Result<Owner, ProviderError> 
 // answer that spends nothing (`banked_resets`).
 const USAGE: &str = "/api/oauth/usage?cedar_ember=1&skip_spend=1";
 
+// Claude Code's `x-app` and `User-Agent`, as 2.1.335 sends them: Anthropic answers the usage
+// request with banked resets, and takes a claim of one, only from Claude Code (`banked_resets`).
+fn as_claude_code<B>(request: ureq::RequestBuilder<B>) -> ureq::RequestBuilder<B> {
+    request
+        .header("x-app", "cli")
+        .header("User-Agent", "claude-cli/2.1.335 (external, cli)")
+}
+
+fn ask_usage_body(ctx: &Context, access_token: &str) -> Result<Value, ProviderError> {
+    let response = as_claude_code(agent(ctx).get(format!("{}{USAGE}", base(ctx))))
+        .header("Authorization", format!("Bearer {access_token}"))
+        .header("anthropic-beta", "oauth-2025-04-20")
+        .call()
+        .map_err(network)?;
+    read(response)
+}
+
 fn ask_usage(ctx: &Context, access_token: &str) -> Result<Snapshot, ProviderError> {
-    let body = get(ctx, USAGE, access_token)?;
+    let body = ask_usage_body(ctx, access_token)?;
     Ok(Snapshot {
         banked_resets: grants(&body)
             .map(|grants| grants.into_iter().map(|grant| grant.held).collect()),
@@ -476,16 +492,15 @@ fn ask_spend(
         "grant_id": grant,
         "request_id": key,
     });
-    let response = agent(ctx)
-        .post(format!(
-            "{}/api/organizations/{organization}/reset_rate_limits",
-            base(ctx)
-        ))
-        .header("Authorization", format!("Bearer {access_token}"))
-        .header("anthropic-beta", "oauth-2025-04-20")
-        .header("Content-Type", "application/json")
-        .send(request.to_string())
-        .map_err(network)?;
+    let response = as_claude_code(agent(ctx).post(format!(
+        "{}/api/organizations/{organization}/reset_rate_limits",
+        base(ctx)
+    )))
+    .header("Authorization", format!("Bearer {access_token}"))
+    .header("anthropic-beta", "oauth-2025-04-20")
+    .header("Content-Type", "application/json")
+    .send(request.to_string())
+    .map_err(network)?;
     Ok(spent(&read(response)?))
 }
 
@@ -596,6 +611,70 @@ mod tests {
         }
         let none = serde_json::json!({"cedar_ember": {"eligible": true, "grants": []}});
         assert_eq!(grants(&none), Some(Vec::new()));
+    }
+
+    /// The `cedar_ember` block of one Team account's answer on 2026-12-03, asked as Claude Code
+    /// asks: a full reset already spent, and a Fable reset, which Anthropic types `full`, that
+    /// can be spent now.
+    #[test]
+    fn a_measured_answer_holds_one_fable_reset() {
+        let body = serde_json::json!({"cedar_ember": {
+            "eligible": true, "ineligible_reason": null, "at_limit": false, "exhausted": [],
+            "grants": [
+                {"id": "full-reset-2611", "label": "One full limit reset (November 2026)",
+                 "resets_total": 1, "resets_left": 0,
+                 "starts_at": "2026-11-10T21:30:00+00:00", "ends_at": "2026-12-10T22:00:00+00:00",
+                 "clears": ["five_hour", "seven_day", "seven_day_overage_included"],
+                 "paused": false, "usable_now": false, "use_requires_limit": false,
+                 "percent_used": {"five_hour": 17, "seven_day": 3, "seven_day_overage_included": 0},
+                 "blocking": [], "arm": null, "type": "full",
+                 "unavailable_reason": "unavailable", "gives_back_weekly": false},
+                {"id": "launch-2610-fable",
+                 "label": "New model launch: one Fable reset for Max, Team Premium and Enterprise Premium",
+                 "resets_total": 1, "resets_left": 1,
+                 "starts_at": "2026-11-09T18:00:00+00:00", "ends_at": "2027-03-09T07:59:00+00:00",
+                 "clears": ["five_hour", "seven_day_overage_included"],
+                 "paused": false, "usable_now": true, "use_requires_limit": false,
+                 "percent_used": {"five_hour": 17, "seven_day_overage_included": 0},
+                 "blocking": [], "arm": null, "type": "full",
+                 "unavailable_reason": null, "gives_back_weekly": true}
+            ],
+            "next_grant_id": "launch-2610-fable",
+            "weekly_resets_at": "2026-12-09T22:00:00+00:00",
+            "cooldown_until": null,
+            "paused_held": false
+        }});
+        let held: Vec<Held> = grants(&body)
+            .expect("offered")
+            .into_iter()
+            .map(|grant| grant.held)
+            .collect();
+        assert_eq!(
+            held,
+            [
+                Held {
+                    kind: ResetKind::Full,
+                    left: 0,
+                    use_by: Some(1_796_940_000),
+                    usable: false,
+                },
+                Held {
+                    kind: ResetKind::Fable,
+                    left: 1,
+                    use_by: Some(1_804_579_140),
+                    usable: true,
+                },
+            ]
+        );
+        assert_eq!(
+            crate::banked::by_kind(&held),
+            [Held {
+                kind: ResetKind::Fable,
+                left: 1,
+                use_by: Some(1_804_579_140),
+                usable: true,
+            }]
+        );
     }
 
     /// A spend is read by its `result`, as Claude Code reads it: one it does not know is

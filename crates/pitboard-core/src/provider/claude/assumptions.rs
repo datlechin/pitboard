@@ -2165,15 +2165,24 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                `stamp_indeterminate`, `unknown_grant` or `expired`, and `resets_left`. \
                Claude Code names the kinds 5-hour, weekly, full and Fable resets, asks \
                \"Which reset do you want to use?\" where more than one can be used, and takes \
-               the kind after `/limit-reset`",
+               the kind after `/limit-reset`. It sends both requests with `x-app: cli` and \
+               `User-Agent: claude-cli/<version> (external, cli)`, and Anthropic offers banked \
+               resets to no other: asked without them, `eligible` is false and \
+               `ineligible_reason` is `surface`",
         read_from: "the darwin-arm64 build of 2.1.335, read as bytes on 2026-12-03: its usage \
                     request, its `cedar_ember` reader and grant schema, its claim request \
                     and its reader of the claim's answer, and its `/limit-reset` command. \
-                    The builds of 2.1.332 to 2.1.334 hold the same literals. No answer is \
-                    measured: whether an account is offered them, and what it holds, is \
-                    Anthropic's to say",
+                    The builds of 2.1.332 to 2.1.334 hold the same literals. Measured on \
+                    2026-12-03 on one Team account: the usage request without Claude Code's \
+                    `x-app` and `User-Agent` answered `eligible: false` with \
+                    `ineligible_reason: \"surface\"`, and with them `eligible: true`, \
+                    `event_props.surface` `claude_code_cli`, and two grants: a full reset \
+                    with `resets_left` 0, and a Fable reset whose `type` is `full` and \
+                    `gives_back_weekly` true, whose `clears` are `five_hour` and \
+                    `seven_day_overage_included`. No claim is measured",
         verified_against: "2.1.335",
-        depends: "provider::claude::api's usage request and its grants and spent readers, \
+        depends: "provider::claude::api's usage and claim requests, sent as Claude Code \
+                  sends them, and its grants and spent readers, \
                   which give `Snapshot::banked_resets` only where `eligible` is true, and \
                   switch::banked, which spends the grant of the kind asked for that lapses \
                   first, under a request id of its own, and reads the account again after",

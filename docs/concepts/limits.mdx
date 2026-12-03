@@ -29,12 +29,13 @@ An automatic switch would miss the `codex` session it was meant to keep going, s
 
 Pitboard moves only logins you already hold, between its own store and the place each tool reads them. It has no way to share an account between people.
 
-Anthropic's and OpenAI's terms decide whether you may use several subscriptions this way. Pitboard does four things those terms may cover:
+Anthropic's and OpenAI's terms decide whether you may use several subscriptions this way. Pitboard does five things those terms may cover:
 
 - It keeps Claude Code's and Codex's logins in its own store and renews them.
 - It sends their tokens to Anthropic and OpenAI itself, as [What leaves your machine](/security#what-leaves-your-machine) lists.
 - [Automatic switching](/guides/automatic-switching) moves Claude Code to another account before a limit runs out.
 - A [warm-up](/guides/warm-up) sends a request on a schedule to start an account's five-hour period.
+- It asks Anthropic for a Claude Code account's [banked resets](/guides/banked-resets), and spends one, naming itself Claude Code, since Anthropic offers them to no other client.
 
 As read on 23 October 2026:
 
