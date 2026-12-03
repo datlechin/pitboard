@@ -1097,12 +1097,12 @@ pub(crate) fn holder(
     account: &Key,
 ) -> Option<QuitQuestion> {
     let apps = other_apps?;
-    // A tool whose switch waits for everything that holds its login has its app quit for it only
-    // where that single app is all that does: quitting one app while another app or terminal
-    // session still holds the login would refuse the switch anyway.
-    let sole_reopenable_app =
-        holdings.len() == 1 && matches!(holdings[0].remedy, Remedy::ReopenApp { .. });
-    if account.provider.waits_for_holders() && !sole_reopenable_app {
+    // A tool whose switch waits for everything that holds its login has an app quit for it only
+    // where that one app is all that does: quitting it while anything else still holds the login,
+    // another app included, would gain nothing but a refused switch.
+    if account.provider.waits_for_holders()
+        && !matches!(holdings, [only] if matches!(only.remedy, Remedy::ReopenApp { .. }))
+    {
         return None;
     }
     holdings.iter().find_map(|held| match &held.remedy {

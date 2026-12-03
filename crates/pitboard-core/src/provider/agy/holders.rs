@@ -1,14 +1,16 @@
 //! What holds Antigravity's login while it runs (`agy_holders`): the App, whose language
-//! server keeps the session in memory, the IDE, and every agy, the hub the IDE starts
-//! among them. Each renews the login from memory and writes it back, over a switch.
+//! server keeps the session in memory, the IDE with the agy hub it starts, and every other agy.
+//! Each renews the login from memory and writes it back, over a switch.
 
 use crate::holder::{AppId, Holder, Location, Noun, Remedy};
 use crate::host::{Listed, Os};
 use std::path::Component;
 
-/// What holds it, by kind, most particular first: the App, which Pitboard can ask to quit on
-/// macOS (bundle `com.google.antigravity`, App 2.36.0's `Info.plist`), the IDE, and every other
-/// program of Antigravity's, agy and the hub among them, which the person closes.
+/// What holds it, by kind, most particular first: the App and the IDE, which Pitboard can ask
+/// to quit on macOS (bundles `com.google.antigravity` and `com.google.antigravity-ide`, App
+/// 2.36.0's and IDE 2.8.0's `Info.plist`), and every other program of Antigravity's, agy among
+/// them, which the person closes. The agy hub the IDE starts from `~/.gemini/bin`, outside its
+/// bundle, is the IDE's by its parent, its plugin helper (`holder::classify_listed`).
 pub(crate) const HOLDERS: &[Holder] = &[
     Holder {
         kind: "antigravity_app",
@@ -123,8 +125,7 @@ mod refusing {
     use crate::error::Error;
     use crate::provider::agy::engine::Agy;
 
-    // A switch, and a sign-in before its browser opens, are refused while any of it runs,
-    // and while whether any does cannot be told.
+    // A switch is refused while any of it runs, and while whether any does cannot be told.
     #[test]
     fn antigravitys_login_moves_only_while_nothing_holds_it() {
         let home = tempfile::tempdir().unwrap();
@@ -138,9 +139,13 @@ mod refusing {
         );
         match crate::switch::unheld(&m.ctx, &Agy) {
             Err(Error::LoginHeld { holding, .. }) => {
-                assert_eq!(holding.len(), 2, "{holding:?}");
-                assert!(holding[0].starts_with("the Antigravity app (pid "));
-                assert!(holding[1].contains("`agy` (pid "));
+                assert_eq!(
+                    holding,
+                    [
+                        "the Antigravity app (pid 1001)",
+                        "1 other Antigravity program, such as `agy` (pid 1000)",
+                    ]
+                );
                 let said = Error::LoginHeld {
                     tool: crate::provider::ProviderId::Agy,
                     holding,
@@ -152,11 +157,6 @@ mod refusing {
             other => panic!("{other:?}"),
         }
 
-        // An isolated sign-in to add another account works while Antigravity IDE is open.
-        let program = super::super::program_for_a_test(home.path());
-        let with_program = m.ctx.clone().with_agy_program(program);
-        assert!(crate::switch::ready_to_sign_in(&with_program, &Agy).is_ok());
-
         m.host.without_a_process_list();
         assert!(matches!(
             crate::switch::unheld(&m.ctx, &Agy),
@@ -165,6 +165,21 @@ mod refusing {
                 ..
             })
         ));
+    }
+
+    // A sign-in leaves the login in use alone, so another account is added while Antigravity
+    // runs. Only putting a new login in place of the one in use waits for it to close.
+    #[test]
+    fn another_account_signs_in_while_antigravity_runs() {
+        let home = tempfile::tempdir().unwrap();
+        let program = super::super::program_for_a_test(home.path());
+        let m = ScratchMachine::at(home.path(), |ctx| ctx.with_agy_program(program));
+        m.host.runs_at(
+            "Antigravity IDE",
+            &["/Applications/Antigravity IDE.app/Contents/MacOS/Antigravity IDE"],
+        );
+        assert!(crate::switch::unheld(&m.ctx, &Agy).is_err());
+        assert!(crate::switch::ready_to_sign_in(&m.ctx, &Agy).is_ok());
     }
 
     #[test]
@@ -215,33 +230,51 @@ mod saying {
         assert!(!ProviderId::Codex.waits_for_holders());
     }
 
-    // The Antigravity IDE starts `~/.gemini/bin/agy` as a child of its plugin helper; that child
-    // exits with the IDE, so it counts as the IDE rather than a separate terminal session.
+    // IDE 2.8.0 on macOS starts the agy hub from `~/.gemini/bin` as a child of its plugin
+    // helper (pull request #458). The hub quits with the IDE, so it is the IDE's; an agy started
+    // from a shell in the IDE's terminal is a session of its own.
     #[test]
-    fn an_agy_started_by_the_antigravity_ide_counts_as_the_ide() {
+    fn the_agy_the_ide_starts_is_the_ides_and_one_typed_in_its_terminal_is_not() {
         let home = tempfile::tempdir().unwrap();
         let m = ScratchMachine::at(home.path(), |ctx| ctx);
-        let helper = "/Applications/Antigravity IDE.app/Contents/Frameworks/Antigravity IDE Helper (Plugin).app/Contents/MacOS/Antigravity IDE Helper (Plugin)";
-        let hub = "/Users/a/.gemini/bin/agy";
-        m.host.runs_at("Antigravity IDE Helper (Plugin)", &[helper]);
+        let ide = "/Applications/Antigravity IDE.app/Contents/Frameworks";
+        let plugin = format!(
+            "{ide}/Antigravity IDE Helper (Plugin).app/Contents/MacOS/Antigravity IDE Helper (Plugin)"
+        );
+        let pty = format!("{ide}/Antigravity IDE Helper.app/Contents/MacOS/Antigravity IDE Helper");
+        let (hub, shell, typed) = (
+            "/Users/a/.gemini/bin/agy",
+            "/bin/zsh",
+            "/Users/a/.local/bin/agy",
+        );
+        m.host
+            .runs_at("Antigravity IDE Helper (Plugin)", &[&plugin]);
+        m.host.runs_at("Antigravity IDE Helper", &[&pty]);
+        m.host.runs_at("zsh", &[shell]);
+        m.host.child_of(hub, &plugin);
+        m.host.child_of(shell, &pty);
+        m.host.child_of(typed, shell);
+
         m.host.runs_at("agy", &[hub]);
-        m.host.child_of(hub, helper);
-
         let StillHolding::These(holding) = still_holding(&m.ctx, ProviderId::Agy) else {
             panic!("held");
         };
-        let kinds: Vec<&str> = holding.iter().map(|held| held.holder.kind).collect();
-        assert_eq!(kinds, ["antigravity_ide"]);
-        assert_eq!(holding[0].pids.len(), 2);
+        assert_eq!(kinds(&holding), [("antigravity_ide", 3)]);
 
-        // A standalone terminal `agy` is still its own program holder.
-        m.host.runs_at("agy", &[hub, "/Users/a/.local/bin/agy"]);
+        m.host.runs_at("agy", &[hub, typed]);
         let StillHolding::These(holding) = still_holding(&m.ctx, ProviderId::Agy) else {
             panic!("held");
         };
-        let kinds: Vec<&str> = holding.iter().map(|held| held.holder.kind).collect();
-        assert_eq!(kinds, ["antigravity_ide", "antigravity_program"]);
-        assert_eq!(holding[0].pids.len(), 2);
-        assert_eq!(holding[1].pids.len(), 1);
+        assert_eq!(
+            kinds(&holding),
+            [("antigravity_ide", 3), ("antigravity_program", 1)]
+        );
+    }
+
+    fn kinds(holding: &[crate::holder::Holding]) -> Vec<(&'static str, usize)> {
+        holding
+            .iter()
+            .map(|held| (held.holder.kind, held.pids.len()))
+            .collect()
     }
 }

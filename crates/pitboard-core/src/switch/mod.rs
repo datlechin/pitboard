@@ -373,31 +373,19 @@ pub(crate) fn unheld(ctx: &Context, tool: &dyn Provider) -> Result<()> {
     let Some(held) = tool.held_by() else {
         return Ok(());
     };
-    let all = match ctx.host().listing() {
-        Ok(all) => all,
-        Err(why) => {
-            return Err(Error::AppStateUnknown {
-                app: tool.id().name(),
-                why,
-            });
-        }
-    };
-    let listed: Vec<crate::host::Listed> = all
-        .iter()
-        .filter(|one| (held.holds)(ctx.os, one))
-        .cloned()
-        .collect();
-    if listed.is_empty() {
+    let holding = holder::held(ctx, tool.id(), &held).map_err(|why| Error::AppStateUnknown {
+        app: tool.id().name(),
+        why,
+    })?;
+    if holding.is_empty() {
         return Ok(());
     }
-    let grouped = holder::classify_listed(&listed, &all, held.holders, tool.id().program());
-    let holding: Vec<String> = grouped
-        .iter()
-        .map(|h| format!("{} (pid {})", h.phrase(), holder::some_of(&h.pids)))
-        .collect();
     Err(Error::LoginHeld {
         tool: tool.id(),
-        holding,
+        holding: holding
+            .iter()
+            .map(holder::Holding::phrase_with_pids)
+            .collect(),
     })
 }
 
@@ -1177,23 +1165,10 @@ pub(crate) fn still_holding(ctx: &Context, which: ProviderId) -> StillHolding {
     };
     // One that waits for its holders to close says them from the one list its refusal reads.
     if let Some(held) = tool.held_by() {
-        let Ok(all) = ctx.host().listing() else {
-            return StillHolding::Unknown;
-        };
-        let listed: Vec<crate::host::Listed> = all
-            .iter()
-            .filter(|one| (held.holds)(ctx.os, one))
-            .cloned()
-            .collect();
-        return if listed.is_empty() {
-            StillHolding::Nothing
-        } else {
-            StillHolding::These(holder::classify_listed(
-                &listed,
-                &all,
-                held.holders,
-                which.program(),
-            ))
+        return match holder::held(ctx, which, &held) {
+            Ok(holding) if holding.is_empty() => StillHolding::Nothing,
+            Ok(holding) => StillHolding::These(holding),
+            Err(_) => StillHolding::Unknown,
         };
     }
     let provider::Adoption::RestartRequired { program, holders } = tool.adoption(None) else {

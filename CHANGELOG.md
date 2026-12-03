@@ -9,18 +9,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- On macOS, where only the Antigravity IDE and the `agy` hub it starts hold Antigravity's
-  login, the app asks to quit the IDE, switches and opens it again.
-- Pitboard also looks for `agy` under `~/.gemini/bin` beside `~/.local/bin`, and groups
-  Antigravity's processes by app in `pitboard doctor` and `login_held` errors.
+- On macOS, where the Antigravity IDE alone holds Antigravity's login, the app offers to quit
+  it for a switch and opens it again after, as it does the Antigravity app.
+- Pitboard adds an Antigravity account while Antigravity is open.
+- On macOS, Pitboard finds the `agy` the Antigravity app and IDE install in `~/.gemini/bin`.
+- `login_held` and `pitboard doctor` name each Antigravity app once, with a few of its process
+  ids, rather than every process it runs.
 
 ### Fixed
 
-- Pitboard scopes Antigravity's limits by their group name so model families with the same
-  bucket names stay distinct, drops epoch-zero reset times on unused buckets, and reads an
-  omitted `remaining_fraction` on a timed bucket as 100% used.
-- Adding another Antigravity account through `agy`'s isolated sign-in works while Antigravity
-  is open, without touching the login in use.
+- Pitboard shows each of an Antigravity account's limits under the family of models it counts,
+  so Gemini's limits and those of Claude and GPT no longer read as one.
+- Pitboard shows no reset time for an Antigravity limit nobody has used yet, where it said the
+  limit was resetting now.
+- Pitboard shows an Antigravity limit that is used up as full, where it left the limit out.
 
 ## [1.0.0-beta.16] - 2026-11-29
 

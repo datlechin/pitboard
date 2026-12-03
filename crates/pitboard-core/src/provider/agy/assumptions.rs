@@ -153,11 +153,20 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                prints one JSON object whose `command.data` holds `groups`, each with `buckets` \
                of a `name`, a `window`, `remaining_fraction` or `remaining_amount`, and \
                `reset_time` in RFC 3339; it spends no quota, and exits 1 signed out and 2 under \
-               a Gemini API key.",
+               a Gemini API key. Each group is one family of models, `Gemini Models` and \
+               `Claude and GPT models`, and both name their buckets `Weekly Limit Remaining` \
+               and `Five Hour Limit Remaining`. A used-up bucket has no `remaining_fraction`, \
+               which Go leaves out at zero, and an unused one resets at \
+               `1970-01-01T00:00:00Z`.",
         read_from: "`printmode.usageReport`, the `quotaJSON`, `groupJSON` and `bucketJSON` \
-                    types and `printmode.ExitCode`, read on 29 November 2026",
+                    types and `printmode.ExitCode`, read on 29 November 2026; the groups, the \
+                    left-out fraction and the zero reset seen in agy 1.5.20's answer on macOS \
+                    (pull request #458)",
         verified_against: VERIFIED_AGAINST,
-        depends: "Pitboard reads an Antigravity account's usage only from this run of agy",
+        depends: "Pitboard reads an Antigravity account's usage only from this run of agy, and \
+                  `agy::run::window` scopes each limit by its group, reads a timed bucket \
+                  without a fraction or an amount as used up, and a reset already past as \
+                  none",
         probe: &[
             "remaining_fraction",
             "reset_time",

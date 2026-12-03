@@ -4,8 +4,8 @@
 use super::{Check, ok, warn};
 use crate::context::Context;
 use crate::holder::Holding;
-use crate::provider::ProviderId;
 use crate::provider::agy::{document, live::AgyLogin, paths};
+use crate::provider::{Provider, ProviderId};
 use crate::state::State;
 use crate::store::{Backend, RawStore};
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ pub(crate) struct AgyFacts {
     pub(crate) enrolled: usize,
     // Whose login is stored and where, `Ok(None)` for none, and why it did not read.
     pub(crate) login: Result<Option<(String, Backend)>, String>,
-    // Each kind of holder keeping the login in memory; `None` where nobody can tell.
+    // What holds the login now, by kind; `None` where nobody can tell.
     pub(crate) holding: Option<Vec<Holding>>,
     pub(crate) terms_read: bool,
 }
@@ -53,11 +53,9 @@ pub(super) fn agy_facts(ctx: &Context, state: Option<&State>) -> AgyFacts {
             let found: serde_json::Value = serde_json::from_str(&found?).ok()?;
             Some((document::email(&found)?.to_owned(), store.kind()))
         });
-    facts.holding = match crate::switch::still_holding(ctx, ProviderId::Agy) {
-        crate::switch::StillHolding::Nothing => Some(Vec::new()),
-        crate::switch::StillHolding::These(holding) => Some(holding),
-        crate::switch::StillHolding::Unknown => None,
-    };
+    facts.holding = crate::provider::agy::engine::Agy
+        .held_by()
+        .and_then(|by| crate::holder::held(ctx, ProviderId::Agy, &by).ok());
     facts
 }
 
@@ -172,31 +170,31 @@ mod tests {
 
     #[test]
     fn what_holds_it_and_a_missing_agy_are_warned_of() {
-        let holding = vec![Holding {
-            holder: crate::provider::agy::holders::HOLDERS[2],
-            pids: vec![812],
+        let held = |kind: &str, pids: &[u32]| Holding {
+            holder: *(crate::provider::agy::holders::HOLDERS.iter())
+                .find(|holder| holder.kind == kind)
+                .unwrap(),
+            pids: pids.to_vec(),
             program: "agy",
-        }];
+        };
         let checks = judge_agy(&AgyFacts {
             program: None,
-            holding: Some(holding),
+            holding: Some(vec![held("antigravity_program", &[812])]),
             ..facts()
         });
         assert_eq!(checks[0].level, Level::Warn);
         assert_eq!(checks[2].level, Level::Warn);
-        assert!(checks[2].detail.contains("pid 812"), "{}", checks[2].detail);
-        let ide = vec![Holding {
-            holder: crate::provider::agy::holders::HOLDERS[1],
-            pids: vec![10, 11, 12, 13, 14],
-            program: "agy",
-        }];
-        let ide_checks = judge_agy(&AgyFacts {
-            holding: Some(ide),
+        assert_eq!(
+            checks[2].detail,
+            "1 other Antigravity program, such as `agy` (pid 812) runs"
+        );
+        let ide = judge_agy(&AgyFacts {
+            holding: Some(vec![held("antigravity_ide", &[10, 11, 12, 13, 14])]),
             ..facts()
         });
         assert_eq!(
-            ide_checks[2].detail,
-            "the Antigravity IDE (pid 10, 11, 12 and 2 more) runs"
+            ide[2].detail, "the Antigravity IDE (pid 10, 11, 12 and 2 more) runs",
+            "every process of the IDE is one thing that runs"
         );
         let unknown = judge_agy(&AgyFacts {
             holding: None,
