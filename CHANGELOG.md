@@ -13,6 +13,23 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the app, and, where it holds any, at the end of its line in the menu and under its limits in
   `pitboard status`. `pitboard status --json` gives the count as `usage.banked_resets`.
 
+### Changed
+
+- On macOS, where the Antigravity IDE alone holds Antigravity's login, the app offers to quit
+  it for a switch and opens it again after, as it does the Antigravity app.
+- Pitboard adds an Antigravity account while Antigravity is open.
+- On macOS, Pitboard finds the `agy` the Antigravity app and IDE install in `~/.gemini/bin`.
+- `login_held` and `pitboard doctor` name each Antigravity app once, with a few of its process
+  ids, rather than every process it runs.
+
+### Fixed
+
+- Pitboard shows each of an Antigravity account's limits under the family of models it counts,
+  so Gemini's limits and those of Claude and GPT no longer read as one.
+- Pitboard shows no reset time for an Antigravity limit nobody has used yet, where it said the
+  limit was resetting now.
+- Pitboard shows an Antigravity limit that is used up as full, where it left the limit out.
+
 ## [1.0.0-beta.16] - 2026-11-29
 
 _On macOS, an update may take away a widget or control you placed, which then needs adding

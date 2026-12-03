@@ -339,7 +339,9 @@ pub(crate) fn sign_in(
     Ok(pending)
 }
 
-// Asked before a browser opens, so nobody signs in to an account no switch could reach.
+// Asked before a browser opens, so nobody signs in to an account no switch could reach. Not
+// whether something holds the login: a private sign-in leaves the login in use alone, and only
+// putting a new login in its place, in `install_signed_in`, waits for its holders to close.
 pub(crate) fn ready_to_sign_in(ctx: &Context, driver: &'static dyn Provider) -> Result<()> {
     let tool = driver.id();
     if tool == ProviderId::Claude {
@@ -352,8 +354,6 @@ pub(crate) fn ready_to_sign_in(ctx: &Context, driver: &'static dyn Provider) -> 
     }
     state::load(ctx)?;
     super::live_store(ctx, driver)?;
-    // Asked before a browser opens: the login it brings could not be put in place meanwhile.
-    super::unheld(ctx, driver)?;
     // A scratch home that does not isolate the tool would have a sign-in write over the login.
     if let provider::Isolation::NotIsolated { reason } = driver.private_signin_isolation(ctx) {
         return Err(Error::SignInNotIsolated { reason });
