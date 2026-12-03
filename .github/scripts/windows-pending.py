@@ -21,6 +21,7 @@ ACCEPTED = {
     "macOS and Linux print this help": None,
     "the probe refuses off Windows": None,
     "the Linux app runs on Linux alone": None,
+    "the Antigravity IDE's bundle is macOS's own": None,
     # CI runs the UI tests as the elevated job user and again as a standard user.
     "runs as an elevated user only": None,
     "runs as a standard user only": None,

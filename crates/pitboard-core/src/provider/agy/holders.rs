@@ -233,6 +233,7 @@ mod saying {
     // helper (pull request #458). The hub quits with the IDE, so it is the IDE's; an agy started
     // from a shell in the IDE's terminal is a session of its own. Only on macOS does the IDE's
     // bundle make its helpers the IDE's.
+    // windows: the Antigravity IDE's bundle is macOS's own
     #[cfg(target_os = "macos")]
     #[test]
     fn the_agy_the_ide_starts_is_the_ides_and_one_typed_in_its_terminal_is_not() {
@@ -272,6 +273,7 @@ mod saying {
         );
     }
 
+    #[cfg(target_os = "macos")]
     fn kinds(holding: &[crate::holder::Holding]) -> Vec<(&'static str, usize)> {
         holding
             .iter()
