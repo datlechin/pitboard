@@ -68,7 +68,7 @@ export const SIGN_IN_LASTS = 30 * DAY;
 
 export type AtLimit = "nothing" | "notify" | "switch";
 // usage/order.rs `Order`, by its code
-export type Order = "most-left" | "resets-soonest";
+export type Order = "most-left" | "resets-soonest" | "your-order";
 export type Caller = "app" | "cli";
 
 export interface Preferences {
@@ -421,6 +421,8 @@ export function resetsFirst(
 
 // usage/order.rs `preferred`: the first of those alike
 export function preferred<T>(order: Order, candidates: [T, Room][]): [T, Room] | null {
+  // In Your Order: the first listed with room, whatever it has left
+  if (order === "your-order") return candidates[0] ?? null;
   let best: [T, Room] | null = null;
   for (const c of candidates) {
     if (!best) {
@@ -1075,6 +1077,22 @@ export function rename(tool: Tool, from: string, to: string, caller: Caller = "a
     }
     record(s, caller, "rename", both);
     return "ok";
+  });
+}
+
+// state.rs `put_first`: the accounts named come first, in that order, and the rest keep theirs
+// after them. Every listing follows the order, and In Your Order tries the accounts in it.
+export function putFirst(first: { tool: Tool; label: string }[], caller: Caller = "app"): void {
+  change((s) => {
+    const place = (a: Account) => {
+      const at = first.findIndex((f) => f.tool === a.tool && f.label === a.label);
+      return at < 0 ? first.length : at;
+    };
+    s.accounts = s.accounts
+      .map((a, at) => ({ a, at }))
+      .sort((x, y) => place(x.a) - place(y.a) || x.at - y.at)
+      .map(({ a }) => a);
+    record(s, caller, "order", first.map((f) => typed(f)).join(" "));
   });
 }
 

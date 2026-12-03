@@ -26,6 +26,7 @@ import {
   logEntry,
   model,
   nameProblem,
+  putFirst,
   rename as renamed,
   setSchedule,
   setWarmRange,
@@ -437,6 +438,37 @@ function rename(m: Machine, s: State, from: string, to: string): Report {
     { from, to, email: a.email },
     `Renamed ${b(from)} to ${withEmail(b(to), a.email)}.`,
   );
+}
+
+// main.rs `order`: the order alone, or the accounts named put first in it, as `in_order` says
+// it: each tool's accounts numbered, under the tool's name where there are several.
+function inOrder(m: Machine, s: State, texts: string[]): Report {
+  const w = seenFrom(s, m.platform);
+  const first: Account[] = [];
+  for (const text of texts) {
+    const a = resolve(w, text);
+    if (isFailed(a)) return refused("order", "order", text, a);
+    if (first.includes(a))
+      return refused("order", "order", texts.join(" "), {
+        code: "usage",
+        message: `\`${typed(a)}\` is named twice.`,
+      });
+    first.push(a);
+  }
+  if (first.length > 0) putFirst(first, "cli");
+  const listed = seenFrom(model.get(), m.platform).accounts;
+  const tools = codes.filter((tool) => listed.some((a) => a.tool === tool));
+  const human: string[] = [];
+  for (const tool of tools) {
+    if (tools.length > 1) human.push(b(toolName(tool)));
+    const indent = tools.length > 1 ? "  " : "";
+    listed
+      .filter((a) => a.tool === tool)
+      .forEach((a, at) => human.push(`${indent}${at + 1}. ${escaped(typed(a))}`));
+  }
+  if (listed.length === 0) human.push("No account is enrolled.");
+  const accounts = listed.map((a) => ({ label: typed(a), provider: a.tool }));
+  return done("order", { accounts }, ...human);
 }
 
 // words.rs `login`: a login named by its email, or as another organisation's.
@@ -1082,6 +1114,8 @@ export async function run(m: Machine, words: string[]): Promise<Step> {
     }
     case "rename":
       return out(rename(m, s, value(leaf, "from"), value(leaf, "to")));
+    case "order":
+      return out(inOrder(m, s, leaf.given.get("accounts") ?? []));
     case "enroll": {
       if (!flag(leaf, "sign_in")) return out(enrollCurrent(m, s, value(leaf, "label")));
       const signing = enrollSigningIn(m, s, value(leaf, "label"));

@@ -60,7 +60,7 @@ On Linux, where systemd did not start the system, as in many containers, it refu
 
 Pitboard watches the account whose login Claude Code has stored, as Anthropic [identifies it](/concepts/identity), not the account Claude Code's config names.
 
-Pitboard switches to another enrolled Claude Code account with room under the share in every limit. By default, it picks the one with the most room. [Which account it switches to](/reference/automatic-switching#which-account-it-switches-to) gives every rule.
+Pitboard switches to another enrolled Claude Code account with room under the share in every limit. By default, it picks the one with the most room. It can instead [spend the week that resets first](#spend-the-week-that-resets-first) or [go in your own order](#go-in-your-own-order). [Which account it switches to](/reference/automatic-switching#which-account-it-switches-to) gives every rule.
 
 If no account qualifies, nothing moves until the account runs out. The app then offers a switch by the same rules at 100%, as [When an account runs out](/guides/switch#when-an-account-runs-out) describes.
 
@@ -91,6 +91,36 @@ pitboard watch --order resets-soonest
 ```
 
 An account without a weekly limit for all models, such as a Team seat, still comes first: what it leaves unused is lost at each five-hour reset. Under **Notify Me**, the app posts **Another Account Resets First** with **Switch** in place of switching. [Before the share](/reference/automatic-switching#before-the-share) gives every rule.
+
+## Go in your own order
+
+**In Your Order** switches to the first account in an order you set that has room, whatever the others have left. Use it to spend a personal account before a work one, say.
+
+<Tabs>
+  <Tab title="macOS">
+    In **Settings** > **Limits**, choose **In Your Order** in **Use first**. Each account is listed below it: move one with its up and down arrows.
+  </Tab>
+  <Tab title="Windows">
+    In **Settings**, under **Limits**, expand **When a limit reaches** and select **In your order** in **Use first**. Move an account with the up and down buttons on its card.
+  </Tab>
+  <Tab title="Linux">
+    In **Preferences** > **Limits**, choose **In Your Order** in **Use first**. Move an account with the up and down buttons on its row.
+  </Tab>
+</Tabs>
+
+On the command line, put accounts first with `pitboard order`, then give `pitboard watch` the order:
+
+```sh
+pitboard order personal work
+pitboard watch --order your-order
+```
+
+```text
+1. personal
+2. work
+```
+
+The app and `pitboard watch` share one order, and the app's lists and `pitboard status` show accounts in it.
 
 ## What it never does
 

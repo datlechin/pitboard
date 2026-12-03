@@ -59,13 +59,13 @@ pub use present::{
     AtLimitChoice, AtLimitShown, CheckGroup, CheckLine, ChecksShown, Choice, CommandLineShown,
     DownloadShown, DownloadState, EmptyList, FailureText, Footing, HeldResets, ItemAction,
     ItemOffer, LimitKind, LimitPace, LimitRow, LinkPicker, MachineShown, MenuEntry, MenuNotices,
-    Missing, NameCheck, NextStep, NoteKind, NoticeAction, OpenWindow, OrderChoice, PaceShown,
-    PaceStanding, PageLoad, PanelNotice, PickerAccount, PickerShown, Question, RemovalShown,
-    RowEnd, ScheduleShown, SetupLink, SetupStep, Severity, SheetText, SheetTool, SigningInText,
-    StatusItemShown, StoreDeletion, StowText, Terms, TermsLink, TermsShown, WaitingShown,
-    WarmAccountShown, WarmDetail, WarmShown, WatchServiceShown, WeeklyLimitShown, WelcomeLogin,
-    WelcomeShown, WelcomeStep, WelcomeTool, WindowQuestion, WindowWaiting, check_name,
-    downloads_quit_question,
+    Missing, NameCheck, NextStep, NoteKind, NoticeAction, OpenWindow, OrderChoice, OrderGroup,
+    OrderedAccount, PaceShown, PaceStanding, PageLoad, PanelNotice, PickerAccount, PickerShown,
+    Question, RemovalShown, RowEnd, ScheduleShown, SetupLink, SetupStep, Severity, SheetText,
+    SheetTool, SigningInText, StatusItemShown, StoreDeletion, StowText, Terms, TermsLink,
+    TermsShown, WaitingShown, WarmAccountShown, WarmDetail, WarmShown, WatchServiceShown,
+    WeeklyLimitShown, WelcomeLogin, WelcomeShown, WelcomeStep, WelcomeTool, WindowQuestion,
+    WindowWaiting, check_name, downloads_quit_question,
 };
 pub use present::{
     AccountWindowWords, ActivityWords, AppWords, MacMenuBarWords, MenuWords, SettingsWords,
@@ -434,6 +434,8 @@ pub(crate) struct Status {
     pub now: i64,
     // the signed-in account first
     pub accounts: Vec<Account>,
+    // every enrolled account in the order the person put them in, signed in or not
+    pub order: Vec<Key>,
     pub warnings: Vec<Warning>,
     // the sign-ins inside an app left halfway, each with an account parked for it
     pub awaiting: Vec<Awaiting>,

@@ -162,10 +162,13 @@ A line says what the app last decided:
 | --- | --- |
 | **Most Left** | Offers and switches to the account with the most room in the limit at the share. |
 | **Resets Soonest** | Offers and switches to the account whose week resets first. Under **Switch Automatically**, it also switches before the share, as [Before the share](/reference/automatic-switching#before-the-share) gives the rules. Under **Notify Me**, it posts **Another Account Resets First** instead, once for each account and week. |
+| **In Your Order** | Offers and switches to the first account in your order that has room. |
 
-Both put an account without a weekly limit for all models, such as a Team seat, first. [Which account it switches to](/reference/automatic-switching#which-account-it-switches-to) gives every rule.
+**Most Left** and **Resets Soonest** put an account without a weekly limit for all models, such as a Team seat, first. [Which account it switches to](/reference/automatic-switching#which-account-it-switches-to) gives every rule.
 
-For Codex, which the app never switches, **Resets Soonest** posts **Another Account Resets First** under **Switch Automatically** too. On Windows, the choices are **Most left** and **Resets soonest**.
+Under **In Your Order**, the accounts of each tool that has more than one are listed below **Use first**, in their order. Each has a button that moves it up a place and one that moves it down, named for the account, as **Move work up**. Where more than one tool's accounts are listed, each says its tool. [`pitboard order`](/reference/account-commands#order) changes the same order, and every list of accounts follows it.
+
+For Codex, which the app never switches, **Resets Soonest** posts **Another Account Resets First** under **Switch Automatically** too. On Windows, the choices are **Most left**, **Resets soonest** and **In your order**.
 
 ### Warm-up
 

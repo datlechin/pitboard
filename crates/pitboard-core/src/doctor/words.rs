@@ -1442,6 +1442,7 @@ pub(super) fn runs_from_sign_in(
             let first = match policy.order {
                 Order::MostLeft => "",
                 Order::ResetsSoonest => "  ·  resets soonest first",
+                Order::InYourOrder => "  ·  in your order",
             };
             let short = policy.threshold.percent();
             let at = match policy.weekly {

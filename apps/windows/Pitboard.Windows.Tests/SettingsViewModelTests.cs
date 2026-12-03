@@ -13,7 +13,7 @@ public sealed class SettingsViewModelTests
 
     private static readonly string[] AtLimitChoices = ["Do nothing", "Notify me", "Switch automatically"];
 
-    private static readonly string[] OrderChoices = ["Most left", "Resets soonest"];
+    private static readonly string[] OrderChoices = ["Most left", "Resets soonest", "In your order"];
 
     private static readonly WarmShown TwoWarmed = new(
         Title: "Warm-up", From: 360, To: 24 * 60, RangeLabel: "6:00 AM to midnight",
@@ -464,6 +464,40 @@ public sealed class SettingsViewModelTests
         shown.ChooseOrder(1);
 
         CollectionAssert.AreEqual(new Intent[] { new Intent.SetOrder(SwitchOrder.ResetsSoonest) }, model.Sent.ToArray());
+    }
+
+    // In Your Order's accounts follow the model's order, each tool's named where there are more,
+    // and a move sends the order the model made for it.
+    [TestMethod]
+    public void TheOrderedAccountsAreTheModelsAndAMoveSendsItsOrder()
+    {
+        var work = new AccountKey(Tool.Claude, "work");
+        var side = new AccountKey(Tool.Claude, "side");
+        var swapped = new Intent.SetAccountOrder([side, work]);
+        var listed = new OrderGroup[]
+        {
+            new(Heading: "Claude Code", Accounts:
+            [
+                new(Account: work, Qualified: "claude/work", Title: "work", Up: null, Down: swapped,
+                    UpLabel: "Move work up", DownLabel: "Move work down"),
+                new(Account: side, Qualified: "claude/side", Title: "side", Up: swapped, Down: null,
+                    UpLabel: "Move side up", DownLabel: "Move side down"),
+            ]),
+        };
+        var (shown, model, _) = Over(With(1, machine => machine with
+        {
+            AtLimit = Switching with { Order = SwitchOrder.InYourOrder, Listed = listed },
+        }));
+
+        CollectionAssert.AreEqual(new[] { "work", "side" }, shown.OrderedAccounts.Select(row => row.Title).ToArray());
+        Assert.AreEqual("Claude Code", shown.OrderedAccounts[0].Tool);
+        Assert.IsFalse(shown.OrderedAccounts[0].CanMoveUp);
+        Assert.AreEqual("Move side up", shown.OrderedAccounts[1].UpLabel);
+
+        shown.Move("claude/work", up: true);
+        shown.Move("claude/side", up: true);
+
+        CollectionAssert.AreEqual(new Intent[] { swapped }, model.Sent.ToArray());
     }
 
     [TestMethod]

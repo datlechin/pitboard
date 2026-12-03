@@ -100,7 +100,8 @@ package func snapshot(
                 orders: [
                     OrderChoice(order: .mostLeft, title: "Most Left"),
                     OrderChoice(order: .resetsSoonest, title: "Resets Soonest"),
-                ], orderLabel: "Use first", enabled: true, shareEnabled: true,
+                    OrderChoice(order: .inYourOrder, title: "In Your Order"),
+                ], orderLabel: "Use first", listed: [], enabled: true, shareEnabled: true,
                 heading: "When a limit reaches", atLabel: "When a limit reaches 95%",
                 shareLabel: "5-hour limit", shareRange: "From 50% to 99%", note: nil,
                 standing: nil,

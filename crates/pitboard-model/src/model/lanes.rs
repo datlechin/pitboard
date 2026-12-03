@@ -109,6 +109,7 @@ impl Job {
             | Job::SetWatchService { .. }
             | Job::SetWarm { .. }
             | Job::SetWarmRange { .. }
+            | Job::PutInOrder { .. }
             | Job::Uninstall => Lane::Changes,
             Job::WarmUp | Job::WarmNow { .. } => Lane::Warm,
             Job::Holding { .. } | Job::Quit { .. } | Job::Open { .. } => Lane::Processes,
@@ -743,7 +744,7 @@ impl Worker {
                 // them.
                 let readings_before = core.readings_changed_at();
                 let changed_before = core.changed_at();
-                let read = core.status(fresh);
+                let read = core.status(fresh).map(Box::new);
                 Answer::Read {
                     ticket,
                     readings_before,
@@ -754,7 +755,7 @@ impl Worker {
             }
             Job::ReadOffline { why } => Answer::ReadOffline {
                 why,
-                read: core.status_offline(),
+                read: core.status_offline().map(Box::new),
                 warm: core.warm_overview(),
             },
             Job::Look => {
@@ -830,6 +831,9 @@ impl Worker {
             Job::WarmNow { account } => Answer::WarmedUp {
                 done: core.warm_now(&account),
                 asked: Some(account),
+            },
+            Job::PutInOrder { accounts } => Answer::PutInOrder {
+                done: core.put_in_order(&accounts),
             },
             Job::SetWarm { account, on } => Answer::WarmSet {
                 done: core

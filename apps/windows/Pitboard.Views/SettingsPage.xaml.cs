@@ -143,6 +143,18 @@ public sealed partial class SettingsPage : Page
     private void OnOrderChosen(object sender, SelectionChangedEventArgs args) =>
         ViewModel?.ChooseOrder(((ComboBox)sender).SelectedIndex);
 
+    private void OnMoveUp(object sender, RoutedEventArgs args) => Move(sender, up: true);
+
+    private void OnMoveDown(object sender, RoutedEventArgs args) => Move(sender, up: false);
+
+    private void Move(object sender, bool up)
+    {
+        if (sender is Button { Tag: string qualified })
+        {
+            ViewModel?.Move(qualified, up);
+        }
+    }
+
     private void OnOpenTerms(object sender, RoutedEventArgs args)
     {
         if (ViewModel is { } shown)

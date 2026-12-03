@@ -70,11 +70,15 @@ test("Use first offers each order titled on macOS and in sentence case on Window
     listed,
     orders.map((o) => [o.mac, o.win]),
   );
-  assert.ok(machine.includes("orders: [SwitchOrder::MostLeft, SwitchOrder::ResetsSoonest]"));
+  assert.ok(
+    machine.includes(
+      "orders: [\n            SwitchOrder::MostLeft,\n            SwitchOrder::ResetsSoonest,\n            SwitchOrder::InYourOrder,\n        ]",
+    ),
+  );
   // each by the core's code, which the command line's --order takes
   const order = repo("crates/pitboard-core/src/usage/order.rs");
   for (const o of orders) {
-    const name = o.mac.replace(" ", "");
+    const name = o.mac.replaceAll(" ", "");
     assert.ok(order.includes(`Order::${name} => "${o.value}",`), o.value);
   }
   // and Most Left the default

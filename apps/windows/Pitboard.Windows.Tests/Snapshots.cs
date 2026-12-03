@@ -59,7 +59,7 @@ internal static class Snapshots
             Title: "Before an account runs out",
             Choice: AtLimit.Notify,
             Choices: AtLimitChoices,
-            At: 95, Lowest: 50, Highest: 99, Order: SwitchOrder.MostLeft, Orders: OrderChoices, OrderLabel: "Use first",
+            At: 95, Lowest: 50, Highest: 99, Order: SwitchOrder.MostLeft, Orders: OrderChoices, OrderLabel: "Use first", Listed: [],
             Enabled: true, ShareEnabled: true, Heading: "When a limit reaches",
             AtLabel: "5-hour limit 95%",
             ShareLabel: "5-hour limit", ShareRange: "From 50% to 99%", Note: null, Standing: null, Terms: Terms,
@@ -82,6 +82,7 @@ internal static class Snapshots
     private static readonly OrderChoice[] OrderChoices =
     [
         new(SwitchOrder.MostLeft, "Most left"), new(SwitchOrder.ResetsSoonest, "Resets soonest"),
+        new(SwitchOrder.InYourOrder, "In your order"),
     ];
 
     public static readonly TermsShown Terms = new(

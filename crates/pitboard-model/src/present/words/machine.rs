@@ -192,10 +192,20 @@ pub(crate) fn limit_trigger(policy: Policy) -> String {
 // The order's choice, under the share.
 pub(crate) const USE_FIRST: &str = "Use first";
 
+// Under In Your Order, beside each account.
+pub(crate) fn move_up(account: &str) -> String {
+    format!("Move {account} up")
+}
+
+pub(crate) fn move_down(account: &str) -> String {
+    format!("Move {account} down")
+}
+
 pub(crate) fn order_choice(front: Front, order: SwitchOrder) -> String {
     match order {
         SwitchOrder::MostLeft => titled(front, "Most Left", "Most left"),
         SwitchOrder::ResetsSoonest => titled(front, "Resets Soonest", "Resets soonest"),
+        SwitchOrder::InYourOrder => titled(front, "In Your Order", "In your order"),
     }
 }
 
@@ -244,7 +254,13 @@ pub(crate) fn at_limit_note(
         ),
     };
     let first = match (order, choice) {
-        (SwitchOrder::MostLeft, _) | (SwitchOrder::ResetsSoonest, AtLimit::Nothing) => None,
+        (SwitchOrder::MostLeft, _) | (_, AtLimit::Nothing) => None,
+        (SwitchOrder::InYourOrder, AtLimit::Notify) => {
+            Some("It offers the first account in your order that has room.")
+        }
+        (SwitchOrder::InYourOrder, AtLimit::Switch) => {
+            Some("It switches to the first account in your order that has room.")
+        }
         (SwitchOrder::ResetsSoonest, AtLimit::Notify) => Some(
             "It also tells you when another account’s week resets sooner and that account has \
              room.",
@@ -523,6 +539,7 @@ pub(crate) fn change_verb(verb: &str) -> String {
         "in-use" => "Sign-in in use changed".into(),
         "stow" => "Clean up a leftover sign-in file".into(),
         "park" => "Sign out for a sign-in".into(),
+        "order" => "Reorder".into(),
         "warm-up" => "Warm-up".into(),
         "spend-reset" => "Spend a banked reset".into(),
         "warm-on" => "Warm-up turned on".into(),

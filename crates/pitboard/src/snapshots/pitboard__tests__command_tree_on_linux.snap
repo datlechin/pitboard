@@ -457,6 +457,75 @@ expression: command_tree()
       "commands": []
     },
     {
+      "name": "order",
+      "aliases": [],
+      "hidden": false,
+      "about": "The order accounts are listed in, and switched to in with `--order your-order`; with labels, put those accounts first, in that order",
+      "arguments": [
+        {
+          "id": "accounts",
+          "long": null,
+          "short": null,
+          "aliases": [],
+          "short_aliases": [],
+          "value_names": [
+            "ACCOUNTS"
+          ],
+          "num_args": "1..",
+          "action": "Append",
+          "index": 1,
+          "required": false,
+          "global": false,
+          "hidden": false,
+          "possible_values": [],
+          "default_values": [],
+          "conflicts_with": [],
+          "help": "The accounts to put first; the others keep their order after them"
+        },
+        {
+          "id": "json",
+          "long": "json",
+          "short": null,
+          "aliases": [],
+          "short_aliases": [],
+          "value_names": [
+            "JSON"
+          ],
+          "num_args": "0",
+          "action": "SetTrue",
+          "index": null,
+          "required": false,
+          "global": true,
+          "hidden": false,
+          "possible_values": [],
+          "default_values": [
+            "false"
+          ],
+          "conflicts_with": [],
+          "help": "Print JSON instead of text"
+        },
+        {
+          "id": "help",
+          "long": "help",
+          "short": "h",
+          "aliases": [],
+          "short_aliases": [],
+          "value_names": [],
+          "num_args": "0",
+          "action": "Help",
+          "index": null,
+          "required": false,
+          "global": false,
+          "hidden": false,
+          "possible_values": [],
+          "default_values": [],
+          "conflicts_with": [],
+          "help": "Print help"
+        }
+      ],
+      "commands": []
+    },
+    {
       "name": "forget",
       "aliases": [],
       "hidden": false,
@@ -612,13 +681,14 @@ expression: command_tree()
           "hidden": false,
           "possible_values": [
             "most-left",
-            "resets-soonest"
+            "resets-soonest",
+            "your-order"
           ],
           "default_values": [
             "most-left"
           ],
           "conflicts_with": [],
-          "help": "Which account to switch to first: `most-left`, the one with the most room, or `resets-soonest`, the one whose week resets soonest, even before the share"
+          "help": "Which account to switch to first: `most-left`, the one with the most room, `resets-soonest`, the one whose week resets soonest, even before the share, or `your-order`, the first in the order `pitboard order` sets that has room"
         },
         {
           "id": "no_switch",
@@ -799,13 +869,14 @@ expression: command_tree()
               "hidden": false,
               "possible_values": [
                 "most-left",
-                "resets-soonest"
+                "resets-soonest",
+                "your-order"
               ],
               "default_values": [
                 "most-left"
               ],
               "conflicts_with": [],
-              "help": "Which account to switch to first: `most-left`, the one with the most room, or `resets-soonest`, the one whose week resets soonest, even before the share"
+              "help": "Which account to switch to first: `most-left`, the one with the most room, `resets-soonest`, the one whose week resets soonest, even before the share, or `your-order`, the first in the order `pitboard order` sets that has room"
             },
             {
               "id": "no_switch",
@@ -2657,6 +2728,14 @@ expression: command_tree()
           "aliases": [],
           "hidden": false,
           "about": "Change the label an account is enrolled under",
+          "arguments": [],
+          "commands": []
+        },
+        {
+          "name": "order",
+          "aliases": [],
+          "hidden": false,
+          "about": "The order accounts are listed in, and switched to in with `--order your-order`; with labels, put those accounts first, in that order",
           "arguments": [],
           "commands": []
         },

@@ -390,6 +390,10 @@ mod tests {
     fn status(accounts: Vec<Account>) -> Status {
         Status {
             now: 0,
+            order: accounts
+                .iter()
+                .filter_map(|account| account.key.clone())
+                .collect(),
             accounts,
             warnings: Vec::new(),
             awaiting: Vec::new(),

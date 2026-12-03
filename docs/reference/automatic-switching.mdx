@@ -16,7 +16,11 @@ Once a limit reaches the share, Pitboard looks for another enrolled Claude Code 
 - Has used less than the share of every limit it has.
 - Has not been passed over at this limit, as [When a try fails](#when-a-try-fails) says.
 
-Of those, Pitboard picks by the order chosen in [Use first](/reference/settings#use-first), or given to `pitboard watch` as `--order`:
+Of those, Pitboard picks by the order chosen in [Use first](/reference/settings#use-first), or given to `pitboard watch` as `--order`.
+
+Under **In Your Order**, `your-order`, it picks the first of them in the order you set with [`pitboard order`](/reference/account-commands#order) or in **Use first**, whatever each has left.
+
+The other two orders rank them:
 
 | Rule | **Most Left**, `most-left` | **Resets Soonest**, `resets-soonest` |
 | --- | --- | --- |

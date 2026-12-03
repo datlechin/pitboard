@@ -920,6 +920,30 @@ impl State {
         Ok(account)
     }
 
+    /// Puts the accounts `first` names before the others, in that order; the others keep theirs.
+    /// Every listing shows the accounts in this order, and Pitboard tries them in it.
+    pub(crate) fn put_first(&mut self, first: &[Key]) -> Result<()> {
+        for (at, key) in first.iter().enumerate() {
+            if first[..at].contains(key) {
+                return Err(Error::Usage(format!("`{key}` is named twice.")));
+            }
+            if self.get(key).is_none() {
+                return Err(Error::AccountUnknown {
+                    label: key.typed(),
+                    enrolled: self.labels(key.provider),
+                });
+            }
+        }
+        let place = |account: &Account| {
+            first
+                .iter()
+                .position(|key| account.is(key))
+                .unwrap_or(first.len())
+        };
+        self.accounts.sort_by_key(place);
+        Ok(())
+    }
+
     // Whose login its tool has stored stays recorded: the record names its owner, not a label.
     pub fn remove(&mut self, key: &Key) -> Option<Account> {
         let index = self.accounts.iter().position(|a| a.is(key))?;
@@ -2426,6 +2450,31 @@ mod tests {
             "a refused rename changes nothing"
         );
         assert!(s.relabel(&claude("a"), "a").is_ok());
+    }
+
+    #[test]
+    fn the_accounts_named_come_first_in_that_order_and_the_rest_keep_theirs() {
+        let mut s = State::default();
+        for label in ["a", "b", "c", "d"] {
+            s.upsert(account(label, None));
+        }
+        let labels =
+            |s: &State| -> Vec<String> { s.accounts.iter().map(|a| a.label.clone()).collect() };
+        s.put_first(&[claude("c"), claude("a")]).unwrap();
+        assert_eq!(labels(&s), ["c", "a", "b", "d"]);
+        assert!(matches!(
+            s.put_first(&[claude("b"), claude("b")]),
+            Err(Error::Usage(_))
+        ));
+        assert!(matches!(
+            s.put_first(&[claude("nobody")]),
+            Err(Error::AccountUnknown { .. })
+        ));
+        assert_eq!(
+            labels(&s),
+            ["c", "a", "b", "d"],
+            "a refused order changes nothing"
+        );
     }
 
     /// Anthropic naming another account's login, where the account in use had nothing

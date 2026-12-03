@@ -30,6 +30,7 @@ pub(crate) fn could_not(doing: &Doing) -> String {
         Doing::TellWhose => "Couldn’t tell whose sign-in it is".into(),
         Doing::CleanUp => "Couldn’t clean up the sign-in file".into(),
         Doing::ChangeWarm => "Couldn’t change which accounts are warmed up".into(),
+        Doing::ChangeOrder => "Couldn’t change the order of your accounts".into(),
         Doing::Uninstall => "Couldn’t uninstall Pitboard".into(),
         Doing::Warm {
             account: Key { label, .. },

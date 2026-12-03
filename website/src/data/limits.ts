@@ -27,6 +27,7 @@ export const orderLabel = "Use first";
 export const orders: { value: Order; mac: string; win: string }[] = [
   { value: "most-left", mac: "Most Left", win: "Most left" },
   { value: "resets-soonest", mac: "Resets Soonest", win: "Resets soonest" },
+  { value: "your-order", mac: "In Your Order", win: "In your order" },
 ];
 
 export const terms = {

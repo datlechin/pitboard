@@ -112,6 +112,10 @@ pub(crate) fn status(accounts: Vec<Account>) -> Status {
 pub(crate) fn warned(accounts: Vec<Account>, warnings: Vec<Warning>) -> Status {
     Status {
         now: 0,
+        order: accounts
+            .iter()
+            .filter_map(|account| account.key.clone())
+            .collect(),
         accounts,
         warnings,
         awaiting: Vec::new(),

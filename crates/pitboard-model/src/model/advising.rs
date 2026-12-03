@@ -1177,6 +1177,103 @@ fn under_switch_only_codex_is_told_its_week_resets_first() {
     assert_eq!(posted, [("codex/side/first/-100000", Some("Codex"))]);
 }
 
+/// In Your Order lists each tool's accounts in their order under the choice, each with the move
+/// that puts it a place up or down, and a move asks the core to put that tool's accounts in
+/// their new order.
+#[test]
+fn in_your_order_lists_the_accounts_to_put_in_order() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(vec![
+        weekly("work", true, 10.0, 500_000),
+        weekly("roomy", false, 0.0, 400_000),
+        weekly("soon", false, 0.0, 100_000),
+    ])));
+    chose(&mut model, &mut machine, AtLimit::Switch);
+    model.refresh(&mut machine);
+    assert!(
+        model.on_a_mac().machine.at_limit.listed.is_empty(),
+        "only In Your Order lists them"
+    );
+
+    model.send(Intent::SetOrder {
+        order: SwitchOrder::InYourOrder,
+    });
+    let shown = model.on_a_mac().machine.at_limit;
+    assert_eq!(
+        shown.orders.last().map(|order| order.title.as_str()),
+        Some("In Your Order")
+    );
+    let [group] = &shown.listed[..] else {
+        panic!("one tool: {:?}", shown.listed);
+    };
+    assert_eq!(group.heading, None);
+    let titles: Vec<&str> = group.accounts.iter().map(|a| a.title.as_str()).collect();
+    assert_eq!(titles, ["work", "roomy", "soon"]);
+    assert_eq!(group.accounts[2].up_label, "Move soon up");
+    assert!(group.accounts[0].up.is_none() && group.accounts[2].down.is_none());
+
+    let up = group.accounts[2].up.clone().expect("soon moves up");
+    let jobs = model.send(up);
+    let [super::state::Job::PutInOrder { accounts }] = &jobs[..] else {
+        panic!("{jobs:?}");
+    };
+    let labels: Vec<&str> = accounts.iter().map(|key| key.label.as_str()).collect();
+    assert_eq!(labels, ["work", "soon", "roomy"]);
+
+    // the accounts are read again, in the order the core now keeps
+    machine.answer = Ok(status(vec![
+        weekly("work", true, 10.0, 500_000),
+        weekly("soon", false, 0.0, 100_000),
+        weekly("roomy", false, 0.0, 400_000),
+    ]));
+    model.run(&mut machine);
+    assert_eq!(machine.put_in_order.len(), 1);
+    let shown = model.on_a_mac().machine.at_limit;
+    let titles: Vec<&str> = shown.listed[0]
+        .accounts
+        .iter()
+        .map(|a| a.title.as_str())
+        .collect();
+    assert_eq!(titles, ["work", "soon", "roomy"]);
+}
+
+/// With accounts of more than one tool, each tool's are listed under its name, and a tool with
+/// one account has nothing to put in order.
+#[test]
+fn in_your_order_lists_each_tool_under_its_name() {
+    let mut model = Hand::new();
+    let mut machine = Stub::reading(Ok(status(vec![
+        weekly("work", true, 10.0, 500_000),
+        weekly("roomy", false, 0.0, 400_000),
+        account(Some("main"))
+            .of(ProviderId::Codex)
+            .signed_in()
+            .build(),
+        account(Some("side")).of(ProviderId::Codex).build(),
+        account(Some("desk")).of(ProviderId::Desktop).build(),
+    ])));
+    chose(&mut model, &mut machine, AtLimit::Switch);
+    model.refresh(&mut machine);
+    model.send(Intent::SetOrder {
+        order: SwitchOrder::InYourOrder,
+    });
+    let listed = model.on_a_mac().machine.at_limit.listed;
+    let headings: Vec<Option<&str>> = listed.iter().map(|g| g.heading.as_deref()).collect();
+    assert_eq!(headings, [Some("Claude Code"), Some("Codex")]);
+}
+
+/// A change to the order the core refuses is said, and the order stays as read.
+#[test]
+fn an_order_the_core_refuses_is_said() {
+    let mut model = Hand::new();
+    model.give(super::state::Answer::PutInOrder {
+        done: Err(refusal("account_unknown", "`gone` is not enrolled.", Vec::new()).error()),
+    });
+    let failure = model.state.presented.clone().expect("refused");
+    assert_eq!(failure.doing, super::Doing::ChangeOrder);
+    assert_eq!(failure.code.as_deref(), Some("account_unknown"));
+}
+
 /// The order is shown under the share in the system's own case, hidden with it under Do
 /// Nothing, and taken only once the preferences are read.
 #[test]
@@ -1196,7 +1293,7 @@ fn the_settings_offer_the_order_under_the_share() {
     assert_eq!(shown.order, SwitchOrder::MostLeft);
     assert_eq!(shown.order_label, words::USE_FIRST);
     let titles: Vec<String> = shown.orders.iter().map(|o| o.title.clone()).collect();
-    assert_eq!(titles, ["Most Left", "Resets Soonest"]);
+    assert_eq!(titles, ["Most Left", "Resets Soonest", "In Your Order"]);
     assert_eq!(
         model.on_windows().machine.at_limit.orders[1].title,
         "Resets soonest"

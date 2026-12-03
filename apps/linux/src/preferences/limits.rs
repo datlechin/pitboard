@@ -10,7 +10,7 @@
 use adw::prelude::*;
 use adw::subclass::prelude::*;
 use gtk::glib;
-use pitboard_model::{AtLimit, Front, Intent, MachineShown};
+use pitboard_model::{AtLimit, Front, Intent, MachineShown, OrderedAccount};
 
 use super::{Preferences, escaped, say};
 
@@ -171,6 +171,7 @@ pub(super) fn show(preferences: &Preferences, machine: &MachineShown) {
     );
     imp.order.set_visible(at_limit.choice != AtLimit::Nothing);
     imp.order.set_sensitive(at_limit.share_enabled);
+    in_order(preferences, machine);
     imp.terms.set_title(&at_limit.terms.link_title);
     imp.terms.set_subtitle(&at_limit.terms.sentence);
 
@@ -245,6 +246,80 @@ fn accounts(preferences: &Preferences, machine: &MachineShown) {
         row.set_title(&account.title);
         row.set_subtitle(account.standing.as_deref().unwrap_or_default());
         row.set_active(account.on);
+    }
+}
+
+// In Your Order's accounts, a row each with the buttons that move it a place, made again only where
+// the accounts listed or their order change. Each button is an icon, so its words are its tooltip
+// and its name for Orca.
+fn in_order(preferences: &Preferences, machine: &MachineShown) {
+    let imp = preferences.imp();
+    let at_limit = &machine.at_limit;
+    let listed: Vec<(&OrderedAccount, &str)> = (at_limit.listed.iter())
+        .flat_map(|group| {
+            let tool = group.heading.as_deref().unwrap_or_default();
+            group.accounts.iter().map(move |account| (account, tool))
+        })
+        .collect();
+    let same = (imp.order_rows.borrow().iter())
+        .map(|(qualified, ..)| qualified.as_str())
+        .eq(listed.iter().map(|(account, _)| account.qualified.as_str()));
+    if !same {
+        for (_, row, ..) in imp.order_rows.take() {
+            imp.order_group.remove(&row);
+        }
+        let rows = (listed.iter())
+            .map(|(account, _)| {
+                let row = adw::ActionRow::builder().use_markup(false).build();
+                let button = |icon: &str, up: bool| {
+                    let button = gtk::Button::builder()
+                        .icon_name(icon)
+                        .valign(gtk::Align::Center)
+                        .css_classes(["flat"])
+                        .build();
+                    let (weak, qualified) = (preferences.downgrade(), account.qualified.clone());
+                    button.connect_clicked(move |_| {
+                        if let Some(preferences) = weak.upgrade() {
+                            moved(&preferences, &qualified, up);
+                        }
+                    });
+                    row.add_suffix(&button);
+                    button
+                };
+                let up = button("go-up-symbolic", true);
+                let down = button("go-down-symbolic", false);
+                imp.order_group.add(&row);
+                (account.qualified.clone(), row, up, down)
+            })
+            .collect();
+        imp.order_rows.replace(rows);
+    }
+    for ((_, row, up, down), (account, tool)) in imp.order_rows.borrow().iter().zip(&listed) {
+        row.set_title(&account.title);
+        row.set_subtitle(tool);
+        for (button, label, intent) in [
+            (up, &account.up_label, &account.up),
+            (down, &account.down_label, &account.down),
+        ] {
+            button.set_tooltip_text(Some(label));
+            button.update_property(&[gtk::accessible::Property::Label(label)]);
+            button.set_sensitive(intent.is_some());
+        }
+    }
+    imp.order_group.set_visible(!listed.is_empty());
+    imp.order_group.set_sensitive(at_limit.enabled);
+}
+
+// An account moved a place by the person: the order the model made for that move.
+fn moved(preferences: &Preferences, qualified: &str, up: bool) {
+    let Some(machine) = preferences.machine() else {
+        return;
+    };
+    let account = (machine.at_limit.listed.iter())
+        .flat_map(|group| &group.accounts)
+        .find(|account| account.qualified == qualified);
+    if let Some(intent) = account.and_then(|account| if up { &account.up } else { &account.down }) {
+        preferences.host().send(intent.clone());
     }
 }
 

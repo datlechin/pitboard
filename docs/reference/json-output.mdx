@@ -108,9 +108,10 @@ In the order of `pitboard --help`:
 | `use`, where nothing was signed in | The same, with `from` and `parked_at` set to `null`. |
 | `enroll` | `label` as typed, `provider` (`claude`, `codex`, `desktop` or `agy`), `email`, and `enrolled`: `current`, `signed_in`, `renewed` or `in_use`, as [`enroll`](/reference/account-commands#enroll) explains. |
 | `rename` | `from`, `to` and `email`. |
+| `order` | `accounts`, every enrolled account in its order, each with `label`, as `pitboard use` takes it, and `provider`. |
 | `forget` | `label` and `email`. |
 | `watch` | One envelope per event, as [Watch events](/reference/json-output#watch-events) lists. |
-| `watch install` | `installed` (`true`), `threshold`, the share it switches at, `order`, `most-left` or `resets-soonest`, `switches`, and `path`, the job's file. With `--no-switch`, `threshold` and `order` are `null` and `switches` is `false`. On Windows, `task`, the task's path in Task Scheduler, in place of `path`. |
+| `watch install` | `installed` (`true`), `threshold`, the share it switches at, `order`, `most-left`, `resets-soonest` or `your-order`, `switches`, and `path`, the job's file. With `--no-switch`, `threshold` and `order` are `null` and `switches` is `false`. On Windows, `task`, the task's path in Task Scheduler, in place of `path`. |
 | `watch status` | `installed`. When `true`, also `threshold`, `order`, `switches` and `path`, or `task` on Windows. A service that never switches has a `threshold` and an `order` of `null`, and `switches` of `false`. Where the job says none of them the way Pitboard writes it, all three are `null`. Where Pitboard has no scheduler to write, also `supported` (`false`). |
 | `watch uninstall` | `installed` (`false`) and `removed`, `false` when nothing was installed. |
 | `warm` | `range`, with `from` and `to` as `HH:MM`; `halted`, `null`, or an object with `reason`, a `warm_up_halted` code from [Watch events](/reference/json-output#watch-events), where nothing can be warmed up here; and `accounts`, one object per Claude Code account with `label` and `on`. An account turned on also has `state`: `due`, `running`, `resting`, `waiting` or `held`, with `until` and `next_at` where they are known and, for `held`, `reason`, a code from [Watch events](/reference/json-output#watch-events). |
@@ -178,7 +179,7 @@ The `environment` of `doctor`. It is `{}` where a variable naming a folder is em
 | `slot` | object | The Claude Code login this output is about. `service` names its item in the keychain on macOS or in Credential Manager on Windows, and no item on Linux. `default` is `true` for `Claude Code-credentials`, the item used when no [environment variable](/reference/environment-variables) picks another. |
 | `signed_in` | object or null | The Claude Code account in use: `account_uuid`, `email` and `organization_uuid`. With `--offline`, the account Anthropic last named for the login stored. |
 | `signed_in_error` | string or null | Why `signed_in` is `null`, such as `nothing is signed in` or `not asked`. |
-| `accounts` | array | One object per enrolled account, Claude Code's first, and the account in use first within each tool. A login in use that no account matches gets one too, and so does a login Pitboard could not read, use or identify. |
+| `accounts` | array | One object per enrolled account, Claude Code's first, and within each tool the account in use first, then the rest in the order [`pitboard order`](/reference/account-commands#order) sets. A login in use that no account matches gets one too, and so does a login Pitboard could not read, use or identify. |
 | `awaiting` | array | One object per sign-in inside Claude left halfway with an account parked for it, or empty. |
 
 For Codex and Claude Desktop, the account in use is the object in `accounts` with that `provider` and `signed_in` set to `true`.
@@ -270,7 +271,7 @@ The other fields:
 | `from` | string | The Claude Code account in use, by its label as `pitboard use` takes it. |
 | `to` | string | The account switched to, by its label. |
 | `limit` | object or null | The limit of `from` that reached the share, as last read: `kind`, `scope`, `percent` and `resets_at`, as in [Status data](/reference/json-output#status-data). A limit reaches the share at its whole percentage, a half rounded up, so `percent` can be `94.5` for a `threshold` of `95`. For `idle`, the fullest limit of `account` that has not reset, or `null` when it has none. For a `switched` event whose `reason` is `resets_first`, `null`. |
-| `order` | string or null | Which account it switches to first: `most-left` or `resets-soonest`, as [Which account it switches to](/reference/automatic-switching#which-account-it-switches-to) gives them. `null` with `--no-switch`. |
+| `order` | string or null | Which account it switches to first: `most-left`, `resets-soonest` or `your-order`, as [Which account it switches to](/reference/automatic-switching#which-account-it-switches-to) gives them. `null` with `--no-switch`. |
 | `to_resets_at`, `from_resets_at` | integer or null | When the week of `to`, and of `from`, resets. `to_resets_at` is `null` for an account without a weekly limit for all models. |
 | `as_of` | integer or null | When the reading of `account` was taken. |
 | `held_until` | integer or null | When Pitboard may next ask Anthropic about `account`, while it waits after a rate limit or an error. `null` otherwise. |

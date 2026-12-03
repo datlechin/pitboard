@@ -290,7 +290,16 @@ test("Preferences says machine.rs's words, with a tray and without", () => {
   assert.deepEqual(prefs.limits.order.orders, [
     ["most-left", "Most Left"],
     ["resets-soonest", "Resets Soonest"],
+    ["your-order", "In Your Order"],
   ]);
+  // In Your Order's accounts, a group of their own between the share's and the warm-up's, each
+  // row moved a place by buttons named for Orca
+  const groups = ['id="at_limit_group"', 'id="order_group"', 'id="warm_group"'].map((g) =>
+    ui.indexOf(g),
+  );
+  assert.ok(0 <= groups[0] && groups[0] < groups[1] && groups[1] < groups[2], "order_group");
+  assert.ok(shows.includes("imp.order_group.set_visible(!listed.is_empty());"));
+  assert.ok(shows.includes("button.update_property(&[gtk::accessible::Property::Label(label)]);"));
   // Resets Soonest's sentence comes before what goes on once the window is closed
   assert.equal(
     atLimitNote(at("switch", "resets-soonest"), false),

@@ -455,6 +455,11 @@ pub enum Intent {
     SetOrder {
         order: SwitchOrder,
     },
+    /// List `accounts`, all of one tool, first and in this order: the order every listing
+    /// shows, and In Your Order tries them in.
+    SetAccountOrder {
+        accounts: Vec<AccountKey>,
+    },
     /// Whether to show each limit’s pace, independent of automatic switching.
     SetShowPace {
         on: bool,
@@ -616,6 +621,7 @@ pub enum AtLimit {
 pub enum SwitchOrder {
     MostLeft,
     ResetsSoonest,
+    InYourOrder,
 }
 
 impl From<SwitchOrder> for pitboard_core::usage::Order {
@@ -623,6 +629,7 @@ impl From<SwitchOrder> for pitboard_core::usage::Order {
         match order {
             SwitchOrder::MostLeft => Self::MostLeft,
             SwitchOrder::ResetsSoonest => Self::ResetsSoonest,
+            SwitchOrder::InYourOrder => Self::InYourOrder,
         }
     }
 }
@@ -632,6 +639,7 @@ impl From<pitboard_core::usage::Order> for SwitchOrder {
         match order {
             pitboard_core::usage::Order::MostLeft => Self::MostLeft,
             pitboard_core::usage::Order::ResetsSoonest => Self::ResetsSoonest,
+            pitboard_core::usage::Order::InYourOrder => Self::InYourOrder,
         }
     }
 }
@@ -763,6 +771,7 @@ pub(crate) enum Doing {
     TellWhose,
     CleanUp,
     ChangeWarm,
+    ChangeOrder,
     Uninstall,
     Warm { account: Key },
     SpendReset { account: Key },

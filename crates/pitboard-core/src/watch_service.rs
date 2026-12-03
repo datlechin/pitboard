@@ -579,7 +579,7 @@ mod tests {
         for machine in [ServiceHome::new(), ServiceHome::scheduling_tasks()] {
             let ctx = machine.ctx(&[]);
             for weekly in [Threshold::new(99), None] {
-                for order in [Order::MostLeft, Order::ResetsSoonest] {
+                for order in [Order::MostLeft, Order::ResetsSoonest, Order::InYourOrder] {
                     let policy = Policy {
                         threshold: Threshold::new(93).unwrap(),
                         weekly,
@@ -605,7 +605,7 @@ mod tests {
     fn weekly_service_arguments_are_explicit_and_strict() {
         let given = |words: &[&str]| words.iter().map(|o| (*o).to_string()).collect::<Vec<_>>();
         for (weekly, value) in [(Threshold::new(99), "99"), (None, "off")] {
-            for order in [Order::MostLeft, Order::ResetsSoonest] {
+            for order in [Order::MostLeft, Order::ResetsSoonest, Order::InYourOrder] {
                 let policy = Switching::At(Policy {
                     threshold: Threshold::new(93).unwrap(),
                     weekly,
