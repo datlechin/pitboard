@@ -2,6 +2,7 @@ use crate::provider;
 use crate::provider::{LoginKind, Provider, ProviderId};
 mod adopt;
 mod auto;
+pub mod banked;
 #[cfg(test)]
 #[allow(
     clippy::disallowed_methods,

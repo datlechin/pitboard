@@ -214,31 +214,11 @@ impl Provider for Codex {
     }
 
     fn usage(&self, ctx: &Context, credential: &Credential) -> Result<Snapshot, ProviderError> {
-        let shape = |detail: &str| ProviderError::ShapeUnexpected {
-            provider: ProviderId::Codex,
-            detail: detail.to_string(),
-        };
-        let tokens = &credential.raw["tokens"];
-        let access = tokens["access_token"]
+        let claims = credential.raw["tokens"]["id_token"]
             .as_str()
-            .ok_or_else(|| shape("it has no tokens.access_token"))?;
-        let account_id = tokens["account_id"]
-            .as_str()
-            .ok_or_else(|| shape("it has no tokens.account_id"))?;
-        let claims = tokens["id_token"].as_str().and_then(jwt::claims);
-        let user_id = claims.as_ref().and_then(|claims| {
-            jwt::claim(claims, &[OPENAI, "chatgpt_user_id"])
-                .or_else(|| jwt::claim(claims, &[OPENAI, "user_id"]))
-        });
-        api::usage(
-            ctx,
-            access,
-            api::Login {
-                account_id,
-                user_id,
-            },
-            ctx.now(),
-        )
+            .and_then(jwt::claims);
+        let (access, login) = asked_with(&credential.raw, claims.as_ref())?;
+        api::usage(ctx, access, login, ctx.now())
     }
 
     // At the issuer and as the client the login records, every field kept (`codex_renewal`).
@@ -547,6 +527,63 @@ fn stamp(seconds: i64) -> String {
     jiff::Timestamp::from_second(seconds)
         .unwrap_or(jiff::Timestamp::UNIX_EPOCH)
         .to_string()
+}
+
+// The access token a request is sent with, and the account and person it asks about.
+fn asked_with<'a>(
+    document: &'a Value,
+    claims: Option<&'a Value>,
+) -> Result<(&'a str, api::Login<'a>), ProviderError> {
+    let shape = |detail: &str| ProviderError::ShapeUnexpected {
+        provider: ProviderId::Codex,
+        detail: detail.to_string(),
+    };
+    let tokens = &document["tokens"];
+    let access = tokens["access_token"]
+        .as_str()
+        .ok_or_else(|| shape("it has no tokens.access_token"))?;
+    let account_id = tokens["account_id"]
+        .as_str()
+        .ok_or_else(|| shape("it has no tokens.account_id"))?;
+    let user_id = claims.and_then(|claims| {
+        jwt::claim(claims, &[OPENAI, "chatgpt_user_id"])
+            .or_else(|| jwt::claim(claims, &[OPENAI, "user_id"]))
+    });
+    Ok((
+        access,
+        api::Login {
+            account_id,
+            user_id,
+        },
+    ))
+}
+
+/// The banked resets the account whose login `document` is can spend now.
+pub(crate) fn reset_credits(
+    ctx: &Context,
+    document: &Value,
+) -> Result<Vec<api::Credit>, ProviderError> {
+    let claims = document["tokens"]["id_token"]
+        .as_str()
+        .and_then(jwt::claims);
+    let (access, login) = asked_with(document, claims.as_ref())?;
+    api::reset_credits(ctx, access, login)
+}
+
+/// Spends the banked reset `credit` names, of the account whose login `document` is, under
+/// `key`.
+pub(crate) fn spend_reset(
+    ctx: &Context,
+    permit: Permit,
+    document: &Value,
+    credit: &str,
+    key: &str,
+) -> Result<api::Spend, ProviderError> {
+    let claims = document["tokens"]["id_token"]
+        .as_str()
+        .and_then(jwt::claims);
+    let (access, login) = asked_with(document, claims.as_ref())?;
+    api::spend_reset(ctx, permit, access, login, credit, key)
 }
 
 #[cfg(test)]

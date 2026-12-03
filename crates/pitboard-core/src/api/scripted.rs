@@ -13,7 +13,7 @@ use crate::permit::Permit;
 use crate::provider::Owner;
 use crate::provider::ProviderError;
 use crate::provider::claude::api::{Api, Renewed, Validated};
-use crate::provider::codex::api::{Authority, Fresh, Login, OpenAi};
+use crate::provider::codex::api::{Authority, Credit, Fresh, Login, OpenAi, Spend};
 use crate::usage::Snapshot;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -62,6 +62,14 @@ pub enum Asked {
     Owner(String),
     Usage(String),
     Renew(String),
+    /// The banked resets an access token's account holds.
+    ResetCredits(String),
+    /// A banked reset spent with an access token, by its id, under an idempotency key.
+    SpendReset {
+        access_token: String,
+        credit: String,
+        key: String,
+    },
 }
 
 #[derive(Debug, Default)]
@@ -76,6 +84,10 @@ struct Script {
     renewals: HashMap<String, Answer<Renewed>>,
     codex_renewals: HashMap<String, Answer<Fresh>>,
     codex_renewed_as: Vec<(String, String)>,
+    /// The banked resets an access token's account holds.
+    codex_credits: HashMap<String, Answer<Vec<Credit>>>,
+    /// What spending a banked reset answers, and what the token's usage reads after it.
+    codex_spends: HashMap<String, (Answer<Spend>, Option<Snapshot>)>,
     asked: Vec<Asked>,
     /// What happens elsewhere while a renewal of a refresh token is answered, once.
     answering: HashMap<String, Meanwhile>,
@@ -159,6 +171,28 @@ impl ScriptedApi {
         self.script()
             .codex_renewals
             .insert(refresh_token.into(), Answer::Give(fresh));
+        self
+    }
+
+    /// What OpenAI lists as the banked resets this access token's account can spend.
+    pub fn holds_resets(&self, access_token: &str, credits: Answer<Vec<Credit>>) -> &ScriptedApi {
+        self.script()
+            .codex_credits
+            .insert(access_token.into(), credits);
+        self
+    }
+
+    /// What OpenAI answers when this access token spends a banked reset, and, where it is
+    /// given, what its usage reads from then on.
+    pub fn spends_reset(
+        &self,
+        access_token: &str,
+        answer: Answer<Spend>,
+        then: Option<Snapshot>,
+    ) -> &ScriptedApi {
+        self.script()
+            .codex_spends
+            .insert(access_token.into(), (answer, then));
         self
     }
 
@@ -332,6 +366,45 @@ impl OpenAi for ScriptedApi {
             Some(Answer::Fail(trouble)) => Err(trouble.of(service)),
             None => Err(ProviderError::InvalidGrant { service }),
         }
+    }
+
+    fn reset_credits(
+        &self,
+        _ctx: &Context,
+        access_token: &str,
+        _login: Login<'_>,
+    ) -> Result<Vec<Credit>, ProviderError> {
+        let mut script = self.script();
+        script.asked.push(Asked::ResetCredits(access_token.into()));
+        match script.codex_credits.get(access_token) {
+            Some(credits) => credits.take(crate::provider::ProviderId::Codex.service()),
+            None => Err(ProviderError::Unauthorized),
+        }
+    }
+
+    fn spend_reset(
+        &self,
+        _ctx: &Context,
+        _: Permit,
+        access_token: &str,
+        _login: Login<'_>,
+        credit: &str,
+        key: &str,
+    ) -> Result<Spend, ProviderError> {
+        let mut script = self.script();
+        script.asked.push(Asked::SpendReset {
+            access_token: access_token.into(),
+            credit: credit.into(),
+            key: key.into(),
+        });
+        let Some((answer, then)) = script.codex_spends.get(access_token).cloned() else {
+            return Err(ProviderError::Unauthorized);
+        };
+        let spent = answer.take(crate::provider::ProviderId::Codex.service());
+        if let (Ok(_), Some(then)) = (&spent, then) {
+            script.usage.insert(access_token.into(), Answer::Give(then));
+        }
+        spent
     }
 }
 

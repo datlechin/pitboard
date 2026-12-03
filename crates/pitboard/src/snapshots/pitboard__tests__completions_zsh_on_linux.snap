@@ -163,6 +163,16 @@ esac
     ;;
 esac
 ;;
+(spend-reset)
+_arguments "${_arguments_options[@]}" : \
+'-y[Do not ask first; needed without a terminal or with \`--json\`]' \
+'--yes[Do not ask first; needed without a terminal or with \`--json\`]' \
+'--json[Print JSON instead of text]' \
+'-h[Print help]' \
+'--help[Print help]' \
+':label -- The Codex account to spend one of:_default' \
+&& ret=0
+;;
 (warm)
 _arguments "${_arguments_options[@]}" : \
 '--json[Print JSON instead of text]' \
@@ -522,6 +532,10 @@ _arguments "${_arguments_options[@]}" : \
     ;;
 esac
 ;;
+(spend-reset)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
 (warm)
 _arguments "${_arguments_options[@]}" : \
 ":: :_pitboard__subcmd__help__subcmd__warm_commands" \
@@ -668,6 +682,7 @@ _pitboard_commands() {
 'rename:Change the label an account is enrolled under' \
 'forget:Drop an account and its parked login' \
 'watch:Switch Claude Code before the account in use runs out, and warm up accounts' \
+'spend-reset:Spend one of a Codex account'\''s banked resets, which resets its limits now' \
 'warm:Start an account'\''s five-hour period early, so it resets sooner' \
 'statusline:One line for Claude Code'\''s status bar; reads its session JSON on stdin' \
 'renew:Renew every parked login that is due, and nothing else' \
@@ -724,6 +739,7 @@ _pitboard__subcmd__help_commands() {
 'rename:Change the label an account is enrolled under' \
 'forget:Drop an account and its parked login' \
 'watch:Switch Claude Code before the account in use runs out, and warm up accounts' \
+'spend-reset:Spend one of a Codex account'\''s banked resets, which resets its limits now' \
 'warm:Start an account'\''s five-hour period early, so it resets sooner' \
 'statusline:One line for Claude Code'\''s status bar; reads its session JSON on stdin' \
 'renew:Renew every parked login that is due, and nothing else' \
@@ -819,6 +835,11 @@ _pitboard__subcmd__help__subcmd__schedule__subcmd__status_commands() {
 _pitboard__subcmd__help__subcmd__schedule__subcmd__uninstall_commands() {
     local commands; commands=()
     _describe -t commands 'pitboard help schedule uninstall commands' commands "$@"
+}
+(( $+functions[_pitboard__subcmd__help__subcmd__spend-reset_commands] )) ||
+_pitboard__subcmd__help__subcmd__spend-reset_commands() {
+    local commands; commands=()
+    _describe -t commands 'pitboard help spend-reset commands' commands "$@"
 }
 (( $+functions[_pitboard__subcmd__help__subcmd__status_commands] )) ||
 _pitboard__subcmd__help__subcmd__status_commands() {
@@ -991,6 +1012,11 @@ _pitboard__subcmd__schedule__subcmd__status_commands() {
 _pitboard__subcmd__schedule__subcmd__uninstall_commands() {
     local commands; commands=()
     _describe -t commands 'pitboard schedule uninstall commands' commands "$@"
+}
+(( $+functions[_pitboard__subcmd__spend-reset_commands] )) ||
+_pitboard__subcmd__spend-reset_commands() {
+    local commands; commands=()
+    _describe -t commands 'pitboard spend-reset commands' commands "$@"
 }
 (( $+functions[_pitboard__subcmd__status_commands] )) ||
 _pitboard__subcmd__status_commands() {

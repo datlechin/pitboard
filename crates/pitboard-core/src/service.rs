@@ -788,6 +788,21 @@ impl Pitboard {
         Self::warming(settled, switch::warm::Target::Account(key))
     }
 
+    /// Spends one of the banked resets of the Codex account `typed` names, which resets its
+    /// limits now.
+    pub fn spend_banked_reset(&self, typed: &str) -> Changing<switch::banked::Spent> {
+        let permit = self.permitted()?;
+        let key = self.named(permit, "spend-reset", typed)?;
+        let subject = key.typed();
+        self.changing(
+            permit,
+            "spend-reset",
+            &subject,
+            Some(key.provider),
+            |settled| switch::banked::spend(settled, &key).map(|spent| (spent, Vec::new())),
+        )
+    }
+
     /// Warms up the first account turned on that is due, as [`crate::duty::warm`] says. A run of
     /// the watch service keeps what the store refused it ([`Pitboard::kept_for_doctor`]).
     pub fn warm_up(&self) -> Changing<switch::warm::WarmUp> {
@@ -1028,6 +1043,8 @@ impl Audited for Outcome {
 }
 
 impl Audited for switch::Reclaimed {}
+
+impl Audited for switch::banked::Spent {}
 impl Audited for Enrolled {}
 
 impl Audited for switch::WatchedSignIn {

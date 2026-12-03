@@ -189,6 +189,14 @@ enum Command {
         #[command(subcommand)]
         what: Option<watch::WatchCommand>,
     },
+    /// Spend one of a Codex account's banked resets, which resets its limits now
+    SpendReset {
+        /// The Codex account to spend one of
+        label: String,
+        /// Do not ask first; needed without a terminal or with `--json`
+        #[arg(short = 'y', long)]
+        yes: bool,
+    },
     /// Start an account's five-hour period early, so it resets sooner
     Warm {
         #[command(subcommand)]
@@ -268,6 +276,7 @@ impl Command {
             Command::Statusline => "statusline",
             Command::Watch { .. } => "watch",
             Command::Warm { .. } => "warm",
+            Command::SpendReset { .. } => "spend-reset",
             Command::Completions { .. } | Command::Manpage => "generate",
         }
     }
@@ -1248,6 +1257,22 @@ fn rename(pitboard: &Pitboard, from: &str, to: &str) -> Report {
     })
 }
 
+fn spend_reset(pitboard: &Pitboard, label: &str) -> Report {
+    changed("spend-reset", pitboard.spend_banked_reset(label), |spent| {
+        (
+            json!({ "label": spent.account, "limits": spent.limits, "left": spent.left }),
+            format!(
+                "{}\n",
+                pitboard_core::words::reset_spent(
+                    &paint(BOLD, &spent.account),
+                    spent.limits,
+                    spent.left
+                )
+            ),
+        )
+    })
+}
+
 /// What a command that deletes something does before it acts.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Confirm {
@@ -1507,6 +1532,20 @@ fn main() -> ExitCode {
             }
         }
         Command::Rename { from, to } => rename(&pitboard, &from, &to),
+        Command::SpendReset { label, yes } => {
+            // A spent reset is not given back.
+            let question = pitboard_core::words::spend_reset_question(&label);
+            let confirm = match Confirm::of(&pitboard, yes, cli.json, terminal()) {
+                // A label that names no account gets its own error, as `forget`'s does.
+                Confirm::Refuse if pitboard.account(&label).is_none() => Confirm::Go,
+                confirm => confirm,
+            };
+            match confirm.ask("spend-reset", &question) {
+                Ok(true) => spend_reset(&pitboard, &label),
+                Ok(false) => return ExitCode::SUCCESS,
+                Err(refused) => Report::failed(Some("spend-reset"), refused),
+            }
+        }
         Command::Warm { ref what } => warm::run(&pitboard, what.as_ref()),
         // These write a file for a shell or for man, not a report, so there is no envelope
         // to put them in. Asking for one is a command line that cannot be satisfied.

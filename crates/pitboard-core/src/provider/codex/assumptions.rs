@@ -90,6 +90,15 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     everywhere("codex_identity_is_local", "0.154.0"),
     read_from_0_164_0("codex_renewal"),
     everywhere("codex_usage_endpoint", "0.169.0"),
+    PerSystem {
+        name: "codex_banked_reset_spend",
+        macos: Read("0.173.0"),
+        linux: Read("0.173.0"),
+        windows: NotRead(
+            "its x64 build of 0.173.0 holds the same names, read as bytes on a Mac, and no \
+             Windows session has measured it",
+        ),
+    },
     everywhere("codex_revokes_on_its_own_sign_out", VERIFIED_AGAINST),
     read_from_0_164_0("codex_never_follows_a_switch"),
     PerSystem {
@@ -467,6 +476,49 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
             "used_percent",
             "limit_window_seconds",
             "RateLimitResetCreditsSummary",
+        ],
+        absent: &[],
+    },
+    Assumption {
+        name: "codex_banked_reset_spend",
+        fact: "`GET https://chatgpt.com/backend-api/wham/rate-limit-reset-credits`, with \
+               `Authorization: Bearer` and `chatgpt-account-id`, lists the account's banked \
+               resets as `{credits, available_count}`, each credit with an `id`, a `status` of \
+               `available`, `redeeming` or `redeemed`, and its `reset_type`, `granted_at` and \
+               `expires_at`. `POST .../rate-limit-reset-credits/consume`, with the same \
+               headers and a JSON body `{credit_id, redeem_request_id}`, spends the credit it \
+               names under `redeem_request_id`, an idempotency key, and answers 200 with \
+               `code`, one of `reset`, `already_redeemed`, `nothing_to_reset` and \
+               `no_credit`, and `windows_reset`, the number of limits it reset. An account \
+               holding none spends nothing",
+        read_from: "the builds of 0.162.0 and 0.173.0 for macOS on Apple silicon, read as \
+                    bytes on 2026-12-03: each backend client holds both paths; its consume request names \
+                    `credit_id` and `redeem_request_id`, and its app server refuses one with \
+                    `creditId must not be empty` and `idempotencyKey must not be empty`; \
+                    in 0.162.0, `RateLimitResetCreditsDetails` is of two elements, `credits` \
+                    and `available_count`; in both, `RateLimitResetCreditDetails` is of seven, among them \
+                    `reset_type`, `granted_at` and `expires_at`, with `invalid expires_at for \
+                    credit` for a time it cannot read; a credit's status is `available`, \
+                    `redeeming` or `redeemed`; and \
+                    `ConsumeRateLimitResetCreditResponse` is of two elements, among them \
+                    `windows_reset`, beside the four codes. A credit's `id` and `status` are \
+                    names too short to read apart in a build, so they are not read. The build \
+                    of 0.173.0 for Linux on x64 holds `rate-limit-reset-credits/consume`, \
+                    `redeem_request_id`, `windows_reset` and the four codes. A live answer on 2026-12-02 to a consume naming no credit, \
+                    from an account holding none, said `{\"code\": \"no_credit\", \
+                    \"credit\": null, \"windows_reset\": 0}`. No list, and no spend that \
+                    reset a limit, is measured",
+        verified_against: "0.173.0",
+        depends: "provider::codex::api::reset_credits and spend_reset, and switch::banked, \
+                  which spends only an `available` credit by its `id`, takes only the four \
+                  codes, and asks the reading again after each spend",
+        probe: &[
+            "rate-limit-reset-credits/consume",
+            "redeem_request_id",
+            "creditId must not be empty",
+            "invalid expires_at for credit",
+            "already_redeemed",
+            "nothing_to_reset",
         ],
         absent: &[],
     },

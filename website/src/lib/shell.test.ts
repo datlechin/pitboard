@@ -96,7 +96,7 @@ test("zsh completes as site.md measured it with the shipped _pitboard", () => {
   assert.deepEqual(tabs("zsh", "pitboard us", 1).lines, ["pitboard use "]);
   assert.ok(
     facts.includes(
-      "`pitboard u` lists `uninstall` then `use`; `pitboard s` lists `schedule`,\n  `status`, `statusline`, `stow`.",
+      "`pitboard u` lists `uninstall` then `use`; `pitboard s` lists `schedule`,\n  `spend-reset`, `status`, `statusline`, `stow`.",
     ),
   );
   const u = tabs("zsh", "pitboard u", 3);
@@ -108,7 +108,7 @@ test("zsh completes as site.md measured it with the shipped _pitboard", () => {
   assert.ok(u.lists[0].every((l) => l.length <= 76));
   assert.deepEqual(
     tabs("zsh", "pitboard s", 1).lists[0].map((l) => l.split(" ")[0]),
-    ["schedule", "status", "statusline", "stow"],
+    ["schedule", "spend-reset", "status", "statusline", "stow"],
   );
   assert.ok(
     facts.includes(
@@ -176,7 +176,7 @@ test("PowerShell offers the shipped script's words in Sort-Object's order, one a
   assert.deepEqual([...words].sort(cultureOrder), order);
   assert.ok(
     facts.includes(
-      "`pitboard u` offers `uninstall use`; `pitboard s` offers `schedule status statusline stow`.",
+      "`pitboard u` offers `uninstall use`; `pitboard s` offers\n  `schedule spend-reset status statusline stow`,",
     ),
   );
   assert.deepEqual(tabs("powershell", "pitboard u", 3).lines, [

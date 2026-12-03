@@ -112,6 +112,8 @@ pub(crate) struct Stub {
     pub renaming: Result<(), Refusal>,
     /// What forgetting gives.
     pub forgetting: Result<(), Refusal>,
+    /// What spending a banked reset gives.
+    pub spending_reset: Result<(), Refusal>,
     /// What writing the account in use into its tool's config gives: what its tool warned of.
     pub updating_config: Result<Vec<Warning>, Refusal>,
     /// What starting again what holds a switch's old login comes to.
@@ -128,6 +130,8 @@ pub(crate) struct Stub {
     pub renamed: Vec<(String, String)>,
     /// Every account forgotten, as the model named it.
     pub forgot: Vec<String>,
+    /// Every account a banked reset was spent for, as the model named it.
+    pub spent_reset: Vec<String>,
     /// Every account written into its tool's config, as the model named it.
     pub configs_updated: Vec<String>,
     /// Every restart of what held a switch's old login, by the account switched to and the
@@ -262,6 +266,7 @@ impl Stub {
             enrolling_current: enrolled_as("work", EnrolledAs::Current, Vec::new()),
             renaming: Ok(()),
             forgetting: Ok(()),
+            spending_reset: Ok(()),
             updating_config: Ok(Vec::new()),
             restarting: Ok(crate::Restarted {
                 left: None,
@@ -277,6 +282,7 @@ impl Stub {
             enrolled: Vec::new(),
             renamed: Vec::new(),
             forgot: Vec::new(),
+            spent_reset: Vec::new(),
             configs_updated: Vec::new(),
             restarts: Vec::new(),
             told_before: Told::new(),
@@ -584,6 +590,16 @@ impl Stub {
                 Answer::Forgot {
                     account,
                     done: self.forgetting.clone().map_err(|refused| refused.error()),
+                }
+            }
+            Job::SpendReset { account } => {
+                self.spent_reset.push(account.qualified());
+                Answer::SpentReset {
+                    account,
+                    done: self
+                        .spending_reset
+                        .clone()
+                        .map_err(|refused| refused.error()),
                 }
             }
             Job::LookLeft => {

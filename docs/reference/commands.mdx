@@ -14,6 +14,7 @@ Commands follow the order of `pitboard --help`.
 | [`forget`](/reference/account-commands#forget) | Forget an account and delete its parked login |
 | [`watch`](/reference/account-commands#watch) | Stay running, switch Claude Code before the account in use runs out, and warm up accounts, in a terminal or as a background service |
 | [`warm`](/reference/account-commands#warm) | Choose which accounts Pitboard warms up and when, or warm one up now |
+| [`spend-reset`](/reference/account-commands#spend-reset) | Spend one of a Codex account's banked resets, which resets its limits now |
 | [`statusline`](/reference/integration-commands#statusline) | Print one line for Claude Code's status line |
 | [`renew`](/reference/maintenance-commands#renew) | Renew every parked login that is due |
 | [`schedule`](/reference/maintenance-commands#schedule) | Install, check or remove the daily renewal schedule |
@@ -124,6 +125,8 @@ With nobody to ask, these answer as they do with `--yes`:
 - `pitboard forget` and `pitboard uninstall` where Pitboard may change nothing, and `pitboard stow` there once it finds a file to put away. Each fails with the reason, [`elevated`](/reference/errors#root-sudo-and-administrator) or [`system_too_old`](/reference/errors#windows).
 
 With nobody to ask, a refusal found only once the command runs shows only with `--yes`. Without it, the answer is `confirmation_needed`. Forgetting the account in use is one, with `cannot_forget_active_account`. `identity_unverifiable`, `custom_oauth_endpoint`, `app_open` and `uninstall`'s `pitboard_open` are others.
+
+`pitboard spend-reset` asks before it spends a banked reset, which is not given back. It asks and takes `--yes` as these do, and with nobody to ask and no `--yes` it spends nothing and exits 2 with `confirmation_needed`.
 
 `pitboard use` asks only where Anthropic refuses the refresh token of Claude Code's login in use for good, before it puts the account's login in its place. It asks and takes `--yes` as these do. With nobody to ask and no `--yes`, it changes nothing and exits 1 with [`live_login_refused`](/reference/errors#switching).
 

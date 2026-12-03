@@ -245,6 +245,8 @@ pub(crate) enum Job {
     },
     /// Drop `account`, and the login parked for it.
     Forget { account: Key },
+    /// Spend one of `account`'s banked resets.
+    SpendReset { account: Key },
     /// Write `account` into its tool's config, while it is in use.
     UpdateConfig { account: Key },
     /// Start again what still runs `account`'s tool on the login its switch to `account` left,
@@ -543,6 +545,11 @@ pub(crate) enum Answer {
         account: Key,
         done: Result<(), PitboardError>,
     },
+    /// What spending one of `account`'s banked resets came to.
+    SpentReset {
+        account: Key,
+        done: Result<(), PitboardError>,
+    },
     /// What writing the account in use into its tool's config came to, with what its tool
     /// warned of.
     ConfigUpdated(Result<Vec<Warning>, PitboardError>),
@@ -670,6 +677,7 @@ impl Answer {
             | Answer::Renamed { .. }
             | Answer::TermsRead { .. }
             | Answer::Forgot { .. }
+            | Answer::SpentReset { .. }
             | Answer::ConfigUpdated(_)
             | Answer::Restarted { .. }
             | Answer::Stowed { .. }
@@ -1738,6 +1746,12 @@ impl State {
             }
             Intent::Forget { account } => self.change(
                 Job::Forget {
+                    account: account.into(),
+                },
+                jobs,
+            ),
+            Intent::SpendReset { account } => self.change(
+                Job::SpendReset {
                     account: account.into(),
                 },
                 jobs,
@@ -3520,6 +3534,9 @@ impl State {
             Answer::Forgot { account, done } => {
                 self.forgot(&account, done.map_err(Some), now, jobs);
             }
+            Answer::SpentReset { account, done } => {
+                self.spent_reset(&account, done.map_err(Some), now, jobs);
+            }
             Answer::TermsRead { tool, then, done } => {
                 self.terms_read(tool, then, done.map_err(Some), jobs);
             }
@@ -3691,6 +3708,7 @@ impl State {
                     self.renamed(&renaming, Err(None), now, jobs);
                 }
                 Job::Forget { account } => self.forgot(&account, Err(None), now, jobs),
+                Job::SpendReset { account } => self.spent_reset(&account, Err(None), now, jobs),
                 Job::UpdateConfig { .. } => self.config_updated(Err(None), now, jobs),
                 Job::Restart {
                     account,
@@ -4803,6 +4821,32 @@ impl State {
                 self.present(refused);
             }
         }
+    }
+
+    /// Spending one of `account`'s banked resets is over. What it holds now, and what its
+    /// limits came to, is the read after it's to say, whether it was spent or not; what
+    /// refused it is said in the window.
+    fn spent_reset(
+        &mut self,
+        account: &Key,
+        done: Result<(), Option<PitboardError>>,
+        now: Now,
+        jobs: &mut Vec<Job>,
+    ) {
+        if let Err(error) = done {
+            let doing = Doing::SpendReset {
+                account: account.clone(),
+            };
+            let refused = match error {
+                Some(error) => Refused::of(doing, error),
+                None => Refused::lost(doing),
+            };
+            self.refused(account.provider, &refused);
+            self.present(refused);
+        }
+        self.changes_seen += 1;
+        self.updated_ms = None;
+        self.read_after_change(now, jobs);
     }
 
     /// Writing the account in use into its tool's config is over. Nothing moved, so what was

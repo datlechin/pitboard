@@ -917,6 +917,43 @@ impl Env {
         }));
     }
 
+    /// Make the fake OpenAI list one banked reset the account can spend, `credit-1`, and
+    /// answer a spend of it, named with a key of its own, with `answer`. The caller keeps the
+    /// spend's mock alive and asserts how often it was asked.
+    pub(crate) fn codex_spends(
+        &mut self,
+        answer: &serde_json::Value,
+        times: usize,
+    ) -> mockito::Mock {
+        let listed = self
+            .server
+            .mock("GET", "/wham/rate-limit-reset-credits")
+            .with_status(200)
+            .with_body(
+                serde_json::json!({
+                    "credits": [{
+                        "id": "credit-1",
+                        "status": "available",
+                        "expires_at": "2026-12-20T08:00:00Z",
+                    }],
+                    "available_count": 1,
+                })
+                .to_string(),
+            )
+            .create();
+        self.mocks.push(listed);
+        self.server
+            .mock("POST", "/wham/rate-limit-reset-credits/consume")
+            .match_body(mockito::Matcher::AllOf(vec![
+                mockito::Matcher::PartialJson(serde_json::json!({"credit_id": "credit-1"})),
+                mockito::Matcher::Regex(r#""redeem_request_id":"[0-9a-f]{8}-[0-9a-f]{4}-4"#.into()),
+            ]))
+            .with_status(200)
+            .with_body(answer.to_string())
+            .expect(times)
+            .create()
+    }
+
     // OpenAI's usage endpoint answers `answer` to every login.
     pub(crate) fn codex_usage_answer(&mut self, answer: &serde_json::Value) {
         let mock = self

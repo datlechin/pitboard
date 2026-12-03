@@ -56,6 +56,9 @@ _pitboard() {
             pitboard,schedule)
                 cmd="pitboard__subcmd__schedule"
                 ;;
+            pitboard,spend-reset)
+                cmd="pitboard__subcmd__spend__subcmd__reset"
+                ;;
             pitboard,status)
                 cmd="pitboard__subcmd__status"
                 ;;
@@ -115,6 +118,9 @@ _pitboard() {
                 ;;
             pitboard__subcmd__help,schedule)
                 cmd="pitboard__subcmd__help__subcmd__schedule"
+                ;;
+            pitboard__subcmd__help,spend-reset)
+                cmd="pitboard__subcmd__help__subcmd__spend__subcmd__reset"
                 ;;
             pitboard__subcmd__help,status)
                 cmd="pitboard__subcmd__help__subcmd__status"
@@ -279,7 +285,7 @@ _pitboard() {
 
     case "${cmd}" in
         pitboard)
-            opts="-h -V --json --help --version status use enroll rename forget watch warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
+            opts="-h -V --json --help --version status use enroll rename forget watch spend-reset warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -377,7 +383,7 @@ _pitboard() {
             return 0
             ;;
         pitboard__subcmd__help)
-            opts="status use enroll rename forget watch warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
+            opts="status use enroll rename forget watch spend-reset warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -589,6 +595,20 @@ _pitboard() {
         pitboard__subcmd__help__subcmd__schedule__subcmd__uninstall)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        pitboard__subcmd__help__subcmd__spend__subcmd__reset)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi
@@ -1017,6 +1037,20 @@ _pitboard() {
         pitboard__subcmd__schedule__subcmd__uninstall)
             opts="-h --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        pitboard__subcmd__spend__subcmd__reset)
+            opts="-y -h --yes --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
             fi

@@ -74,7 +74,8 @@ zsh 5.9, with `compinit` and the shipped `_pitboard`, under zsh's own `AUTO_LIST
   them under the prompt as `name  -- about`, each about cut to end at the 76th of 80 columns,
   and the line stays. The next Tab rings again and puts in the first match, and each Tab after
   puts in the next. `pitboard u` lists `uninstall` then `use`; `pitboard s` lists `schedule`,
-  `status`, `statusline`, `stow`.
+  `spend-reset`, `status`, `statusline`, `stow`. `spend-reset` came after the reading, and
+  stands where zsh's sort puts it, unread until it is read again.
 - `pitboard -` lists three lines, aligned: `--help     -h  -- Print help`,
   `--json         -- Print JSON instead of text` and `--version  -V  -- Print version`.
 - `pitboard use ` lists the folder's file names, from the script's `:label …:_default`.
@@ -97,10 +98,11 @@ The script sorts its offers with `Sort-Object -Property ListItemText`, which com
 and passes over the hyphens:
 
 - `pitboard ` offers `abandon adopt completions doctor enroll forget -h help --help --json log
-  rename renew repair schedule status statusline stow uninstall use -V vault --version warm
-  watch`. RF-S1 read the list before there was a `vault`, which stands where the same order puts
-  it, unread until RF-S1 runs again.
-- `pitboard u` offers `uninstall use`; `pitboard s` offers `schedule status statusline stow`.
+  rename renew repair schedule spend-reset status statusline stow uninstall use -V vault
+  --version warm watch`. RF-S1 read the list before there was a `vault` or a `spend-reset`,
+  which stand where the same order puts them, unread until RF-S1 runs again.
+- `pitboard u` offers `uninstall use`; `pitboard s` offers
+  `schedule spend-reset status statusline stow`, `spend-reset` unread as above.
 - `pitboard use ` offers `-h --help --json -y --yes`; `pitboard watch ` offers
   `--at -h help --help install --json --once status uninstall`; `pitboard completions ` offers
   `-h --help --json`, and no shell name.

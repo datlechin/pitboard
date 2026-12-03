@@ -239,6 +239,18 @@ An interrupted Claude Desktop move shows `move_waiting` on each read, as [Warnin
 
 `pitboard warm now` refuses an account with nothing to start with the code of the reason: `limit_used_up`, `no_reading`, `nothing_to_start`, `parked_login_expired` or `nothing_parked`, as [When it holds back](/guides/warm-up#when-it-holds-back) describes. Where nothing can be warmed up here, it refuses with that reason's code: `switch_interrupted`, `custom_oauth_endpoint`, `warm_up_auth_overridden` or `claude_not_found`.
 
+## Banked resets
+
+| Code | Exit | Meaning | What to do |
+| --- | --- | --- | --- |
+| `banked_reset_unsupported` | 1 | `pitboard spend-reset` named a Claude Code, Claude Desktop or Antigravity account. Only Codex accounts hold banked resets. | Name a Codex account. |
+| `banked_reset_none_held` | 1 | OpenAI said the account holds no banked reset, and spent nothing. | Check how many it holds with `pitboard status`. |
+| `banked_reset_nothing_to_reset` | 1 | OpenAI said none of the account's limits had anything to reset, and spent nothing. | Spend one once a limit is used. |
+| `banked_reset_refused` | 1 | OpenAI refused the login or the request, asked Pitboard to wait, said the one Pitboard picked had been spent already, or could not be reached before anything was asked to be spent. None was spent. | Try again later. If the login was refused, [sign in to the account again](/guides/sign-in-again). |
+| `banked_reset_unconfirmed` | 1 | Pitboard asked for one to be spent and got no answer it could read, so one may have been spent. | Run `pitboard status --fresh` to see how many the account holds before you try again. |
+
+`pitboard spend-reset` refuses an account with no login to spend one with, neither parked nor in use, with `nothing_parked`, and a label that names no account with `account_unknown`, whether or not it was given `--yes`.
+
 ## Root, sudo and administrator
 
 | Code | Exit | Meaning | What to do |
