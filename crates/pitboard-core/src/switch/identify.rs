@@ -1565,6 +1565,7 @@ mod tests {
                 answered_at: Some(NOW),
                 lists_every_limit: true,
                 source: crate::usage::Source::Live,
+                banked_resets: None,
             },
         );
 

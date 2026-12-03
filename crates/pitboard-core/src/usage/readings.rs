@@ -161,6 +161,7 @@ mod tests {
             answered_at: Some(at),
             lists_every_limit: true,
             source: Source::Live,
+            banked_resets: None,
         }
     }
 
@@ -231,6 +232,7 @@ mod tests {
             answered_at: Some(at),
             lists_every_limit,
             source: Source::Live,
+            banked_resets: None,
         };
         for (at, kinds) in [
             (NOW - 60, &["five_hour", "seven_day"][..]),

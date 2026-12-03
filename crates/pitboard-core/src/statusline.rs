@@ -444,6 +444,7 @@ mod tests {
             answered_at: Some(observed_at),
             lists_every_limit: true,
             source: Source::Remembered,
+            banked_resets: None,
         }
     }
 
@@ -1335,6 +1336,7 @@ mod tests {
             answered_at: Some(NOW),
             lists_every_limit: every_limit,
             source: Source::Remembered,
+            banked_resets: None,
         };
         assert_eq!(shares_in(&seat(true), NOW).weekly, Share::Absent);
         assert_eq!(shares_in(&seat(false), NOW).weekly, Share::Unread);
@@ -1367,6 +1369,7 @@ mod tests {
             answered_at: Some(NOW - 60),
             lists_every_limit: true,
             source: Source::Remembered,
+            banked_resets: None,
         };
         crate::usage::readings::answered(
             &ctx,

@@ -69,6 +69,10 @@ struct AccountInspector: View {
         if let signIn = detail.signIn {
             LabeledContent(words.window.signIn, value: signIn)
         }
+        if let bankedResets = detail.bankedResets {
+            LabeledContent(words.window.bankedResets, value: bankedResets)
+                .accessibilityIdentifier("inspector.bankedResets")
+        }
         if let warm = detail.warm {
             LabeledContent {
                 Button(warm.settings.title) { choose(warm.settings.intent) }

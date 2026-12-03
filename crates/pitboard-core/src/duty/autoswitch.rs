@@ -1044,6 +1044,7 @@ mod tests {
                 answered_at: Some(NOW),
                 lists_every_limit: true,
                 source: Source::Remembered,
+                banked_resets: None,
             }),
             stale: None,
             plan: None,

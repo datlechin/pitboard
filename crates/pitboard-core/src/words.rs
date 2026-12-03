@@ -665,6 +665,14 @@ pub fn runs_out(limit: &str, in_seconds: i64) -> String {
     }
 }
 
+/// The banked resets an account holds, under its limits: "2 banked resets".
+pub fn banked_resets(count: u32) -> String {
+    match count {
+        1 => "1 banked reset".into(),
+        count => format!("{count} banked resets"),
+    }
+}
+
 /// How long a parked login stays usable, in the column form `pitboard status` puts after
 /// "ready" and doctor's parked login check after words of its own: "good for 20d 0h";
 /// "expires in 2d 4h" once a sign-in is due, as [`sign_in_due`] decides; and

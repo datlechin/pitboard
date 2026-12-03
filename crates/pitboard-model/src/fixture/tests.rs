@@ -1264,7 +1264,11 @@ fn the_menu_lists_every_account_under_its_tool() {
             &[(words::limit_short("weekly", None), figure.to_owned())],
         )
     };
-    assert_eq!(codex, [weekly("7%"), weekly("0%")], "a Pro plan's limits");
+    assert_eq!(
+        codex,
+        [words::with_banked_resets(&weekly("7%"), 2), weekly("0%")],
+        "a Pro plan's limits, and the banked resets main holds"
+    );
     model.shutdown();
 }
 

@@ -549,6 +549,7 @@ pub(crate) fn codex_machine(name: &str) -> Rig {
                 answered_at: Some(NOW),
                 lists_every_limit: false,
                 source: crate::usage::Source::Live,
+                banked_resets: None,
             },
         );
     }

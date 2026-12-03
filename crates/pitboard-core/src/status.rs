@@ -1381,6 +1381,7 @@ mod tests {
             answered_at: Some(NOW - 7_200),
             lists_every_limit: true,
             source,
+            banked_resets: None,
         }
     }
 
@@ -2292,6 +2293,7 @@ mod tests {
             answered_at: Some(NOW - 600),
             lists_every_limit: false,
             source: Source::Remembered,
+            banked_resets: None,
         };
         let answer = Snapshot {
             windows: vec![window("seven_day", 45.0)],
@@ -2299,6 +2301,7 @@ mod tests {
             answered_at: Some(NOW),
             lists_every_limit: false,
             source: Source::Live,
+            banked_resets: None,
         };
         let f = Facts {
             live: std::iter::once((ProviderId::Codex, live("work-acc", Ok(answer)))).collect(),

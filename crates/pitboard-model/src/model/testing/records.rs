@@ -81,6 +81,7 @@ pub(crate) fn account(
             windows,
             lists_every_limit: provider == ProviderId::Claude,
             source: pitboard_core::usage::Source::Remembered,
+            banked_resets: None,
         }),
         stale: None,
         stale_explanation: None,

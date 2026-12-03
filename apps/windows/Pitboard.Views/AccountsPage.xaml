@@ -243,6 +243,12 @@
                               Visibility="{x:Bind local:AccountsPage.SignInShown(Item), Mode=OneWay}"
                               AutomationProperties.Name="{x:Bind shown:Words.Window.SignIn}" />
                           <toolkit:SettingsCard
+                              Header="{x:Bind shown:Words.Window.BankedResets}"
+                              Description="{x:Bind local:AccountsPage.BankedResetsOf(Item), Mode=OneWay}"
+                              Visibility="{x:Bind local:AccountsPage.BankedResetsShown(Item), Mode=OneWay}"
+                              AutomationProperties.AutomationId="detail.bankedResets"
+                              AutomationProperties.Name="{x:Bind shown:Words.Window.BankedResets}" />
+                          <toolkit:SettingsCard
                               Header="{x:Bind shown:Words.Window.WarmUp}"
                               Description="{x:Bind local:AccountsPage.WarmOf(Item), Mode=OneWay}"
                               Visibility="{x:Bind local:AccountsPage.WarmShown(Item), Mode=OneWay}"

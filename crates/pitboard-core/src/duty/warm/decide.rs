@@ -367,6 +367,7 @@ mod tests {
             answered_at: Some(at),
             lists_every_limit: true,
             source: Source::Live,
+            banked_resets: None,
         }
     }
 

@@ -124,6 +124,11 @@ pub struct Snapshot {
     #[serde(default)]
     pub lists_every_limit: bool,
     pub source: Source,
+    /// How many banked resets the account holds, as its service last said. `None` where the
+    /// answer said nothing of them: every service but OpenAI's, and a reading taken before
+    /// Pitboard read them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub banked_resets: Option<u32>,
 }
 
 impl Snapshot {
@@ -280,6 +285,7 @@ pub(crate) fn answered(known: Option<&Snapshot>, answer: &Snapshot, now: i64) ->
         answered_at: answer.answered_at,
         lists_every_limit: answer.lists_every_limit,
         source: answer.source,
+        banked_resets: answer.banked_resets,
     }
 }
 
@@ -395,6 +401,7 @@ pub(crate) fn from_usage_object(u: &Value, observed_at: i64) -> Snapshot {
         answered_at: Some(observed_at),
         lists_every_limit,
         source: Source::Live,
+        banked_resets: None,
     }
 }
 
@@ -537,6 +544,7 @@ mod tests {
             answered_at: Some(at),
             lists_every_limit: true,
             source: Source::Live,
+            banked_resets: None,
         }
     }
 
@@ -549,6 +557,7 @@ mod tests {
             answered_at,
             lists_every_limit: true,
             source: Source::Remembered,
+            banked_resets: None,
         }
     }
 
@@ -710,6 +719,38 @@ mod tests {
             [("weekly_all", 45.0)],
             "where the answer lists every limit"
         );
+    }
+
+    /// The banked resets held are what the latest answer says, none included, since spending
+    /// one elsewhere lowers the count. A reading written before they were read has none.
+    #[test]
+    fn the_banked_resets_held_are_the_latest_answers() {
+        let week = || vec![measured("seven_day", 40.0, Some(NOW + 50 * HOUR))];
+        let known = Snapshot {
+            banked_resets: Some(2),
+            ..held(week(), NOW - 600, Some(NOW - 600))
+        };
+        let spent = Snapshot {
+            banked_resets: Some(1),
+            ..answer(week(), NOW)
+        };
+        assert_eq!(answered(Some(&known), &spent, NOW).banked_resets, Some(1));
+        let silent = answer(week(), NOW);
+        assert_eq!(answered(Some(&known), &silent, NOW).banked_resets, None);
+        let older = Snapshot {
+            banked_resets: Some(0),
+            ..answer(week(), NOW - 900)
+        };
+        assert_eq!(
+            answered(Some(&known), &older, NOW).banked_resets,
+            Some(2),
+            "an answer older than the one held changes nothing"
+        );
+
+        let written = serde_json::to_value(answer(week(), NOW)).expect("serialises");
+        assert!(written.get("banked_resets").is_none(), "{written}");
+        let read: Snapshot = serde_json::from_value(written).expect("reads back");
+        assert_eq!(read.banked_resets, None);
     }
 
     /// A session's numbers do not say whose they are. Within a window the service gave this

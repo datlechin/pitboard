@@ -366,6 +366,25 @@ final class AccountsWindowTests: FixtureTestCase {
         XCTAssertTrue(switchTo.waitForNonExistence(timeout: 5), "not to the account in use")
     }
 
+    // A Codex account's details say how many banked resets it holds, none included, and a
+    // Claude Code account's say nothing of them.
+    @MainActor
+    func testTheInspectorSaysHowManyBankedResetsACodexAccountHolds() {
+        let app = launch(.twoTools)
+        app.openWindow()
+        let inspector = app.control("inspector")
+        let held = inspector.descendants(matching: .any)["inspector.bankedResets"]
+        XCTAssertTrue(inspector.waitForExistence(timeout: 5))
+        XCTAssertFalse(held.exists, "work, of Claude Code")
+
+        app.accountRow("codex/main").click()
+        XCTAssertTrue(held.waitForExistence(timeout: 5))
+        XCTAssertTrue(held.wait(until: "value == '2' OR label ENDSWITH '2'", timeout: 5))
+
+        app.accountRow("codex/spare").click()
+        XCTAssertTrue(held.wait(until: "value == 'None' OR label ENDSWITH 'None'", timeout: 5))
+    }
+
     // The list keeps the keyboard beside the inspector, which Control-Command-I hides.
     @MainActor
     func testTheInspectorHidesAndTheListKeepsTheKeyboard() {

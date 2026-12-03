@@ -333,7 +333,15 @@ fn snapshot(body: &Value, now: i64) -> Snapshot {
         answered_at: Some(now),
         lists_every_limit: false,
         source: Source::Live,
+        banked_resets: banked_resets(body),
     }
+}
+
+// What `rate_limit_reset_credits.available_count` says (`codex_usage_endpoint`), and nothing
+// where it is missing or not a count.
+fn banked_resets(body: &Value) -> Option<u32> {
+    let count = body.pointer("/rate_limit_reset_credits/available_count")?;
+    count.as_u64().and_then(|count| u32::try_from(count).ok())
 }
 
 fn window(value: &Value, which: &str, scope: Option<&str>) -> Option<Window> {
@@ -508,8 +516,32 @@ mod tests {
                 "secondary_window": null
             },
             "credits": {"has_credits": false, "unlimited": false, "balance": "0"},
-            "rate_limit_reached_type": null
+            "rate_limit_reached_type": null,
+            "rate_limit_reset_credits": {"available_count": 0, "applicable_available_count": 0}
         })
+    }
+
+    /// The banked resets an account holds are said beside its limits, none included, and an
+    /// answer that leaves them out, as one from before they existed did, says nothing of them.
+    #[test]
+    fn the_banked_resets_an_account_holds_are_read_beside_its_limits() {
+        let mut body = measured();
+        assert_eq!(snapshot(&body, 0).banked_resets, Some(0));
+        body["rate_limit_reset_credits"]["available_count"] = serde_json::json!(2);
+        assert_eq!(snapshot(&body, 0).banked_resets, Some(2));
+        for nothing in [
+            Value::Null,
+            serde_json::json!({}),
+            serde_json::json!({"available_count": -1}),
+            serde_json::json!({"available_count": "2"}),
+        ] {
+            body["rate_limit_reset_credits"] = nothing.clone();
+            assert_eq!(snapshot(&body, 0).banked_resets, None, "{nothing}");
+        }
+        body.as_object_mut()
+            .unwrap()
+            .remove("rate_limit_reset_credits");
+        assert_eq!(snapshot(&body, 0).banked_resets, None);
     }
 
     #[test]

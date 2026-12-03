@@ -131,6 +131,26 @@ fn a_run_out_estimate_keeps_the_accounts_warning_and_disappears_when_removed() {
     assert!(!rows.iter().any(|row| row.title() == estimate));
 }
 
+#[gtk::test]
+fn the_banked_resets_an_account_holds_are_a_property_of_it() {
+    let viewed = Viewed::of("oneTool");
+    let section = viewed.shown.snapshot().sections[0].clone();
+    let mut item = section.accounts[0].clone();
+    let account = group(&viewed, &item.title);
+    let label = words::app().window.banked_resets;
+    let held = |account: &AccountGroup| {
+        (every::<adw::ActionRow>(account).iter())
+            .find(|row| row.title() == label)
+            .map(|row| row.subtitle().unwrap_or_default().to_string())
+    };
+    item.detail.banked_resets = Some("2".into());
+    account.show(&section, &item);
+    assert_eq!(held(&account).as_deref(), Some("2"));
+    item.detail.banked_resets = None;
+    account.show(&section, &item);
+    assert_eq!(held(&account), None);
+}
+
 // Over AT-SPI, as a screen reader's user finds them: the label and the button GTK names by
 // the model's words, with the roles it gives them.
 #[test]

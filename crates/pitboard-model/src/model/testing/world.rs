@@ -124,6 +124,7 @@ impl World {
                 answered_at: Some(now),
                 lists_every_limit: true,
                 source: pitboard_core::usage::Source::Live,
+                banked_resets: None,
             },
         );
     }
@@ -451,6 +452,7 @@ impl World {
                 answered_at: Some(now),
                 lists_every_limit: true,
                 source: pitboard_core::usage::Source::Live,
+                banked_resets: None,
             },
         );
         format!(
@@ -520,6 +522,7 @@ impl World {
                 answered_at: Some(self.now),
                 lists_every_limit: false,
                 source: pitboard_core::usage::Source::Live,
+                banked_resets: None,
             },
         );
         pitboard_core::testing::codex_login(
