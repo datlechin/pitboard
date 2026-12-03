@@ -205,7 +205,7 @@ test("an account's menu is its actions less the header's, then Copy Email Addres
   const group = linux("src/window/account_group.rs");
   says(group, "if action.intent.is_some() && action.intent == offered {");
   says(group, "let section = if kind == ActionKind::Remove { 2 } else { 0 };");
-  says(group, "sections[1].push((words.copy_email, COPY_EMAIL));");
+  says(group, "sections[1].push((words.copy_email, COPY_EMAIL, None));");
 });
 
 test("the switch notice offers Switch Back only after an automatic switch", () => {

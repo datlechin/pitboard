@@ -326,7 +326,7 @@ test("an opened row's cards say what AccountsPage.xaml binds from app_words() an
   const shown = shell("ShownAccount.cs");
   assert.ok(
     shown.includes(
-      "action is { Kind: ActionKind.SignInAgain or ActionKind.Rename or ActionKind.WarmUpNow, Enabled: true }",
+      "action is { Kind: ActionKind.SignInAgain or ActionKind.Rename or ActionKind.WarmUpNow or ActionKind.SpendBankedReset, Enabled: true }",
     ),
   );
   assert.ok(shown.includes("&& !Equals(action.Intent, item.Action?.Intent))"));

@@ -752,6 +752,7 @@ const moreVerbs: Record<string, string> = {
   "in-use": "Sign-in in use changed",
   stow: "Clean up a leftover sign-in file",
   park: "Sign out for a sign-in",
+  "spend-reset": "Spend a banked reset",
 };
 const moreOutcomes: Record<string, string> = {
   second_sign_in: "Second sign-in",

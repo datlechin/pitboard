@@ -422,9 +422,11 @@ test("pitboard forget asks first at a terminal, and reads y, Y or yes", async ()
   assert.ok(
     joined("crates/pitboard/src/main.rs").includes('matches!(answer.trim(), "y" | "Y" | "yes")'),
   );
+  const errors = joined("crates/pitboard-core/src/error.rs");
+  assert.ok(errors.includes('_ => "deletes anything",'));
   assert.ok(
-    joined("crates/pitboard-core/src/error.rs").includes(
-      '"`pitboard {command}` asks before it deletes anything, and can ask only in a terminal without `--json`. Nothing was changed. Run it in a terminal, or add `--yes`."',
+    errors.includes(
+      '"`pitboard {command}` asks before it {asks}, and can ask only in a terminal without `--json`. Nothing was changed. Run it in a terminal, or add `--yes`."',
     ),
   );
 });
