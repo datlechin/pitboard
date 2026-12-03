@@ -39,6 +39,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Pitboard shows no reset time for an Antigravity limit nobody has used yet, where it said the
   limit was resetting now.
 - Pitboard shows an Antigravity limit that is used up as full, where it left the limit out.
+- Pitboard reaches Anthropic and OpenAI over IPv4 on a network that blocks IPv6, where it gave
+  up with "Network is down".
 
 ## [1.0.0-beta.16] - 2026-11-29
 
