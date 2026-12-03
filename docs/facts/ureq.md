@@ -1,4 +1,6 @@
-# ureq's proxies
+# ureq
+
+## Proxies
 
 Read in ureq 3.4.2's `src/proxy.rs`, `src/config.rs`, `src/run.rs`, `src/middleware.rs` and
 `src/unversioned/transport/`, and the socks crate 0.3.4's `src/lib.rs`, `src/v4.rs` and
@@ -73,3 +75,20 @@ against ureq's own `Proxy::try_from_env` in a process given that row's variables
   looked up.
 - `Proxy::username` and `Proxy::password` are the address's own text, split at the last
   `:` before the `@`, and ureq sends them to an HTTP proxy as `Proxy-Authorization: Basic`.
+
+## Trying each address
+
+Read in ureq 3.5.2's `src/unversioned/transport/tcp.rs` on 3 December 2026.
+
+- `try_connect_with` connects to each address a host looks up, in the order the lookup gives
+  them, and returns the first that connects. It moves on to the next address only when a
+  connect fails with an error `is_addr_specific_error` names: `ConnectionRefused`,
+  `HostUnreachable`, `NetworkUnreachable`, `NetworkDown` or `AddrNotAvailable`, and on
+  Windows `WSAEACCES`, or when it times out with time left. Any other error ends the request.
+- 3.5.0 and 3.5.1 left `NetworkDown` out ([#1230](https://github.com/algesten/ureq/pull/1230)).
+  On a Mac whose network has IPv6 addresses but blocks IPv6 traffic, a VPN or filter tunnel
+  among the likely causes, a connect to Anthropic's IPv6 address fails at once with errno 50,
+  "Network is down", which Rust reads as `NetworkDown`. Pitboard then failed every request
+  without trying the IPv4 address, where curl and browsers move on to it
+  ([#395](https://github.com/datlechin/pitboard/issues/395)). The workspace asks for 3.5.2 at
+  least.

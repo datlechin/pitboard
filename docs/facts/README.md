@@ -37,7 +37,8 @@ These pages are for contributors: `docs/.mintignore` keeps them off the site.
 - [WebKit and SwiftUI](webkit.md): the account windows on macOS.
 - [Foundation's URLs](foundation-urls.md): how a link was read before `pitboard-sites`.
 - [The bindings](bindings.md): what UniFFI generates for C# and Swift.
-- [ureq's proxies](ureq.md): the proxy variables and SOCKS.
+- [ureq](ureq.md): the proxy variables, SOCKS, and which failed connect moves on to a host's
+  next address.
 - [Anthropic's and OpenAI's services](services.md): the clock of Anthropic's answers, and the
   sites the account windows open.
 - [One sign-in at a time](sign-in-lock.md): `flock` and std's process starts.
