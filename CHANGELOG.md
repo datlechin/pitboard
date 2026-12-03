@@ -15,6 +15,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `usage::Snapshot` in the public API of `pitboard-core` has a new field,
+  `banked_resets`; [its documentation](https://docs.rs/pitboard-core/0.23.0/pitboard_core/)
+  shows it.
 - On macOS, where the Antigravity IDE alone holds Antigravity's login, the app offers to quit
   it for a switch and opens it again after, as it does the Antigravity app.
 - Pitboard adds an Antigravity account while Antigravity is open.

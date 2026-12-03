@@ -213,7 +213,7 @@ Which expiries `parked` gives depends on the tool. A time is `null` where it is 
 
 `source` is `live` when Pitboard asked the service this time. It is `remembered` for the last reading Pitboard recorded, from the command line, the app or a Claude Code status line.
 
-`banked_resets` is how many banked resets a Codex account holds, as OpenAI last said, `0` included. It is `null` on an account of any other tool, whose service says nothing of them.
+`banked_resets` is how many banked resets a Codex account holds, as OpenAI last said, `0` included. It is `null` where the reading says nothing of them: on an account of any other tool, and on a Codex reading taken before Pitboard read them.
 
 Each object in `windows` is one limit:
 

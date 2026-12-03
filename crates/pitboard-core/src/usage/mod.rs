@@ -124,8 +124,9 @@ pub struct Snapshot {
     #[serde(default)]
     pub lists_every_limit: bool,
     pub source: Source,
-    /// The banked resets the account holds, each of which resets its limits when spent, as
-    /// its service last said. `None` where its service says nothing of them.
+    /// How many banked resets the account holds, as its service last said. `None` where the
+    /// answer said nothing of them: every service but OpenAI's, and a reading taken before
+    /// Pitboard read them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub banked_resets: Option<u32>,
 }

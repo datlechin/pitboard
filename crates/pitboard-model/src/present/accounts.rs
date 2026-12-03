@@ -1406,7 +1406,7 @@ mod tests {
     }
 
     /// The banked resets a Codex account holds end the line under it in the menu, where it
-    /// holds any, a reached limit included, since spending one lifts it. Its details give the
+    /// holds any, a reached limit included. Its details give the
     /// count whatever it is, so "None" answers whether there is one to spend. An account whose
     /// service says nothing of them, as Claude Code's, says nothing of them anywhere.
     #[test]
