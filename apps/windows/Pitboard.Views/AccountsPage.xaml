@@ -178,7 +178,8 @@
                               AutomationProperties.AutomationId="account.action"
                               Click="OnAction" />
                         </Grid>
-                        <!-- An ItemsControl goes in ItemsHeader: the expander gives each of its Items a SettingsCard's style. -->
+                        <!-- An ItemsControl goes in ItemsHeader: the expander gives each of its Items a SettingsCard's
+                             style, and throws on anything else. The cards there take that style themselves. -->
                         <toolkit:SettingsExpander.ItemsHeader>
                           <StackPanel>
                             <!-- Each limit with how long until it resets, which the row's line has no room for. -->
@@ -221,40 +222,42 @@
                                 </DataTemplate>
                               </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <!-- A card that cannot be clicked is a group, which Narrator names only by its own name. -->
+                            <toolkit:SettingsCard
+                                Header="{x:Bind shown:Words.Window.Email}"
+                                Style="{StaticResource DefaultSettingsExpanderItemStyle}"
+                                Description="{x:Bind local:AccountsPage.EmailOf(Item), Mode=OneWay}"
+                                Visibility="{x:Bind local:AccountsPage.EmailShown(Item), Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind shown:Words.Window.Email}">
+                              <Button
+                                  Content="{x:Bind shown:Words.Own.Copy}"
+                                  Tag="{x:Bind}"
+                                  AutomationProperties.AutomationId="detail.copyEmail"
+                                  AutomationProperties.Name="{x:Bind shown:Words.Menu.CopyEmail}"
+                                  Click="OnCopyEmail" />
+                            </toolkit:SettingsCard>
+                            <toolkit:SettingsCard
+                                Header="{x:Bind shown:Words.Window.SignIn}"
+                                Style="{StaticResource DefaultSettingsExpanderItemStyle}"
+                                Description="{x:Bind local:AccountsPage.SignInOf(Item), Mode=OneWay}"
+                                Visibility="{x:Bind local:AccountsPage.SignInShown(Item), Mode=OneWay}"
+                                AutomationProperties.Name="{x:Bind shown:Words.Window.SignIn}" />
+                            <!-- A card to each kind of banked reset the account holds, where its service says. -->
+                            <ItemsControl ItemsSource="{x:Bind local:AccountsPage.BankedResetsOf(Item), Mode=OneWay}" IsTabStop="False">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:HeldResets">
+                                  <toolkit:SettingsCard
+                                      Header="{x:Bind Name}"
+                                      Description="{x:Bind Value}"
+                                      Style="{StaticResource DefaultSettingsExpanderItemStyle}"
+                                      AutomationProperties.AutomationId="detail.bankedResets"
+                                      AutomationProperties.Name="{x:Bind Name}" />
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                           </StackPanel>
                         </toolkit:SettingsExpander.ItemsHeader>
                         <toolkit:SettingsExpander.Items>
-                          <!-- A card that cannot be clicked is a group, which Narrator names only by its own name. -->
-                          <toolkit:SettingsCard
-                              Header="{x:Bind shown:Words.Window.Email}"
-                              Description="{x:Bind local:AccountsPage.EmailOf(Item), Mode=OneWay}"
-                              Visibility="{x:Bind local:AccountsPage.EmailShown(Item), Mode=OneWay}"
-                              AutomationProperties.Name="{x:Bind shown:Words.Window.Email}">
-                            <Button
-                                Content="{x:Bind shown:Words.Own.Copy}"
-                                Tag="{x:Bind}"
-                                AutomationProperties.AutomationId="detail.copyEmail"
-                                AutomationProperties.Name="{x:Bind shown:Words.Menu.CopyEmail}"
-                                Click="OnCopyEmail" />
-                          </toolkit:SettingsCard>
-                          <toolkit:SettingsCard
-                              Header="{x:Bind shown:Words.Window.SignIn}"
-                              Description="{x:Bind local:AccountsPage.SignInOf(Item), Mode=OneWay}"
-                              Visibility="{x:Bind local:AccountsPage.SignInShown(Item), Mode=OneWay}"
-                              AutomationProperties.Name="{x:Bind shown:Words.Window.SignIn}" />
-                          <!-- A card to each kind of banked reset the account holds, where its service says. -->
-                          <ItemsControl ItemsSource="{x:Bind local:AccountsPage.BankedResetsOf(Item), Mode=OneWay}" IsTabStop="False">
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="core:HeldResets">
-                                <toolkit:SettingsCard
-                                    Header="{x:Bind Name}"
-                                    Description="{x:Bind Value}"
-                                    Style="{StaticResource DefaultSettingsExpanderItemStyle}"
-                                    AutomationProperties.AutomationId="detail.bankedResets"
-                                    AutomationProperties.Name="{x:Bind Name}" />
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
                           <toolkit:SettingsCard
                               Header="{x:Bind shown:Words.Window.WarmUp}"
                               Description="{x:Bind local:AccountsPage.WarmOf(Item), Mode=OneWay}"

@@ -213,8 +213,11 @@
                   AutomationProperties.Name="{x:Bind ViewModel.OrderTitle, Mode=OneWay}"
                   SelectionChanged="OnOrderChosen" />
             </toolkit:SettingsCard>
-            <!-- In Your Order's accounts, each with icon buttons that move it a place: the tooltip and
-                 Narrator's name say which account and which way. -->
+          </toolkit:SettingsExpander.Items>
+          <toolkit:SettingsExpander.ItemsFooter>
+            <!-- In Your Order's accounts, after the order, each with icon buttons that move it a place:
+                 the tooltip and Narrator's name say which account and which way. A list goes in
+                 ItemsFooter, since the expander gives each of its Items a SettingsCard's style. -->
             <ItemsRepeater ItemsSource="{x:Bind ViewModel.OrderedAccounts}" AutomationProperties.AutomationId="settings.order">
               <ItemsRepeater.ItemTemplate>
                 <DataTemplate x:DataType="shown:OrderedAccountRow">
@@ -247,7 +250,7 @@
                 </DataTemplate>
               </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
-          </toolkit:SettingsExpander.Items>
+          </toolkit:SettingsExpander.ItemsFooter>
         </toolkit:SettingsExpander>
         <!-- What a warm-up does under its name and its hours beside it, as the approved mockup draws it. -->
         <toolkit:SettingsExpander
