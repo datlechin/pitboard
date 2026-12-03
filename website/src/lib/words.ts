@@ -753,6 +753,7 @@ const moreVerbs: Record<string, string> = {
   stow: "Clean up a leftover sign-in file",
   park: "Sign out for a sign-in",
   "spend-reset": "Spend a banked reset",
+  order: "Reorder",
 };
 const moreOutcomes: Record<string, string> = {
   second_sign_in: "Second sign-in",
@@ -881,28 +882,37 @@ export function atLimitNote(
   const weekly = p.weeklyOff ? null : (p.weeklyShare ?? p.share);
   const trigger = limitTrigger(p.share, weekly);
   const when = weekly === p.share ? `at ${p.share}%` : `once ${trigger}`;
-  const first = p.order === "resets-soonest";
+  const after = (note: string, soonest: string, yours: string) =>
+    p.order === "resets-soonest"
+      ? `${note} ${soonest}`
+      : p.order === "your-order"
+        ? `${note} ${yours}`
+        : note;
   switch (p.atLimit) {
     case "nothing":
       return null;
-    case "notify": {
-      const note = `Pitboard notifies you once ${trigger}, while the app is open.`;
-      return first
-        ? `${note} It also tells you when another account’s week resets sooner and that account has room.`
-        : note;
-    }
-    case "switch": {
-      const note = `Pitboard switches Claude Code ${when}, and its running sessions follow within about ${ADOPTION_CEILING_SECONDS} seconds.`;
-      return first
-        ? `${note} Before then, it switches to an account whose week resets sooner, if that account has room and as much of its 5-hour limit left.`
-        : note;
-    }
+    case "notify":
+      return after(
+        `Pitboard notifies you once ${trigger}, while the app is open.`,
+        "It also tells you when another account’s week resets sooner and that account has room.",
+        "It offers the first account in your order that has room.",
+      );
+    case "switch":
+      return after(
+        `Pitboard switches Claude Code ${when}, and its running sessions follow within about ${ADOPTION_CEILING_SECONDS} seconds.`,
+        "Before then, it switches to an account whose week resets sooner, if that account has room and as much of its 5-hour limit left.",
+        "It switches to the first account in your order that has room.",
+      );
   }
 }
 
 // words.rs `first_by`: the clause after the share under Resets Soonest.
 export const firstBy = (order: Order) =>
-  order === "resets-soonest" ? ", or before then to the account whose week resets soonest" : "";
+  order === "resets-soonest"
+    ? ", or before then to the account whose week resets soonest"
+    : order === "your-order"
+      ? ", to the first in your order with room"
+      : "";
 
 // words.rs `after_a_switch`, for what a switch means to what already runs.
 export function afterSwitch(tool: Tool, sessions: string): string {

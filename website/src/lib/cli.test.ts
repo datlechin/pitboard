@@ -447,6 +447,36 @@ test("pitboard rename renames in the one state, and logs both names as service.r
   ]);
 });
 
+test("pitboard order lists each tool's accounts in order, and puts the ones named first", async () => {
+  reset();
+  assert.deepEqual(await said("macos", "order"), [
+    "Claude Code",
+    "  1. personal",
+    "  2. work",
+    "Codex",
+    "  1. codex/main",
+    "  2. codex/spare",
+    "Claude Desktop",
+    "  1. desktop/home",
+    "  2. desktop/office",
+  ]);
+  assert.deepEqual((await said("macos", "order work codex/spare")).slice(0, 6), [
+    "Claude Code",
+    "  1. work",
+    "  2. personal",
+    "Codex",
+    "  1. codex/spare",
+    "  2. codex/main",
+  ]);
+  assert.equal(model.get().log.at(-1)?.subject, "work codex/spare");
+  assert.deepEqual(await said("macos", "order work work"), ["error: `work` is named twice."]);
+  assert.ok(joined("crates/pitboard-core/src/state.rs").includes("is named twice."));
+  // main.rs `in_order`: each tool's name over its accounts where there are several
+  assert.ok(
+    joined("crates/pitboard/src/main.rs").includes('human.push_str("No account is enrolled.\\n");'),
+  );
+});
+
 test("pitboard log lists the newest entries oldest first, each verb padded to the longest", async () => {
   reset();
   await said("macos", "use work");

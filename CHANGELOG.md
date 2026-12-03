@@ -19,11 +19,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   like in the account's menu, and with `pitboard spend-reset <label>`, whose `--kind` names the
   kind. It asks first, saying how much is still left of the limit the reset refills, spends
   the one of that kind that lapses first, and says when it cannot tell whether one was spent.
+- Pitboard offers and switches to the first account in your own order that has room, under
+  **In Your Order** in **Use first** and with `pitboard watch --order your-order`.
+- `pitboard order` lists each tool's accounts in their order, and puts the ones you name first.
+  Under **In Your Order**, Settings lists them with buttons that move each one up or down, and
+  the app's lists and `pitboard status` follow the same order.
 
 ### Changed
 
-- **Breaking:** `usage::Snapshot` in the public API of `pitboard-core` has a new field,
-  `banked_resets`, which lists the new module `banked`'s `Held`;
+- **Breaking:** In the public API of `pitboard-core`, `usage::Snapshot` has a new field,
+  `banked_resets`, which lists the new module `banked`'s `Held`, `status::Report` has a new
+  field, `order`, and `usage::Order` has a new variant, `InYourOrder`;
   [its documentation](https://docs.rs/pitboard-core/0.23.0/pitboard_core/) shows them.
 - On macOS, where the Antigravity IDE alone holds Antigravity's login, the app offers to quit
   it for a switch and opens it again after, as it does the Antigravity app.

@@ -28,6 +28,7 @@ mod forms;
 pub(crate) mod harness;
 pub(crate) mod identify;
 mod journal;
+mod order;
 #[cfg(test)]
 mod pinned;
 mod refresh;
@@ -67,6 +68,7 @@ pub use folder::{Ended, GivenUp, MoveSettled};
 pub(crate) use forget::forget;
 pub use journal::{Abandoned, Recovered};
 pub(crate) use journal::{Asking, interrupted_tool, pending as interrupted};
+pub(crate) use order::put_first;
 pub(crate) use rename::rename;
 pub(crate) use renew::{Due, renew_due, renew_parked};
 pub use renew::{Renewal, Unwritable};

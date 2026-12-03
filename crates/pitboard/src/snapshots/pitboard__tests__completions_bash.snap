@@ -44,6 +44,9 @@ _pitboard() {
             pitboard,log)
                 cmd="pitboard__subcmd__log"
                 ;;
+            pitboard,order)
+                cmd="pitboard__subcmd__order"
+                ;;
             pitboard,rename)
                 cmd="pitboard__subcmd__rename"
                 ;;
@@ -106,6 +109,9 @@ _pitboard() {
                 ;;
             pitboard__subcmd__help,log)
                 cmd="pitboard__subcmd__help__subcmd__log"
+                ;;
+            pitboard__subcmd__help,order)
+                cmd="pitboard__subcmd__help__subcmd__order"
                 ;;
             pitboard__subcmd__help,rename)
                 cmd="pitboard__subcmd__help__subcmd__rename"
@@ -285,7 +291,7 @@ _pitboard() {
 
     case "${cmd}" in
         pitboard)
-            opts="-h -V --json --help --version status use enroll rename forget watch spend-reset warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
+            opts="-h -V --json --help --version status use enroll rename order forget watch spend-reset warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -383,7 +389,7 @@ _pitboard() {
             return 0
             ;;
         pitboard__subcmd__help)
-            opts="status use enroll rename forget watch spend-reset warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
+            opts="status use enroll rename order forget watch spend-reset warm statusline renew schedule vault log doctor uninstall stow repair abandon adopt completions help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -495,6 +501,20 @@ _pitboard() {
             return 0
             ;;
         pitboard__subcmd__help__subcmd__log)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        pitboard__subcmd__help__subcmd__order)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -873,6 +893,20 @@ _pitboard() {
                     COMPREPLY=($(compgen -f "${cur}"))
                     return 0
                     ;;
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        pitboard__subcmd__order)
+            opts="-h --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
                 *)
                     COMPREPLY=()
                     ;;
@@ -1404,7 +1438,7 @@ _pitboard() {
                     return 0
                     ;;
                 --order)
-                    COMPREPLY=($(compgen -W "most-left resets-soonest" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "most-left resets-soonest your-order" -- "${cur}"))
                     return 0
                     ;;
                 *)
@@ -1500,7 +1534,7 @@ _pitboard() {
                     return 0
                     ;;
                 --order)
-                    COMPREPLY=($(compgen -W "most-left resets-soonest" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "most-left resets-soonest your-order" -- "${cur}"))
                     return 0
                     ;;
                 *)

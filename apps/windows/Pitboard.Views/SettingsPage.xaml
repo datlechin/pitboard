@@ -213,6 +213,40 @@
                   AutomationProperties.Name="{x:Bind ViewModel.OrderTitle, Mode=OneWay}"
                   SelectionChanged="OnOrderChosen" />
             </toolkit:SettingsCard>
+            <!-- In Your Order's accounts, each with icon buttons that move it a place: the tooltip and
+                 Narrator's name say which account and which way. -->
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.OrderedAccounts}" AutomationProperties.AutomationId="settings.order">
+              <ItemsRepeater.ItemTemplate>
+                <DataTemplate x:DataType="shown:OrderedAccountRow">
+                  <toolkit:SettingsCard
+                      Header="{x:Bind Title, Mode=OneWay}"
+                      Description="{x:Bind Tool, Mode=OneWay}"
+                      Style="{StaticResource DefaultSettingsExpanderItemStyle}"
+                      AutomationProperties.AutomationId="{x:Bind AutomationId}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                      <Button
+                          Tag="{x:Bind Qualified}"
+                          IsEnabled="{x:Bind CanMoveUp, Mode=OneWay}"
+                          ToolTipService.ToolTip="{x:Bind UpLabel, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind UpLabel, Mode=OneWay}"
+                          AutomationProperties.AutomationId="{x:Bind UpAutomationId}"
+                          Click="OnMoveUp">
+                        <FontIcon Glyph="&#xE70E;" FontSize="12" />
+                      </Button>
+                      <Button
+                          Tag="{x:Bind Qualified}"
+                          IsEnabled="{x:Bind CanMoveDown, Mode=OneWay}"
+                          ToolTipService.ToolTip="{x:Bind DownLabel, Mode=OneWay}"
+                          AutomationProperties.Name="{x:Bind DownLabel, Mode=OneWay}"
+                          AutomationProperties.AutomationId="{x:Bind DownAutomationId}"
+                          Click="OnMoveDown">
+                        <FontIcon Glyph="&#xE70D;" FontSize="12" />
+                      </Button>
+                    </StackPanel>
+                  </toolkit:SettingsCard>
+                </DataTemplate>
+              </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
           </toolkit:SettingsExpander.Items>
         </toolkit:SettingsExpander>
         <!-- What a warm-up does under its name and its hours beside it, as the approved mockup draws it. -->

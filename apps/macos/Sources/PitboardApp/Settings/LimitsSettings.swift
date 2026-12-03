@@ -124,6 +124,18 @@ struct LimitsSettings: View {
             }
             .disabled(!atLimit.enabled)
 
+            // The HIG's lists and tables: "People appreciate being able to reorder a list."
+            ForEach(Array(atLimit.listed.enumerated()), id: \.offset) { _, group in
+                Section {
+                    ForEach(group.accounts, id: \.qualified) { account in
+                        OrderedRow(account: account, model: model)
+                    }
+                } header: {
+                    if let heading = group.heading { Text(heading) }
+                }
+                .disabled(!atLimit.enabled)
+            }
+
             Section {
                 DatePicker(
                     words.settings.from,
@@ -170,6 +182,36 @@ struct LimitsSettings: View {
             .disabled(!warm.enabled)
         }
         .formStyle(.grouped)
+    }
+}
+
+// An account in the order In Your Order tries them, with the buttons that move it a place. Each
+// button is a symbol, so its words are its tooltip and its name for VoiceOver.
+private struct OrderedRow: View {
+    let account: OrderedAccount
+    let model: AppModel
+
+    var body: some View {
+        LabeledContent(account.title) {
+            HStack {
+                move(account.up, symbol: "arrow.up", label: account.upLabel, way: "up")
+                move(account.down, symbol: "arrow.down", label: account.downLabel, way: "down")
+            }
+            .buttonStyle(.borderless)
+        }
+        .accessibilityIdentifier("settings.order.\(account.qualified)")
+    }
+
+    private func move(_ intent: Intent?, symbol: String, label: String, way: String)
+        -> some View
+    {
+        Button(label, systemImage: symbol) {
+            if let intent { model.send(intent) }
+        }
+        .labelStyle(.iconOnly)
+        .help(label)
+        .disabled(intent == nil)
+        .accessibilityIdentifier("settings.order.\(account.qualified).\(way)")
     }
 }
 

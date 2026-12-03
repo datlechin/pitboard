@@ -110,9 +110,13 @@ const isFlag = (a: Arg) => a.num_args === "0";
 const isPositional = (a: Arg) => a.index !== null;
 const takesValue = (a: Arg) => !isFlag(a) && a.action !== "Help" && a.action !== "Version";
 
+// A positional taking any number of values, as `pitboard order`'s accounts do, ends in "...".
+const repeats = (a: Arg) => isPositional(a) && a.action === "Append";
+
 function argValue(a: Arg, required: boolean): string {
   const name = a.value_names[0] ?? a.id.toUpperCase();
-  return isPositional(a) && !required ? `[${name}]` : `<${name}>`;
+  const value = isPositional(a) && !required ? `[${name}]` : `<${name}>`;
+  return repeats(a) ? `${value}...` : value;
 }
 
 // Arg's Display: "--at <PERCENT>", "--json", "<SHELL>".
@@ -371,6 +375,11 @@ function parseLevel(g: Grammar, level: Level, words: string[], levels: Level[]):
         }
       }
       const p = positionals(c).find((x) => x.index === pos);
+      if (p && repeats(p)) {
+        check(p, word);
+        level.given.set(p.id, [...(level.given.get(p.id) ?? []), word]);
+        continue;
+      }
       if (p) {
         set(p, word);
         pos++;

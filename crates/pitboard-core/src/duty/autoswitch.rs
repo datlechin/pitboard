@@ -2519,6 +2519,33 @@ mod tests {
         );
     }
 
+    // In your order, the first listed with room, however much more another has left, and never
+    // a move before the share.
+    #[test]
+    fn in_your_order_the_first_listed_with_room_is_switched_to() {
+        const YOURS: Policy = Policy {
+            order: Order::InYourOrder,
+            ..SOONEST
+        };
+        let rows = [
+            row("work", true, vec![window("session", 96.0), week(20.0, 5)]),
+            weekly("full", false, 97.0, 1),
+            weekly("busy", false, 80.0, 6),
+            weekly("roomy", false, 0.0, 1),
+        ];
+        let (state, ledger) = by_pitboard(&rows, &Ledger::default());
+        let decision = decided_by(&state, &rows, &ledger, YOURS, NOW);
+        assert!(
+            matches!(&decision, Decision::Switch(plan) if plan.to.label == "busy"),
+            "{decision:?}"
+        );
+
+        let below = [weekly("work", true, 30.0, 5), weekly("soon", false, 0.0, 1)];
+        let (state, ledger) = by_pitboard(&below, &Ledger::default());
+        let decision = decided_by(&state, &below, &ledger, YOURS, NOW);
+        assert!(matches!(decision, Decision::Below { .. }), "{decision:?}");
+    }
+
     #[test]
     fn a_limit_at_the_share_held_back_is_no_move_before_it() {
         let rows = [

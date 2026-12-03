@@ -773,6 +773,26 @@ impl Pitboard {
         )
     }
 
+    /// Every account, in the order every listing shows them and Pitboard tries them in.
+    pub fn order(&self) -> Result<Vec<Key>> {
+        let state = state::load(&self.ctx)?;
+        Ok(state.accounts.iter().map(Account::key).collect())
+    }
+
+    /// Puts the accounts `typed` names first, in that order, and the others after them as they
+    /// were; every account, in its new order.
+    pub fn put_in_order(&self, typed: &[String]) -> Changing<Vec<Key>> {
+        let permit = self.permitted()?;
+        let first = typed
+            .iter()
+            .map(|typed| self.named(permit, "order", typed))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let subject = first.iter().map(Key::typed).collect::<Vec<_>>().join(" ");
+        self.changing(permit, "order", &subject, None, |settled| {
+            switch::put_first(settled, &first).map(|order| (order, Vec::new()))
+        })
+    }
+
     /// Each Claude Code account, whether it is warmed up, and when, from files alone.
     pub fn warm_overview(&self) -> Result<crate::duty::warm::Overview> {
         let state = state::load(&self.ctx)?;
@@ -1046,6 +1066,8 @@ impl Audited for Outcome {
 }
 
 impl Audited for switch::Reclaimed {}
+
+impl Audited for Vec<Key> {}
 
 impl Audited for switch::banked::Spent {}
 impl Audited for Enrolled {}

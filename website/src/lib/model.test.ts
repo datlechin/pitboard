@@ -1150,11 +1150,7 @@ test("Use first is kept at once and says under Resets Soonest what Pitboard does
     "Before then, it switches to an account whose week resets sooner, if that account has room and as much of its 5-hour limit left.";
   for (const said of [notify, switching]) assert.ok(words.includes(said), said);
   assert.ok(words.includes('Some(first) => format!("{note} {first}"),'));
-  assert.ok(
-    words.includes(
-      "(SwitchOrder::MostLeft, _) | (SwitchOrder::ResetsSoonest, AtLimit::Nothing) => None,",
-    ),
-  );
+  assert.ok(words.includes("(SwitchOrder::MostLeft, _) | (_, AtLimit::Nothing) => None,"));
   const note = (atLimit: AtLimit) => atLimitNote({ ...model.get().preferences, atLimit });
   assert.ok(!note("notify")!.includes(notify));
   setOrder("resets-soonest");

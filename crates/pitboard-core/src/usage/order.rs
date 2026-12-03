@@ -1,6 +1,8 @@
 //! Which account Pitboard picks by itself: for the automatic switch, and for the app's offer.
 //!
-//! Resets soonest spends first what is lost first. Each account's week resets at a fixed time of
+//! Each order takes the accounts as they are listed, which is the order the person put them in,
+//! and ranks those with room. In your order keeps that order and nothing else. Resets soonest
+//! spends first what is lost first. Each account's week resets at a fixed time of
 //! its own (`weekly_period_is_a_fixed_cycle`), and what it leaves unused is gone then. An account
 //! without a weekly limit for all models, such as a Team seat, loses it at each five-hour reset,
 //! so it comes first in either order.
@@ -54,6 +56,8 @@ pub enum Order {
     #[default]
     MostLeft,
     ResetsSoonest,
+    /// The first account listed that has room.
+    InYourOrder,
 }
 
 impl Order {
@@ -61,6 +65,7 @@ impl Order {
         match self {
             Order::MostLeft => "most-left",
             Order::ResetsSoonest => "resets-soonest",
+            Order::InYourOrder => "your-order",
         }
     }
 
@@ -68,6 +73,7 @@ impl Order {
         match code {
             "most-left" => Some(Order::MostLeft),
             "resets-soonest" => Some(Order::ResetsSoonest),
+            "your-order" => Some(Order::InYourOrder),
             _ => None,
         }
     }
@@ -185,19 +191,22 @@ pub fn resets_first(
     below(theirs, &mine.windows, None, shares.into(), now)
 }
 
-/// The candidate to switch to in `order`, the first of those alike. An account without the limit
-/// at the share counts as having used none of it.
+/// The candidate to switch to in `order`, of `candidates` as the accounts are listed: the first
+/// of those alike. An account without the limit at the share counts as having used none of it.
 pub fn preferred<T>(
     order: Order,
     candidates: impl IntoIterator<Item = (T, Room)>,
 ) -> Option<(T, Room)> {
-    candidates.into_iter().min_by(|(_, a), (_, b)| {
-        match order {
-            Order::MostLeft => a.week.free_first(b.week),
-            Order::ResetsSoonest => a.week.sooner(b.week),
-        }
-        .then_with(|| a.used.unwrap_or(0.0).total_cmp(&b.used.unwrap_or(0.0)))
-        .then_with(|| a.fullest.total_cmp(&b.fullest))
+    let mut candidates = candidates.into_iter();
+    let week = match order {
+        Order::InYourOrder => return candidates.next(),
+        Order::MostLeft => Week::free_first,
+        Order::ResetsSoonest => Week::sooner,
+    };
+    candidates.min_by(|(_, a), (_, b)| {
+        week(a.week, b.week)
+            .then_with(|| a.used.unwrap_or(0.0).total_cmp(&b.used.unwrap_or(0.0)))
+            .then_with(|| a.fullest.total_cmp(&b.fullest))
     })
 }
 
@@ -312,9 +321,10 @@ mod tests {
 
     #[test]
     fn an_order_reads_back_from_its_code() {
-        for order in [Order::MostLeft, Order::ResetsSoonest] {
+        for order in [Order::MostLeft, Order::ResetsSoonest, Order::InYourOrder] {
             assert_eq!(Order::from_code(order.code()), Some(order));
         }
+        assert_eq!(Order::InYourOrder.code(), "your-order");
         assert_eq!(Order::from_code("soonest"), None);
         assert_eq!(Order::default(), Order::MostLeft);
     }
@@ -368,6 +378,26 @@ mod tests {
         assert_eq!(
             preferred(Order::ResetsSoonest, candidates()).map(|(name, _)| name),
             Some("soon")
+        );
+    }
+
+    // The accounts come in the order the person put them in, and one without room is passed by.
+    #[test]
+    fn in_your_order_the_first_with_room_is_chosen_whatever_it_has_left() {
+        let limit = window("session", 96.0, HOUR);
+        let mine = [limit.clone()];
+        let accounts = [
+            ("full", max(97.0, 1)),
+            ("busy", max(80.0, 6)),
+            ("seat", seat(0.0)),
+            ("roomy", max(0.0, 1)),
+        ];
+        let candidates = accounts
+            .iter()
+            .filter_map(|(name, theirs)| Some((*name, room(theirs, &mine, &limit, 95u8, NOW)?)));
+        assert_eq!(
+            preferred(Order::InYourOrder, candidates).map(|(name, _)| name),
+            Some("busy")
         );
     }
 

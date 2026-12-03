@@ -85,6 +85,10 @@ pub(crate) fn read(status: Status, found: Vec<ProviderId>) -> State {
 pub(crate) fn status(accounts: Vec<Account>, warnings: Vec<Warning>) -> Status {
     Status {
         now: 0,
+        order: accounts
+            .iter()
+            .filter_map(|account| account.key.clone())
+            .collect(),
         accounts,
         warnings,
         awaiting: Vec::new(),

@@ -6,9 +6,10 @@ use crate::Front;
 use crate::launch::Because;
 use crate::model::machine::ScheduleFailure;
 use crate::model::state::AutoStanding;
-use crate::model::{AtLimit, SwitchOrder};
+use crate::model::{AtLimit, Intent, SwitchOrder};
 use crate::{AccountKey, AutoSwitched, FoundCommandLine, Schedule, WatchService};
 use pitboard_core::duty::autoswitch::Threshold;
+use pitboard_core::provider::ProviderId;
 use pitboard_core::state::Key;
 
 /// What the app shows of this machine rather than its accounts. Not called `Machine`, the
@@ -108,6 +109,8 @@ pub struct AtLimitShown {
     pub orders: Vec<OrderChoice>,
     // "Use first", beside the order's choice
     pub order_label: String,
+    // under In Your Order, each tool's accounts with more than one to put in order
+    pub listed: Vec<OrderGroup>,
     // not before the preferences are read, nor ever where they could not be
     pub enabled: bool,
     // and while something happens at the share: of the share's control and the order's
@@ -152,6 +155,28 @@ pub struct AtLimitChoice {
 pub struct OrderChoice {
     pub order: SwitchOrder,
     pub title: String,
+}
+
+/// One tool's accounts in the order In Your Order tries them.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct OrderGroup {
+    // the tool's name, where more than one tool's accounts are listed
+    pub heading: Option<String>,
+    pub accounts: Vec<OrderedAccount>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct OrderedAccount {
+    pub account: AccountKey,
+    // `codex/work`, which no other row has
+    pub qualified: String,
+    pub title: String,
+    // the order with it a place up or down, where it is not already first or last
+    pub up: Option<Intent>,
+    pub down: Option<Intent>,
+    // "Move work up", the button's tooltip and its name for VoiceOver, Narrator and Orca
+    pub up_label: String,
+    pub down_label: String,
 }
 
 // A sentence and the page that says whether Anthropic's and OpenAI's terms allow it.
@@ -414,14 +439,19 @@ fn at_limit(seen: &Seen) -> AtLimitShown {
         lowest: Threshold::LOWEST,
         highest: Threshold::HIGHEST,
         order,
-        orders: [SwitchOrder::MostLeft, SwitchOrder::ResetsSoonest]
-            .into_iter()
-            .map(|order| OrderChoice {
-                order,
-                title: words::order_choice(seen.front, order),
-            })
-            .collect(),
+        orders: [
+            SwitchOrder::MostLeft,
+            SwitchOrder::ResetsSoonest,
+            SwitchOrder::InYourOrder,
+        ]
+        .into_iter()
+        .map(|order| OrderChoice {
+            order,
+            title: words::order_choice(seen.front, order),
+        })
+        .collect(),
         order_label: words::USE_FIRST.into(),
+        listed: listed(seen, order),
         enabled: state.preferences_have_been_read(),
         share_enabled: state.preferences_have_been_read() && choice != AtLimit::Nothing,
         heading: words::AT_LIMIT.into(),
@@ -449,6 +479,55 @@ fn at_limit(seen: &Seen) -> AtLimitShown {
                 && !state.preferences.auto_switch_weekly_off,
         },
     }
+}
+
+/// Under In Your Order, each tool's accounts in their order, where it has more than one: the
+/// order the index keeps, the account in use in its place.
+fn listed(seen: &Seen, order: SwitchOrder) -> Vec<OrderGroup> {
+    let Some(status) = seen.state.status.as_ref() else {
+        return Vec::new();
+    };
+    if order != SwitchOrder::InYourOrder {
+        return Vec::new();
+    }
+    let tools: Vec<(ProviderId, Vec<&Key>)> = ProviderId::ALL
+        .iter()
+        .map(|&tool| {
+            let keys = status.order.iter().filter(|key| key.provider == tool);
+            (tool, keys.collect::<Vec<_>>())
+        })
+        .filter(|(_, keys)| keys.len() > 1)
+        .collect();
+    let headed = tools.len() > 1;
+    tools
+        .into_iter()
+        .map(|(tool, keys)| {
+            let moved = |from: usize, to: usize| {
+                let mut keys = keys.clone();
+                keys.swap(from, to);
+                Intent::SetAccountOrder {
+                    accounts: keys.into_iter().cloned().map(AccountKey::from).collect(),
+                }
+            };
+            let accounts = keys
+                .iter()
+                .enumerate()
+                .map(|(at, key)| OrderedAccount {
+                    account: AccountKey::from((*key).clone()),
+                    qualified: key.qualified(),
+                    title: key.label.clone(),
+                    up: (at > 0).then(|| moved(at, at - 1)),
+                    down: (at + 1 < keys.len()).then(|| moved(at, at + 1)),
+                    up_label: words::move_up(&key.label),
+                    down_label: words::move_down(&key.label),
+                })
+                .collect();
+            OrderGroup {
+                heading: headed.then(|| tool.name().into()),
+                accounts,
+            }
+        })
+        .collect()
 }
 
 /// What switching Claude Code by itself came to last, as the line under the setting says it:

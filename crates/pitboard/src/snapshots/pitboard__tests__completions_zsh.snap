@@ -72,6 +72,14 @@ _arguments "${_arguments_options[@]}" : \
 ':to -- The label it should have:_default' \
 && ret=0
 ;;
+(order)
+_arguments "${_arguments_options[@]}" : \
+'--json[Print JSON instead of text]' \
+'-h[Print help]' \
+'--help[Print help]' \
+'*::accounts -- The accounts to put first; the others keep their order after them:_default' \
+&& ret=0
+;;
 (forget)
 _arguments "${_arguments_options[@]}" : \
 '-y[Do not ask first; needed without a terminal or with \`--json\`]' \
@@ -86,7 +94,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--at=[Switch once a five-hour limit reaches this share, from 50 to 99; weekly limits use it too unless --weekly-at is set]:PERCENT:_default' \
 '--weekly-at=[The share for weekly limits, from 50 to 99, or off; defaults to --at]:PERCENT|off:_default' \
-'--order=[Which account to switch to first\: \`most-left\`, the one with the most room, or \`resets-soonest\`, the one whose week resets soonest, even before the share]:ORDER:(most-left resets-soonest)' \
+'--order=[Which account to switch to first\: \`most-left\`, the one with the most room, \`resets-soonest\`, the one whose week resets soonest, even before the share, or \`your-order\`, the first in the order \`pitboard order\` sets that has room]:ORDER:(most-left resets-soonest your-order)' \
 '(--at --weekly-at --order)--no-switch[Never switch, and only warm up the accounts \`pitboard warm on\` turned on]' \
 '(--no-switch)--once[Decide once whether to switch, from the usage Pitboard last measured, asking no service for usage, and stop. Warms nothing up]' \
 '--json[Print JSON instead of text]' \
@@ -106,7 +114,7 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 '--at=[Switch once a five-hour limit reaches this share, from 50 to 99; weekly limits use it too unless --weekly-at is set]:PERCENT:_default' \
 '--weekly-at=[The share for weekly limits, from 50 to 99, or off; defaults to --at]:PERCENT|off:_default' \
-'--order=[Which account to switch to first\: \`most-left\`, the one with the most room, or \`resets-soonest\`, the one whose week resets soonest, even before the share]:ORDER:(most-left resets-soonest)' \
+'--order=[Which account to switch to first\: \`most-left\`, the one with the most room, \`resets-soonest\`, the one whose week resets soonest, even before the share, or \`your-order\`, the first in the order \`pitboard order\` sets that has room]:ORDER:(most-left resets-soonest your-order)' \
 '(--at --weekly-at --order)--no-switch[Never switch, and only warm up the accounts \`pitboard warm on\` turned on]' \
 '--json[Print JSON instead of text]' \
 '-h[Print help]' \
@@ -501,6 +509,10 @@ _arguments "${_arguments_options[@]}" : \
 _arguments "${_arguments_options[@]}" : \
 && ret=0
 ;;
+(order)
+_arguments "${_arguments_options[@]}" : \
+&& ret=0
+;;
 (forget)
 _arguments "${_arguments_options[@]}" : \
 && ret=0
@@ -681,6 +693,7 @@ _pitboard_commands() {
 'use:Switch a tool to an enrolled account' \
 'enroll:Add an account\: the one signed in now, or with --sign-in, another one' \
 'rename:Change the label an account is enrolled under' \
+'order:The order accounts are listed in, and switched to in with \`--order your-order\`; with labels, put those accounts first, in that order' \
 'forget:Drop an account and its parked login' \
 'watch:Switch Claude Code before the account in use runs out, and warm up accounts' \
 'spend-reset:Spend one of an account'\''s banked resets, which refills its limits now' \
@@ -738,6 +751,7 @@ _pitboard__subcmd__help_commands() {
 'use:Switch a tool to an enrolled account' \
 'enroll:Add an account\: the one signed in now, or with --sign-in, another one' \
 'rename:Change the label an account is enrolled under' \
+'order:The order accounts are listed in, and switched to in with \`--order your-order\`; with labels, put those accounts first, in that order' \
 'forget:Drop an account and its parked login' \
 'watch:Switch Claude Code before the account in use runs out, and warm up accounts' \
 'spend-reset:Spend one of an account'\''s banked resets, which refills its limits now' \
@@ -797,6 +811,11 @@ _pitboard__subcmd__help__subcmd__help_commands() {
 _pitboard__subcmd__help__subcmd__log_commands() {
     local commands; commands=()
     _describe -t commands 'pitboard help log commands' commands "$@"
+}
+(( $+functions[_pitboard__subcmd__help__subcmd__order_commands] )) ||
+_pitboard__subcmd__help__subcmd__order_commands() {
+    local commands; commands=()
+    _describe -t commands 'pitboard help order commands' commands "$@"
 }
 (( $+functions[_pitboard__subcmd__help__subcmd__rename_commands] )) ||
 _pitboard__subcmd__help__subcmd__rename_commands() {
@@ -943,6 +962,11 @@ _pitboard__subcmd__help__subcmd__watch__subcmd__uninstall_commands() {
 _pitboard__subcmd__log_commands() {
     local commands; commands=()
     _describe -t commands 'pitboard log commands' commands "$@"
+}
+(( $+functions[_pitboard__subcmd__order_commands] )) ||
+_pitboard__subcmd__order_commands() {
+    local commands; commands=()
+    _describe -t commands 'pitboard order commands' commands "$@"
 }
 (( $+functions[_pitboard__subcmd__rename_commands] )) ||
 _pitboard__subcmd__rename_commands() {

@@ -167,6 +167,12 @@ enum Command {
         #[arg(value_parser = new_label)]
         to: String,
     },
+    /// The order accounts are listed in, and switched to in with `--order your-order`; with
+    /// labels, put those accounts first, in that order
+    Order {
+        /// The accounts to put first; the others keep their order after them
+        accounts: Vec<String>,
+    },
     /// Drop an account and its parked login
     Forget {
         /// The label to drop
@@ -276,6 +282,7 @@ impl Command {
             Command::Log { .. } => "log",
             Command::Uninstall { .. } => "uninstall",
             Command::Rename { .. } => "rename",
+            Command::Order { .. } => "order",
             Command::Doctor => "doctor",
             Command::Statusline => "statusline",
             Command::Watch { .. } => "watch",
@@ -1261,6 +1268,53 @@ fn rename(pitboard: &Pitboard, from: &str, to: &str) -> Report {
     })
 }
 
+fn order(pitboard: &Pitboard, typed: &[String]) -> Report {
+    if typed.is_empty() {
+        return match pitboard.order() {
+            Ok(order) => {
+                let (data, human) = in_order(&order);
+                Report::done("order", data, human)
+            }
+            Err(error) => Report::failed(Some("order"), error),
+        };
+    }
+    changed("order", pitboard.put_in_order(typed), |order| {
+        in_order(&order)
+    })
+}
+
+/// Each tool's accounts, numbered in order, under the tool's name where there are several.
+fn in_order(order: &[pitboard_core::state::Key]) -> (Value, String) {
+    use pitboard_core::provider::ProviderId;
+    use std::fmt::Write as _;
+    let data = json!({
+        "accounts": order
+            .iter()
+            .map(|key| json!({ "label": key.typed(), "provider": key.provider }))
+            .collect::<Vec<_>>(),
+    });
+    let tools: Vec<ProviderId> = ProviderId::ALL
+        .iter()
+        .copied()
+        .filter(|tool| order.iter().any(|key| key.provider == *tool))
+        .collect();
+    let headed = tools.len() > 1;
+    let mut human = String::new();
+    for tool in tools {
+        if headed {
+            let _ = writeln!(human, "{}", paint(BOLD, tool.name()));
+        }
+        let indent = if headed { "  " } else { "" };
+        for (at, key) in order.iter().filter(|key| key.provider == tool).enumerate() {
+            let _ = writeln!(human, "{indent}{}. {}", at + 1, key.typed());
+        }
+    }
+    if order.is_empty() {
+        human.push_str("No account is enrolled.\n");
+    }
+    (data, human)
+}
+
 fn spend_reset(pitboard: &Pitboard, label: &str, kind: Option<ResetKind>) -> Report {
     changed(
         "spend-reset",
@@ -1548,6 +1602,7 @@ fn main() -> ExitCode {
             }
         }
         Command::Rename { from, to } => rename(&pitboard, &from, &to),
+        Command::Order { accounts } => order(&pitboard, &accounts),
         Command::SpendReset { label, kind, yes } => {
             let tool = pitboard.account(&label).map(|account| account.provider());
             let what = match (tool, kind) {
@@ -2092,6 +2147,14 @@ mod tests {
         assert_eq!(
             share.policy().order,
             pitboard_core::usage::Order::ResetsSoonest
+        );
+        let cli = command_line(["pitboard", "watch", "--order", "your-order"]).expect("parsed");
+        let Some(Command::Watch { share, .. }) = cli.command else {
+            panic!("watch --order your-order");
+        };
+        assert_eq!(
+            share.policy().order,
+            pitboard_core::usage::Order::InYourOrder
         );
         let cli = command_line(["pitboard", "watch", "install", "--no-switch"]).expect("parsed");
         let Some(Command::Watch {

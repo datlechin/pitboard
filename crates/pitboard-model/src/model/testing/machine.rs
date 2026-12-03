@@ -210,6 +210,8 @@ pub(crate) struct Stub {
     pub warmed: Vec<Option<String>>,
     /// Every change to which accounts are warmed up, in order, and the span.
     pub warm_turned: Vec<(String, bool)>,
+    // each order the core was asked to list accounts in
+    pub put_in_order: Vec<Vec<Key>>,
     pub warm_ranges: Vec<(u16, u16)>,
     // what uninstalling gives, and how many times it was asked
     pub removing: Result<Uninstalled, Refusal>,
@@ -324,6 +326,7 @@ impl Stub {
             warming: Ok(pitboard_core::switch::warm::WarmUp::Nothing),
             warmed: Vec::new(),
             warm_turned: Vec::new(),
+            put_in_order: Vec::new(),
             warm_ranges: Vec::new(),
             removing: Ok(Uninstalled::Removed),
             removals: 0,
@@ -380,13 +383,13 @@ impl Stub {
                     ticket,
                     readings_before,
                     changed_before,
-                    read: self.answer.clone().map_err(|refused| refused.error()),
+                    read: (self.answer.clone().map(Box::new)).map_err(|refused| refused.error()),
                     warm: self.warm_overview(),
                 }
             }
             Job::ReadOffline { why } => Answer::ReadOffline {
                 why,
-                read: self.offline.clone().map_err(|refused| refused.error()),
+                read: (self.offline.clone().map(Box::new)).map_err(|refused| refused.error()),
                 warm: self.warm_overview(),
             },
             Job::WarmUp => {
@@ -415,6 +418,10 @@ impl Stub {
                     asked: Some(account),
                     done: self.warming.clone().map_err(warm_refused),
                 }
+            }
+            Job::PutInOrder { accounts } => {
+                self.put_in_order.push(accounts);
+                Answer::PutInOrder { done: Ok(()) }
             }
             Job::SetWarm { account, on } => {
                 let qualified = account.qualified();

@@ -110,6 +110,7 @@ pub fn first_by(order: Order) -> &'static str {
     match order {
         Order::MostLeft => "",
         Order::ResetsSoonest => ", or before then to the account whose week resets soonest",
+        Order::InYourOrder => ", to the first in your order with room",
     }
 }
 

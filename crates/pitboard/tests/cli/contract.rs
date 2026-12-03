@@ -343,6 +343,21 @@ fn forget_and_rename() {
     contract!("forget_signed_in", value, code);
 }
 
+/// The order accounts are listed and switched to in: the accounts named come first, in the
+/// order named, and the rest keep theirs after them.
+#[test]
+fn order() {
+    let env = two_accounts("contract-order");
+    let (value, code) = json(&env, &["order"]);
+    contract!("order", value, code);
+    let (value, code) = json(&env, &["order", "beta"]);
+    contract!("order_set", value, code);
+    let (value, code) = json(&env, &["order", "beta", "beta"]);
+    contract!("order_named_twice", value, code);
+    let (value, code) = json(&env, &["order", "gamma"]);
+    contract!("order_unknown", value, code);
+}
+
 /// Turning an account on, setting the span, and the overview that shows both. An account
 /// with no reading from Anthropic yet waits for one; a span that starts and ends at once is
 /// a usage error.

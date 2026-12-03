@@ -31,6 +31,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand use 'Switch a tool to an enrolled account'
             cand enroll 'Add an account: the one signed in now, or with --sign-in, another one'
             cand rename 'Change the label an account is enrolled under'
+            cand order 'The order accounts are listed in, and switched to in with `--order your-order`; with labels, put those accounts first, in that order'
             cand forget 'Drop an account and its parked login'
             cand watch 'Switch Claude Code before the account in use runs out, and warm up accounts'
             cand spend-reset 'Spend one of an account''s banked resets, which refills its limits now'
@@ -76,6 +77,11 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand -h 'Print help'
             cand --help 'Print help'
         }
+        &'pitboard;order'= {
+            cand --json 'Print JSON instead of text'
+            cand -h 'Print help'
+            cand --help 'Print help'
+        }
         &'pitboard;forget'= {
             cand -y 'Do not ask first; needed without a terminal or with `--json`'
             cand --yes 'Do not ask first; needed without a terminal or with `--json`'
@@ -86,7 +92,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
         &'pitboard;watch'= {
             cand --at 'Switch once a five-hour limit reaches this share, from 50 to 99; weekly limits use it too unless --weekly-at is set'
             cand --weekly-at 'The share for weekly limits, from 50 to 99, or off; defaults to --at'
-            cand --order 'Which account to switch to first: `most-left`, the one with the most room, or `resets-soonest`, the one whose week resets soonest, even before the share'
+            cand --order 'Which account to switch to first: `most-left`, the one with the most room, `resets-soonest`, the one whose week resets soonest, even before the share, or `your-order`, the first in the order `pitboard order` sets that has room'
             cand --no-switch 'Never switch, and only warm up the accounts `pitboard warm on` turned on'
             cand --once 'Decide once whether to switch, from the usage Pitboard last measured, asking no service for usage, and stop. Warms nothing up'
             cand --json 'Print JSON instead of text'
@@ -100,7 +106,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
         &'pitboard;watch;install'= {
             cand --at 'Switch once a five-hour limit reaches this share, from 50 to 99; weekly limits use it too unless --weekly-at is set'
             cand --weekly-at 'The share for weekly limits, from 50 to 99, or off; defaults to --at'
-            cand --order 'Which account to switch to first: `most-left`, the one with the most room, or `resets-soonest`, the one whose week resets soonest, even before the share'
+            cand --order 'Which account to switch to first: `most-left`, the one with the most room, `resets-soonest`, the one whose week resets soonest, even before the share, or `your-order`, the first in the order `pitboard order` sets that has room'
             cand --no-switch 'Never switch, and only warm up the accounts `pitboard warm on` turned on'
             cand --json 'Print JSON instead of text'
             cand -h 'Print help'
@@ -313,6 +319,7 @@ set edit:completion:arg-completer[pitboard] = {|@words|
             cand use 'Switch a tool to an enrolled account'
             cand enroll 'Add an account: the one signed in now, or with --sign-in, another one'
             cand rename 'Change the label an account is enrolled under'
+            cand order 'The order accounts are listed in, and switched to in with `--order your-order`; with labels, put those accounts first, in that order'
             cand forget 'Drop an account and its parked login'
             cand watch 'Switch Claude Code before the account in use runs out, and warm up accounts'
             cand spend-reset 'Spend one of an account''s banked resets, which refills its limits now'
@@ -338,6 +345,8 @@ set edit:completion:arg-completer[pitboard] = {|@words|
         &'pitboard;help;enroll'= {
         }
         &'pitboard;help;rename'= {
+        }
+        &'pitboard;help;order'= {
         }
         &'pitboard;help;forget'= {
         }

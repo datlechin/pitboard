@@ -399,6 +399,9 @@ impl Standing {
 pub struct Report {
     pub now: i64,
     pub rows: Vec<Row>,
+    /// Every enrolled account in the order the person put them in, which the rows keep but for
+    /// each tool's signed-in account, listed first.
+    pub order: Vec<Key>,
     /// Who the default tool's live login belongs to, as its service says, or offline as it
     /// last said. Every tool's answer is in the rows.
     pub signed_in: Result<Owner, String>,
@@ -668,6 +671,7 @@ pub(crate) fn gather_offline(ctx: &Context, state: &State) -> Report {
         slot: slot_of(ctx),
         awaiting: awaiting(state),
         rows,
+        order: order(state),
         signed_in: known
             .get(&crate::label::DEFAULT)
             .cloned()
@@ -675,6 +679,14 @@ pub(crate) fn gather_offline(ctx: &Context, state: &State) -> Report {
             .ok_or_else(|| "not asked".into()),
         spelling,
     }
+}
+
+fn order(state: &State) -> Vec<Key> {
+    state
+        .accounts
+        .iter()
+        .map(crate::state::Account::key)
+        .collect()
 }
 
 // Once a tool, and the default's for the report, since on Windows each is a search of `PATH`.
@@ -1152,6 +1164,7 @@ pub(crate) fn report(ctx: &Context, permit: Permit, state: &State, answers: Answ
         now,
         awaiting: awaiting(state),
         rows,
+        order: order(state),
         // The default tool's answer. Every tool's is in the rows, which is where a
         // machine with more than one signed in has to be read from: there is no single
         // fact called "the account signed in on this machine" any more.

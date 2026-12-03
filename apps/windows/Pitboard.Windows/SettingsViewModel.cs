@@ -162,6 +162,9 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
 
     public ObservableCollection<WarmAccountRow> WarmAccounts { get; } = [];
 
+    // Each tool's accounts under In Your Order, one after the other, in the order it tries them.
+    public ObservableCollection<OrderedAccountRow> OrderedAccounts { get; } = [];
+
     public string WarmTitle => Warm.Title;
 
     public bool NoWarmAccounts => Warm.NoneEnrolled is not null;
@@ -299,6 +302,15 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
             var choice = AtLimit.Choices[index].Choice;
             _requestedLimitChoice = choice;
             _model.Send(new Intent.SetAtLimitChoice(choice));
+        }
+    }
+
+    public void Move(string qualified, bool up)
+    {
+        var row = OrderedAccounts.FirstOrDefault(shown => shown.Qualified == qualified);
+        if ((up ? row?.Up : row?.Down) is { } moved)
+        {
+            _model.Send(moved);
         }
     }
 
@@ -445,6 +457,12 @@ public sealed partial class SettingsViewModel : INotifyPropertyChanged
         Keyed.Sync(
             WarmAccounts, Warm.Accounts, account => account.Qualified, shown => shown.Qualified,
             account => new WarmAccountRow(account, Warm.Enabled), (shown, account) => shown.Show(account, Warm.Enabled));
+        var ordered = AtLimit.Listed
+            .SelectMany(group => group.Accounts.Select(account => (account, tool: group.Heading ?? "")))
+            .ToArray();
+        Keyed.Sync(
+            OrderedAccounts, ordered, item => item.account.Qualified, shown => shown.Qualified,
+            item => new OrderedAccountRow(item.account, item.tool), (shown, item) => shown.Show(item.account, item.tool));
         // Bindings set controls synchronously here. Their change events are echoes, even if a
         // newer user edit is still waiting for the actor's next snapshot.
         var wasShowingValues = _showingValues;

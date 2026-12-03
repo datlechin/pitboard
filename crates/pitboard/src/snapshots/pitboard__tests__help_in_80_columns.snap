@@ -16,6 +16,9 @@ Commands:
   enroll       Add an account: the one signed in now, or with --sign-in, another
                one
   rename       Change the label an account is enrolled under
+  order        The order accounts are listed in, and switched to in with
+               `--order your-order`; with labels, put those accounts first, in
+               that order
   forget       Drop an account and its parked login
   watch        Switch Claude Code before the account in use runs out, and warm
                up accounts
@@ -106,6 +109,19 @@ Arguments:
 Options:
       --json  Print JSON instead of text
   -h, --help  Print help
+$ pitboard order --help
+The order accounts are listed in, and switched to in with `--order your-order`;
+with labels, put those accounts first, in that order
+
+Usage: pitboard order [OPTIONS] [ACCOUNTS]...
+
+Arguments:
+  [ACCOUNTS]...  The accounts to put first; the others keep their order after
+                 them
+
+Options:
+      --json  Print JSON instead of text
+  -h, --help  Print help
 $ pitboard forget --help
 Drop an account and its parked login
 
@@ -140,8 +156,9 @@ Options:
           The share for weekly limits, from 50 to 99, or off; defaults to --at
       --order <ORDER>
           Which account to switch to first: `most-left`, the one with the most
-          room, or `resets-soonest`, the one whose week resets soonest, even
-          before the share [default: most-left]
+          room, `resets-soonest`, the one whose week resets soonest, even before
+          the share, or `your-order`, the first in the order `pitboard order`
+          sets that has room [default: most-left]
       --no-switch
           Never switch, and only warm up the accounts `pitboard warm on` turned
           on
@@ -169,8 +186,9 @@ Options:
           The share for weekly limits, from 50 to 99, or off; defaults to --at
       --order <ORDER>
           Which account to switch to first: `most-left`, the one with the most
-          room, or `resets-soonest`, the one whose week resets soonest, even
-          before the share [default: most-left]
+          room, `resets-soonest`, the one whose week resets soonest, even before
+          the share, or `your-order`, the first in the order `pitboard order`
+          sets that has room [default: most-left]
       --no-switch
           Never switch, and only warm up the accounts `pitboard warm on` turned
           on

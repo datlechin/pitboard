@@ -98,9 +98,9 @@ The script sorts its offers with `Sort-Object -Property ListItemText`, which com
 and passes over the hyphens:
 
 - `pitboard ` offers `abandon adopt completions doctor enroll forget -h help --help --json log
-  rename renew repair schedule spend-reset status statusline stow uninstall use -V vault
-  --version warm watch`. RF-S1 read the list before there was a `vault` or a `spend-reset`,
-  which stand where the same order puts them, unread until RF-S1 runs again.
+  order rename renew repair schedule spend-reset status statusline stow uninstall use -V vault
+  --version warm watch`. RF-S1 read the list before there was an `order`, a `vault` or a
+  `spend-reset`, which stand where the same order puts them, unread until RF-S1 runs again.
 - `pitboard u` offers `uninstall use`; `pitboard s` offers
   `schedule spend-reset status statusline stow`, `spend-reset` unread as above.
 - `pitboard use ` offers `-h --help --json -y --yes`; `pitboard watch ` offers

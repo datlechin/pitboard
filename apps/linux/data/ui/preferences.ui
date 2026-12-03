@@ -121,6 +121,13 @@
           </object>
         </child>
         <child>
+          <!-- In Your Order's accounts, made in code, each moved by buttons a keyboard and Orca
+               reach as well as a pointer. -->
+          <object class="AdwPreferencesGroup" id="order_group">
+            <property name="visible">False</property>
+          </object>
+        </child>
+        <child>
           <object class="AdwPreferencesGroup" id="warm_group">
             <child>
               <object class="AdwSpinRow" id="warm_from">

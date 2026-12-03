@@ -578,6 +578,7 @@ fn status_of(front: Front, done: service::Done<status::Report>) -> Status {
             .into_iter()
             .map(|row| account(row, now))
             .collect(),
+        order: done.value.order,
         warnings: warnings(front, &done.warnings),
     }
 }
@@ -1277,6 +1278,12 @@ impl AppCore {
     /// That the person read `tool`'s terms and went on, for the whole home.
     pub(crate) fn terms_read(&self, tool: ProviderId) -> Result<(), PitboardError> {
         changed(self.front, self.core().core.terms_read(tool), |_, _| ())
+    }
+
+    /// Lists `accounts` first, in this order.
+    pub(crate) fn put_in_order(&self, accounts: &[Key]) -> Result<(), PitboardError> {
+        let typed: Vec<String> = accounts.iter().map(Key::qualified).collect();
+        changed(self.front, self.core().core.put_in_order(&typed), |_, _| ())
     }
 
     pub(crate) fn rename(&self, account: &Key, to: &str) -> Result<(), PitboardError> {

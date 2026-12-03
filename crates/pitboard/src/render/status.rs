@@ -480,6 +480,7 @@ mod tests {
             },
             now: NOW,
             rows,
+            order: Vec::new(),
             awaiting: Vec::new(),
             signed_in: Ok(Owner {
                 account_uuid: "work-uuid".into(),

@@ -34,6 +34,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             [CompletionResult]::new('use', 'use', [CompletionResultType]::ParameterValue, 'Switch a tool to an enrolled account')
             [CompletionResult]::new('enroll', 'enroll', [CompletionResultType]::ParameterValue, 'Add an account: the one signed in now, or with --sign-in, another one')
             [CompletionResult]::new('rename', 'rename', [CompletionResultType]::ParameterValue, 'Change the label an account is enrolled under')
+            [CompletionResult]::new('order', 'order', [CompletionResultType]::ParameterValue, 'The order accounts are listed in, and switched to in with `--order your-order`; with labels, put those accounts first, in that order')
             [CompletionResult]::new('forget', 'forget', [CompletionResultType]::ParameterValue, 'Drop an account and its parked login')
             [CompletionResult]::new('watch', 'watch', [CompletionResultType]::ParameterValue, 'Switch Claude Code before the account in use runs out, and warm up accounts')
             [CompletionResult]::new('spend-reset', 'spend-reset', [CompletionResultType]::ParameterValue, 'Spend one of an account''s banked resets, which refills its limits now')
@@ -84,6 +85,12 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             break
         }
+        'pitboard;order' {
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON instead of text')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            break
+        }
         'pitboard;forget' {
             [CompletionResult]::new('-y', '-y', [CompletionResultType]::ParameterName, 'Do not ask first; needed without a terminal or with `--json`')
             [CompletionResult]::new('--yes', '--yes', [CompletionResultType]::ParameterName, 'Do not ask first; needed without a terminal or with `--json`')
@@ -95,7 +102,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
         'pitboard;watch' {
             [CompletionResult]::new('--at', '--at', [CompletionResultType]::ParameterName, 'Switch once a five-hour limit reaches this share, from 50 to 99; weekly limits use it too unless --weekly-at is set')
             [CompletionResult]::new('--weekly-at', '--weekly-at', [CompletionResultType]::ParameterName, 'The share for weekly limits, from 50 to 99, or off; defaults to --at')
-            [CompletionResult]::new('--order', '--order', [CompletionResultType]::ParameterName, 'Which account to switch to first: `most-left`, the one with the most room, or `resets-soonest`, the one whose week resets soonest, even before the share')
+            [CompletionResult]::new('--order', '--order', [CompletionResultType]::ParameterName, 'Which account to switch to first: `most-left`, the one with the most room, `resets-soonest`, the one whose week resets soonest, even before the share, or `your-order`, the first in the order `pitboard order` sets that has room')
             [CompletionResult]::new('--no-switch', '--no-switch', [CompletionResultType]::ParameterName, 'Never switch, and only warm up the accounts `pitboard warm on` turned on')
             [CompletionResult]::new('--once', '--once', [CompletionResultType]::ParameterName, 'Decide once whether to switch, from the usage Pitboard last measured, asking no service for usage, and stop. Warms nothing up')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON instead of text')
@@ -110,7 +117,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
         'pitboard;watch;install' {
             [CompletionResult]::new('--at', '--at', [CompletionResultType]::ParameterName, 'Switch once a five-hour limit reaches this share, from 50 to 99; weekly limits use it too unless --weekly-at is set')
             [CompletionResult]::new('--weekly-at', '--weekly-at', [CompletionResultType]::ParameterName, 'The share for weekly limits, from 50 to 99, or off; defaults to --at')
-            [CompletionResult]::new('--order', '--order', [CompletionResultType]::ParameterName, 'Which account to switch to first: `most-left`, the one with the most room, or `resets-soonest`, the one whose week resets soonest, even before the share')
+            [CompletionResult]::new('--order', '--order', [CompletionResultType]::ParameterName, 'Which account to switch to first: `most-left`, the one with the most room, `resets-soonest`, the one whose week resets soonest, even before the share, or `your-order`, the first in the order `pitboard order` sets that has room')
             [CompletionResult]::new('--no-switch', '--no-switch', [CompletionResultType]::ParameterName, 'Never switch, and only warm up the accounts `pitboard warm on` turned on')
             [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Print JSON instead of text')
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
@@ -369,6 +376,7 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             [CompletionResult]::new('use', 'use', [CompletionResultType]::ParameterValue, 'Switch a tool to an enrolled account')
             [CompletionResult]::new('enroll', 'enroll', [CompletionResultType]::ParameterValue, 'Add an account: the one signed in now, or with --sign-in, another one')
             [CompletionResult]::new('rename', 'rename', [CompletionResultType]::ParameterValue, 'Change the label an account is enrolled under')
+            [CompletionResult]::new('order', 'order', [CompletionResultType]::ParameterValue, 'The order accounts are listed in, and switched to in with `--order your-order`; with labels, put those accounts first, in that order')
             [CompletionResult]::new('forget', 'forget', [CompletionResultType]::ParameterValue, 'Drop an account and its parked login')
             [CompletionResult]::new('watch', 'watch', [CompletionResultType]::ParameterValue, 'Switch Claude Code before the account in use runs out, and warm up accounts')
             [CompletionResult]::new('spend-reset', 'spend-reset', [CompletionResultType]::ParameterValue, 'Spend one of an account''s banked resets, which refills its limits now')
@@ -398,6 +406,9 @@ Register-ArgumentCompleter -Native -CommandName 'pitboard' -ScriptBlock {
             break
         }
         'pitboard;help;rename' {
+            break
+        }
+        'pitboard;help;order' {
             break
         }
         'pitboard;help;forget' {

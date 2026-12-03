@@ -1,0 +1,26 @@
+---
+source: crates/pitboard/tests/cli/contract.rs
+expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
+---
+{
+  "exit": 0,
+  "envelope": {
+    "v": 1,
+    "command": "order",
+    "ok": true,
+    "data": {
+      "accounts": [
+        {
+          "label": "beta",
+          "provider": "claude"
+        },
+        {
+          "label": "alpha",
+          "provider": "claude"
+        }
+      ]
+    },
+    "warnings": [],
+    "error": null
+  }
+}

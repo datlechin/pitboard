@@ -63,6 +63,8 @@ mod imp {
         #[template_child]
         pub(super) terms: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub(super) order_group: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
         pub(super) warm_group: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
         pub(super) warm_from: TemplateChild<adw::SpinRow>,
@@ -109,6 +111,8 @@ mod imp {
         pub(super) drawing: Cell<bool>,
         // each warm-up switch, by its account's qualified label
         pub(super) warm_rows: RefCell<Vec<(String, adw::SwitchRow)>>,
+        // In Your Order's rows, by their account's qualified label, with their up and down buttons
+        pub(super) order_rows: RefCell<Vec<(String, adw::ActionRow, gtk::Button, gtk::Button)>>,
     }
 
     #[glib::object_subclass]

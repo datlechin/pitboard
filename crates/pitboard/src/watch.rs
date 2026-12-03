@@ -46,8 +46,9 @@ pub(crate) struct Share {
     /// The share for weekly limits, from 50 to 99, or off; defaults to --at
     #[arg(long, value_name = "PERCENT|off")]
     weekly_at: Option<WeeklyShare>,
-    /// Which account to switch to first: `most-left`, the one with the most room, or
-    /// `resets-soonest`, the one whose week resets soonest, even before the share
+    /// Which account to switch to first: `most-left`, the one with the most room,
+    /// `resets-soonest`, the one whose week resets soonest, even before the share, or
+    /// `your-order`, the first in the order `pitboard order` sets that has room
     #[arg(
         long,
         value_name = "ORDER",
@@ -88,6 +89,8 @@ impl std::str::FromStr for WeeklyShare {
 enum First {
     MostLeft,
     ResetsSoonest,
+    #[value(name = "your-order")]
+    InYourOrder,
 }
 
 impl Share {
@@ -103,6 +106,7 @@ impl Share {
             order: match self.order {
                 First::MostLeft => Order::MostLeft,
                 First::ResetsSoonest => Order::ResetsSoonest,
+                First::InYourOrder => Order::InYourOrder,
             },
         }
     }

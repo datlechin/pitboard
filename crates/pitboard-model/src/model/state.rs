@@ -201,6 +201,8 @@ pub(crate) enum Job {
     WarmNow { account: Key },
     /// Warm up `account` from now on, or stop.
     SetWarm { account: Key, on: bool },
+    /// List `accounts` first, in this order.
+    PutInOrder { accounts: Vec<Key> },
     /// Warm up accounts from `from` to `to`, minutes of the day.
     SetWarmRange { from: u16, to: u16 },
     /// Open the app at `location` again.
@@ -424,13 +426,14 @@ pub(crate) enum Answer {
         readings_before: i64,
         /// When the account index was last written, in epoch milliseconds, before the read.
         changed_before: i64,
-        read: Result<Status, PitboardError>,
+        // boxed, so that every message is not as large as a read's
+        read: Result<Box<Status>, PitboardError>,
         /// Each Claude Code account's warm-up, as the core's files say after the read.
         warm: Result<Overview, PitboardError>,
     },
     ReadOffline {
         why: Why,
-        read: Result<Status, PitboardError>,
+        read: Result<Box<Status>, PitboardError>,
         warm: Result<Overview, PitboardError>,
     },
     Looked {
@@ -489,6 +492,10 @@ pub(crate) enum Answer {
     /// A change to which accounts are warmed up, or when, with each one's warm-up after it.
     WarmSet {
         done: Result<Overview, PitboardError>,
+    },
+    /// A change to the order the accounts are listed in.
+    PutInOrder {
+        done: Result<(), PitboardError>,
     },
     // `opened` where the lane called `reopen` and it answered
     Opened {
@@ -688,6 +695,7 @@ impl Answer {
             | Answer::ScheduleSet { .. }
             | Answer::WatchServiceSet { .. }
             | Answer::WarmSet { .. }
+            | Answer::PutInOrder { .. }
             | Answer::WarmedUp { .. }
             | Answer::Kept { .. }
             | Answer::Saved
@@ -1645,6 +1653,9 @@ impl State {
                 on,
             }),
             Intent::SetWarmRange { from, to } => jobs.push(Job::SetWarmRange { from, to }),
+            Intent::SetAccountOrder { accounts } => jobs.push(Job::PutInOrder {
+                accounts: accounts.into_iter().map(Key::from).collect(),
+            }),
             Intent::WarmNow { account } => {
                 if self.warm.running.is_none() {
                     let account = Key::from(account);
@@ -3321,6 +3332,18 @@ impl State {
         }
     }
 
+    /// The order is in the account index, so every listing reads it again from there.
+    fn put_in_order(&mut self, done: Result<(), PitboardError>, now: Now, jobs: &mut Vec<Job>) {
+        match done {
+            Ok(()) => {
+                self.changes_seen += 1;
+                self.updated_ms = None;
+                self.read_after_change(now, jobs);
+            }
+            Err(error) => self.present(Refused::of(Doing::ChangeOrder, error)),
+        }
+    }
+
     fn read(&mut self, asked: Asked, now: Now, jobs: &mut Vec<Job>) {
         let older_than = i64::try_from(asked.older_than.as_millis()).unwrap_or(i64::MAX);
         let ticket = Ticket {
@@ -3434,15 +3457,17 @@ impl State {
                 warm,
             } => {
                 self.warm_read(warm);
+                let read = read.map(|read| *read);
                 self.read_landed(ticket, readings_before, changed_before, read, now, jobs);
                 self.warm_tick(now, jobs);
             }
             Answer::ReadOffline { why, read, warm } => {
                 self.warm_read(warm);
-                self.known(why, read.ok(), now, jobs);
+                self.known(why, read.ok().map(|read| *read), now, jobs);
             }
             Answer::WarmedUp { asked, done } => self.warmed_up(asked, done, now, jobs),
             Answer::WarmSet { done } => self.warm_set(done, now, jobs),
+            Answer::PutInOrder { done } => self.put_in_order(done, now, jobs),
             Answer::Looked { changed, measured } => self.looked(changed, measured, now, jobs),
             Answer::Written => self.written(),
             Answer::Unwatched => self.unwatched(now),
@@ -3664,6 +3689,11 @@ impl State {
                 }
                 Job::SetWarm { .. } | Job::SetWarmRange { .. } => {
                     self.present(Refused::lost(Doing::ChangeWarm));
+                }
+                // The accounts are read again, in whichever order the index holds.
+                Job::PutInOrder { .. } => {
+                    self.present(Refused::lost(Doing::ChangeOrder));
+                    self.refresh(Asked::default(), now, jobs);
                 }
                 // Whether it switched is not known, and nothing is said of it: the accounts
                 // are read again to show who is in use, and the next look decides again.
@@ -5322,6 +5352,7 @@ fn numbers(read: &Status, shown: &Status) -> Status {
                 None => account.clone(),
             })
             .collect(),
+        order: shown.order.clone(),
         warnings: shown.warnings.clone(),
         awaiting: shown.awaiting.clone(),
     }
