@@ -824,16 +824,17 @@ pub(crate) fn named(os: Os, all: Vec<Listed>, program: &str) -> Option<Vec<Proce
     if found.iter().any(|p| !p.placed) {
         return None;
     }
-    Some(
-        found
-            .into_iter()
-            .map(|p| Process {
-                pid: p.pid,
-                path: p.path,
-                package: p.package,
-            })
-            .collect(),
-    )
+    Some(found.into_iter().map(|p| Process::from(&p)).collect())
+}
+
+impl From<&Listed> for Process {
+    fn from(one: &Listed) -> Process {
+        Process {
+            pid: one.pid,
+            path: one.path.clone(),
+            package: one.package.clone(),
+        }
+    }
 }
 
 pub struct Jar {

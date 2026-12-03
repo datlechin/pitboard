@@ -172,8 +172,14 @@ fn answered(stdout: &str, exit: Option<i32>, now: i64) -> Result<Snapshot, Provi
         .ok_or_else(|| malformed("agy's answer holds no quota groups"))?;
     let windows = groups
         .iter()
-        .flat_map(|group| group["buckets"].as_array().into_iter().flatten())
-        .filter_map(window)
+        .flat_map(|group| {
+            let models = group["name"].as_str().filter(|name| !name.is_empty());
+            group["buckets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(move |bucket| window(bucket, models, now))
+        })
         .collect();
     Ok(Snapshot {
         windows,
@@ -186,29 +192,45 @@ fn answered(stdout: &str, exit: Option<i32>, now: i64) -> Result<Snapshot, Provi
 
 // A bucket as a window: what it has used of its fraction, when it resets, and how long it runs.
 // One that is turned off, or counted in amounts rather than a share, is no window to draw.
-fn window(bucket: &Value) -> Option<Window> {
+//
+// Each group is one family of models, which `models` names (`Gemini Models`, `Claude and GPT
+// models`), and every group's buckets have the same names (`Five Hour Limit Remaining`), so the
+// group is the window's scope and a bucket's name is never one. Go drops a zero
+// `remaining_fraction` from the JSON, so a timed bucket with neither a fraction nor an amount is
+// used up; and an unused bucket resets at Unix time zero, so a reset already past when agy
+// answered, at `now`, is none (`agy_usage_command`).
+fn window(bucket: &Value, models: Option<&str>, now: i64) -> Option<Window> {
     if bucket["disabled"].as_bool() == Some(true) {
         return None;
     }
-    let remaining = bucket["remaining_fraction"].as_f64()?;
-    let name = bucket["name"].as_str().unwrap_or_default();
-    let length = bucket["window"].as_str().and_then(length_of);
+    let timed = bucket["window"]
+        .as_str()
+        .filter(|window| !window.is_empty());
+    let remaining = match bucket["remaining_fraction"].as_f64() {
+        Some(fraction) => fraction,
+        None if timed.is_some() && bucket["remaining_amount"].is_null() => 0.0,
+        None => return None,
+    };
+    let length = timed.and_then(length_of);
     let kind = match length {
         Some(seconds) if seconds == 5 * HOUR => LimitKind::Session,
+        Some(seconds) if seconds == WEEK && models.is_some() => LimitKind::WeeklyScoped,
         Some(seconds) if seconds == WEEK => LimitKind::WeeklyAll,
         _ => LimitKind::Other(
-            bucket["window"]
-                .as_str()
-                .filter(|window| !window.is_empty())
-                .unwrap_or(name)
+            timed
+                .or(bucket["name"].as_str())
+                .unwrap_or_default()
                 .to_owned(),
         ),
     };
     Some(Window {
         kind,
-        scope: Some(name.to_owned()).filter(|name| !name.is_empty()),
+        scope: models.map(str::to_owned),
         percent: ((1.0 - remaining.clamp(0.0, 1.0)) * 100.0).clamp(0.0, 100.0),
-        resets_at: bucket["reset_time"].as_str().and_then(crate::time::parse),
+        resets_at: bucket["reset_time"]
+            .as_str()
+            .and_then(crate::time::parse)
+            .filter(|&at| at > now),
         is_active: true,
         severity: None,
         length_seconds: length,
@@ -246,21 +268,25 @@ mod tests {
     use serde_json::json;
 
     // agy 1.5.19's shape (`agy_usage_command`), with the float32 a fraction comes as.
-    fn reply(buckets: Value) -> String {
+    fn answer(groups: Value) -> String {
         json!({
             "conversation_id": "",
             "status": "SUCCESS",
-            "response": "Gemini\tPro\t20%\t2026-11-29T12:00:00Z",
-            "command": {"name": "usage", "data": {"groups": [{"name": "Gemini", "buckets": buckets}]}},
+            "response": "Gemini\tPro\t20%\t2027-01-16T12:00:00Z",
+            "command": {"name": "usage", "data": {"groups": groups}},
         })
         .to_string()
+    }
+
+    fn reply(buckets: Value) -> String {
+        answer(json!([{"name": "Gemini", "buckets": buckets}]))
     }
 
     #[test]
     fn a_bucket_is_a_window_of_what_it_has_used() {
         let said = reply(json!([
             {"name": "Five hours", "window": "5h", "remaining_fraction": 0.800000011920929,
-             "reset_time": "2026-11-29T12:00:00Z"},
+             "reset_time": "2027-01-16T12:00:00Z"},
             {"name": "Week", "window": "7d", "remaining_fraction": 0.25},
             {"name": "Credits", "remaining_amount": 40},
             {"name": "Off", "window": "5h", "remaining_fraction": 1.0, "disabled": true},
@@ -270,12 +296,80 @@ mod tests {
         let five = &snapshot.windows[0];
         assert_eq!(five.kind, LimitKind::Session);
         assert!((five.percent - 20.0).abs() < 0.001, "{}", five.percent);
-        assert_eq!(five.resets_at, crate::time::parse("2026-11-29T12:00:00Z"));
-        assert_eq!(five.scope.as_deref(), Some("Five hours"));
-        assert_eq!(snapshot.windows[1].kind, LimitKind::WeeklyAll);
+        assert_eq!(five.resets_at, crate::time::parse("2027-01-16T12:00:00Z"));
+        assert_eq!(five.scope.as_deref(), Some("Gemini"));
+        assert_eq!(snapshot.windows[1].kind, LimitKind::WeeklyScoped);
+        assert_eq!(snapshot.windows[1].scope.as_deref(), Some("Gemini"));
         assert!((snapshot.windows[1].percent - 75.0).abs() < 0.001);
         assert!(snapshot.lists_every_limit);
         assert_eq!(snapshot.answered_at, Some(1_800_000_000));
+    }
+
+    // agy 1.5.20's groups on macOS (`agy_usage_command`): one per family of models, whose
+    // buckets have the same names.
+    #[test]
+    fn each_family_of_models_is_the_scope_of_its_own_limits() {
+        let buckets = |weekly: f64, five: f64| {
+            json!([
+                {"name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": weekly},
+                {"name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": five},
+            ])
+        };
+        let said = answer(json!([
+            {"name": "Gemini Models", "buckets": buckets(0.9, 0.75)},
+            {"name": "Claude and GPT models", "buckets": buckets(0.6, 0.5)},
+        ]));
+        let snapshot = answered(&said, Some(0), 1_800_000_000).unwrap();
+        let read: Vec<(&LimitKind, Option<&str>, f64)> = (snapshot.windows.iter())
+            .map(|w| (&w.kind, w.scope.as_deref(), w.percent.round()))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (&LimitKind::WeeklyScoped, Some("Gemini Models"), 10.0),
+                (&LimitKind::Session, Some("Gemini Models"), 25.0),
+                (
+                    &LimitKind::WeeklyScoped,
+                    Some("Claude and GPT models"),
+                    40.0
+                ),
+                (&LimitKind::Session, Some("Claude and GPT models"), 50.0),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_bucket_is_never_scoped_by_its_own_name() {
+        let said = answer(json!([{"buckets": [
+            {"name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.5},
+        ]}]));
+        let snapshot = answered(&said, Some(0), 1_800_000_000).unwrap();
+        assert_eq!(snapshot.windows[0].kind, LimitKind::WeeklyAll);
+        assert_eq!(snapshot.windows[0].scope, None);
+    }
+
+    // agy 1.5.20 on macOS: an unused bucket resets at Unix time zero, and a used-up one has no
+    // `remaining_fraction`, which Go leaves out where it is zero.
+    #[test]
+    fn an_unused_bucket_resets_at_no_time_and_one_without_a_fraction_is_used_up() {
+        let said = reply(json!([
+            {"name": "Unused", "window": "5h", "remaining_fraction": 1.0,
+             "reset_time": "1970-01-01T00:00:00Z"},
+            {"name": "Used up", "window": "weekly", "reset_time": "2027-01-20T13:09:07Z"},
+            {"name": "Credits", "window": "weekly", "remaining_amount": 40},
+        ]));
+        let snapshot = answered(&said, Some(0), 1_800_000_000).unwrap();
+        let read: Vec<(f64, Option<i64>)> = (snapshot.windows.iter())
+            .map(|w| (w.percent, w.resets_at))
+            .collect();
+        assert_eq!(
+            read,
+            [
+                (0.0, None),
+                (100.0, crate::time::parse("2027-01-20T13:09:07Z")),
+            ],
+            "a bucket counted in amounts is still no window"
+        );
     }
 
     #[test]

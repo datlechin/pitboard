@@ -10,7 +10,7 @@ Pitboard switches the one login Google's Antigravity app, its IDE and its comman
 
 Google's terms decide whether you may use Pitboard with Antigravity. Before your first Antigravity account, Pitboard shows them and goes on only once you continue, as [Antigravity and Google terms](/concepts/limits#antigravity-and-google-terms) explains.
 
-Install `agy`, Antigravity's command line, from Google's [Get started](https://antigravity.google/docs/getting-started/) page. Pitboard signs in through `agy`, not through the Antigravity app.
+Pitboard signs in through `agy`, Antigravity's command line, not through the Antigravity app. Install it from Google's [Get started](https://antigravity.google/docs/getting-started/) page. On macOS, Pitboard also finds the `agy` the Antigravity app and IDE put in `~/.gemini/bin`.
 
 ## Add Antigravity accounts
 
@@ -22,7 +22,7 @@ pitboard enroll agy/work --sign-in
 
 The first time, the dialog shows Google's terms with a link to each of Google's pages. Click **Continue** to go on. On the command line, `enroll` asks, and `--yes` answers for you.
 
-`agy` prints an address. Open it, sign in to the Google account to add, and paste the code the browser shows into the dialog, or into the terminal on the command line. Pitboard keeps the sign-in in a folder of its own, so the account in use stays signed in.
+`agy` prints an address. Open it, sign in to the Google account to add, and paste the code the browser shows into the dialog, or into the terminal on the command line. Pitboard keeps the sign-in in a folder of its own, so the account in use stays signed in and Antigravity can stay open.
 
 `pitboard enroll agy/personal` without `--sign-in` adds the account Antigravity is signed in to.
 
@@ -33,11 +33,10 @@ Everything that runs Antigravity holds its login and writes it back, so Pitboard
 | What runs Antigravity | What to do |
 | --- | --- |
 | The Antigravity app | Quit it. On macOS, the app offers to quit it for you. |
-| The Antigravity IDE | Quit it. |
+| The Antigravity IDE, with the `agy` it starts | Quit it. On macOS, the app offers to quit it for you. |
 | An `agy` session | Quit it. |
-| The IDE's own `agy` | Quit the IDE. |
 
-If any of these runs, the switch stops with `login_held` and names each, and nothing changes. On macOS, where the Antigravity app is all that runs, the app asks first, then quits it, switches and opens it again. The command line never quits an app.
+If any of these runs, the switch stops with `login_held` and names each, and nothing changes. On macOS, where the Antigravity app or the IDE is all that runs, the app asks first, then quits it, switches and opens it again. Where both run, quit one yourself. The command line never quits an app.
 
 Read in the Antigravity app 2.36.0 and the IDE 2.8.0 on macOS, and `agy` 1.5.19 on every system.
 
