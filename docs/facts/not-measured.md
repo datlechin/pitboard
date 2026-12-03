@@ -69,9 +69,11 @@ account, so they are measured on the session machines with throwaway accounts, a
   `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`, leaves the login in `.gemini/jetski-standalone-oauth-token`
   there and nothing in a keyring, as `agy_sign_in` reads it, and what it prints on Windows,
   whose build has no `/dev/tty`.
-- What `window` and `name` Google gives each bucket `agy -p "/usage"` prints, which Pitboard
-  reads as a five-hour or a weekly limit only where the window says so, and whether the run
-  reaches the plugins' keychain item `antigravity.plugins`, which force-file does not cover.
+- What `window` Google gives each bucket `agy -p "/usage"` prints, which Pitboard reads as a
+  five-hour or a weekly limit only where the window says so, the group and bucket names on
+  Windows and Linux, and whether the run reaches the plugins' keychain item
+  `antigravity.plugins`, which force-file does not cover. agy 1.5.20 on macOS named its groups
+  and buckets as `agy_usage_command` records (pull request #458).
 - Whether Google ever sends a new refresh token when agy renews a login. agy keeps the one it
   has unless Google does, so a parked login renewed by a run is kept as agy left it.
 - Whether `/logout` revokes the refresh token at Google. Until it is known, a park is the only
@@ -80,8 +82,9 @@ account, so they are measured on the session machines with throwaway accounts, a
   reads its copy in `state.vscdb` (`antigravityUnifiedStateSync.oauthToken`) or agy's on
   opening, and whether it writes the old one back. Pitboard neither reads nor writes that copy.
 - The names the App's and the IDE's programs run as on Windows and Linux, which
-  `agy::holders` counts broadly in the meantime, and where the opt-in remote-control daemon
-  keeps its own copy of the login.
+  `agy::holders` counts broadly in the meantime, whether the IDE there starts agy as it does on
+  macOS, from `~/.gemini/bin` as a child of its plugin helper (IDE 2.8.0, pull request #458),
+  and where the opt-in remote-control daemon keeps its own copy of the login.
 - Whether a keychain write of a login past `security`'s 4032-byte stdin ceiling is the usual
   case on macOS, where Pitboard then keeps it in agy's files as agy does.
 

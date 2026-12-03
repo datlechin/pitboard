@@ -67,19 +67,27 @@ pub(crate) fn files_only(env: &Environment) -> bool {
     forced || linux_without
 }
 
-/// Where agy's installer puts it (getting-started page, read on 28 November 2026).
+/// Where agy's installer puts it (getting-started page, read on 28 November 2026), and on
+/// macOS where the Antigravity app and IDE put the agy they run, `~/.gemini/bin`, for somebody
+/// who never ran the installer (seen with App 2.36.0 and IDE 2.8.0, pull request #458).
 pub(crate) fn install_places(env: &Environment) -> Vec<PathBuf> {
-    let standalone = match env.os() {
-        Os::MacOs | Os::Linux => Some(env.home().join(".local").join("bin")),
-        Os::Windows => env.named_folder("LOCALAPPDATA").map(|mut dir| {
-            dir.extend(["agy", "bin"]);
-            dir
-        }),
+    let home = env.home();
+    let own: Vec<PathBuf> = match env.os() {
+        Os::MacOs => vec![
+            home.join(".local").join("bin"),
+            home.join(".gemini").join("bin"),
+        ],
+        Os::Linux => vec![home.join(".local").join("bin")],
+        Os::Windows => env
+            .named_folder("LOCALAPPDATA")
+            .map(|mut dir| {
+                dir.extend(["agy", "bin"]);
+                dir
+            })
+            .into_iter()
+            .collect(),
     };
-    standalone
-        .into_iter()
-        .chain(env.os().package_bins(env))
-        .collect()
+    own.into_iter().chain(env.os().package_bins(env)).collect()
 }
 
 #[cfg(test)]
@@ -106,6 +114,25 @@ mod tests {
         assert!(
             !on(Os::MacOs, &[("SSH_CONNECTION", "a b c d")]),
             "Linux's rule only"
+        );
+    }
+
+    #[test]
+    fn agy_is_looked_for_where_its_installer_and_on_a_mac_its_apps_put_it() {
+        let places =
+            |os, vars: &[(&str, &str)]| install_places(&Environment::on(os, vars.to_vec()));
+        assert_eq!(
+            places(Os::MacOs, &[("HOME", "/Users/a")])[..2],
+            [
+                PathBuf::from("/Users/a/.local/bin"),
+                PathBuf::from("/Users/a/.gemini/bin"),
+            ],
+            "the installer's place first"
+        );
+        assert!(
+            !places(Os::Linux, &[("HOME", "/home/a")])
+                .contains(&PathBuf::from("/home/a/.gemini/bin")),
+            "where the apps put agy is seen on a Mac alone"
         );
     }
 }

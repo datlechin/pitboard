@@ -13,7 +13,8 @@
 //! with one that is anywhere, so every process is one kind and none is guessed to be an app.
 
 use crate::context::Context;
-use crate::host::{OS, Process};
+use crate::host::{Listed, OS, Process};
+use crate::provider::HeldBy;
 use crate::provider::ProviderId;
 use crate::words::capitalised;
 use std::path::Path;
@@ -152,6 +153,83 @@ pub(crate) fn classify(
     program: &'static str,
     recorded: &[u32],
 ) -> Vec<Holding> {
+    sorted(
+        holders,
+        program,
+        processes
+            .iter()
+            .filter_map(|process| Some((process.pid, kind_of(holders, process, None, recorded)?))),
+    )
+}
+
+/// What holds a tool's login, by kind, of `listed` read from the process list `all`. A process
+/// no kind's place holds counts as the kind whose place holds its parent: a program an app
+/// starts for itself from outside its bundle, as the Antigravity IDE starts `agy`, is the app's
+/// and quits with it. Only the parent counts, so a program started from a shell the app runs,
+/// in its terminal, is still its own.
+fn classify_listed(
+    listed: &[Listed],
+    all: &[Listed],
+    holders: &[Holder],
+    program: &'static str,
+) -> Vec<Holding> {
+    let parent_of = |one: &Listed| {
+        all.iter()
+            .find(|other| other.pid == one.parent && other.pid != one.pid)
+            .map(Process::from)
+    };
+    sorted(
+        holders,
+        program,
+        listed.iter().filter_map(|one| {
+            let kind = kind_of(holders, &Process::from(one), parent_of(one).as_ref(), &[])?;
+            Some((one.pid, kind))
+        }),
+    )
+}
+
+/// What holds `tool`'s login, by kind, of the processes `by` counts, from one read of the
+/// process list, so a process that starts between two looks is never half counted. `Err` says
+/// why the list did not read, which is not the same as nothing running.
+pub(crate) fn held(ctx: &Context, tool: ProviderId, by: &HeldBy) -> Result<Vec<Holding>, String> {
+    let all = ctx.host().listing()?;
+    let listed: Vec<Listed> = all
+        .iter()
+        .filter(|one| (by.holds)(ctx.os, one))
+        .cloned()
+        .collect();
+    Ok(classify_listed(&listed, &all, by.holders, tool.program()))
+}
+
+// The first kind placed where `process` runs, then the first placed where its parent does, then
+// the one that is anywhere: a tool's list ends with it.
+fn kind_of(
+    holders: &[Holder],
+    process: &Process,
+    parent: Option<&Process>,
+    recorded: &[u32],
+) -> Option<usize> {
+    let placed = |one: &Process| {
+        holders.iter().position(|holder| {
+            holder.location != Location::Anywhere && holder.location.holds(one, recorded)
+        })
+    };
+    placed(process)
+        .or_else(|| parent.and_then(placed))
+        .or_else(|| {
+            holders
+                .iter()
+                .position(|holder| holder.location == Location::Anywhere)
+        })
+}
+
+// Each pid to the kind `kinds` gives it, by its index in `holders`. A kind with nothing
+// running is left out.
+fn sorted(
+    holders: &[Holder],
+    program: &'static str,
+    kinds: impl IntoIterator<Item = (u32, usize)>,
+) -> Vec<Holding> {
     let mut holding: Vec<Holding> = holders
         .iter()
         .map(|&holder| Holding {
@@ -160,13 +238,8 @@ pub(crate) fn classify(
             program,
         })
         .collect();
-    for process in processes {
-        if let Some(found) = holding
-            .iter_mut()
-            .find(|h| h.holder.location.holds(process, recorded))
-        {
-            found.pids.push(process.pid);
-        }
+    for (pid, kind) in kinds {
+        holding[kind].pids.push(pid);
     }
     holding.retain(|h| !h.pids.is_empty());
     holding
@@ -214,6 +287,11 @@ impl Holding {
         }
     }
 
+    /// The phrase with a few of its pids: "the Antigravity IDE (pid 10, 11, 12 and 2 more)".
+    pub(crate) fn phrase_with_pids(&self) -> String {
+        format!("{} (pid {})", self.phrase(), some_of(&self.pids))
+    }
+
     /// What to do, as a clause. Said alone it can say "it" or "them"; beside others it has
     /// to name what it is about.
     fn clause(&self, alone: bool) -> String {
@@ -253,11 +331,7 @@ pub fn described(holding: &[Holding]) -> String {
 
 /// The same, with the pids of each: "2 `codex` sessions (pid 41, 42)".
 pub(crate) fn described_with_pids(holding: &[Holding]) -> String {
-    crate::words::listed(
-        holding
-            .iter()
-            .map(|h| format!("{} (pid {})", h.phrase(), some_of(&h.pids))),
-    )
+    crate::words::listed(holding.iter().map(Holding::phrase_with_pids))
 }
 
 /// Whether what is running reads as more than one thing, for "is" or "are".
@@ -339,6 +413,34 @@ mod tests {
             .iter()
             .map(|h| (h.holder.kind, h.pids.clone()))
             .collect()
+    }
+
+    // Only a direct parent counts, and a process listed as its own parent ends the look.
+    #[test]
+    fn a_program_an_app_starts_for_itself_is_the_apps() {
+        let listed = |pid: u32, parent: u32, path: &str| Listed {
+            pid,
+            parent,
+            path: PathBuf::from(path),
+            package: None,
+            placed: true,
+        };
+        let all = [
+            listed(10, 1, "/Applications/App.app/Contents/MacOS/App"),
+            listed(11, 10, "/home/a/.tool/bin/tool"),
+            listed(12, 10, "/bin/zsh"),
+            listed(13, 12, "/usr/local/bin/tool"),
+            listed(14, 14, "/usr/local/bin/tool"),
+        ];
+        let tools: Vec<Listed> = all
+            .iter()
+            .filter(|one| one.path.ends_with("tool"))
+            .cloned()
+            .collect();
+        assert_eq!(
+            kinds(&classify_listed(&tools, &all, HOLDERS, "tool")),
+            [("app", vec![11]), ("session", vec![13, 14])]
+        );
     }
 
     #[test]

@@ -9,12 +9,32 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- Pitboard shows how many banked resets each Codex account holds, under its limits in
-  `pitboard status` and at the end of its line in the app, where it holds any.
-  `pitboard status --json` gives the count as `usage.banked_resets`.
+- Pitboard shows how many banked resets each Codex account holds: in the account's details in
+  the app, and, where it holds any, at the end of its line in the menu and under its limits in
+  `pitboard status`. `pitboard status --json` gives the count as `usage.banked_resets`.
 - `pitboard spend-reset codex/<label>` spends one of a Codex account's banked resets, which
   resets its limits now, after asking, or with `--yes`. In the app, an account holding any
   offers **Use Banked Reset…** in its menu, which asks first too.
+
+### Changed
+
+- **Breaking:** `usage::Snapshot` in the public API of `pitboard-core` has a new field,
+  `banked_resets`; [its documentation](https://docs.rs/pitboard-core/0.23.0/pitboard_core/)
+  shows it.
+- On macOS, where the Antigravity IDE alone holds Antigravity's login, the app offers to quit
+  it for a switch and opens it again after, as it does the Antigravity app.
+- Pitboard adds an Antigravity account while Antigravity is open.
+- On macOS, Pitboard finds the `agy` the Antigravity app and IDE install in `~/.gemini/bin`.
+- `login_held` and `pitboard doctor` name each Antigravity app once, with a few of its process
+  ids, rather than every process it runs.
+
+### Fixed
+
+- Pitboard shows each of an Antigravity account's limits under the family of models it counts,
+  so Gemini's limits and those of Claude and GPT no longer read as one.
+- Pitboard shows no reset time for an Antigravity limit nobody has used yet, where it said the
+  limit was resetting now.
+- Pitboard shows an Antigravity limit that is used up as full, where it left the limit out.
 
 ## [1.0.0-beta.16] - 2026-11-29
 

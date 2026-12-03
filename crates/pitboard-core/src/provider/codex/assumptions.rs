@@ -461,7 +461,12 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                     `rate_limit_reset_credits` with `available_count` and \
                     `applicable_available_count`, both whole numbers, measured from a live \
                     answer on 2026-12-02, where both were 0; the build of 0.173.0 for macOS \
-                    on Apple silicon holds `rate_limit_reset_credits` and `available_count`",
+                    on Apple silicon holds `rate_limit_reset_credits` and `available_count`. \
+                    Codex's own client reads `available_count` alone: the build of 0.162.0 \
+                    for macOS on Apple silicon, read as bytes on 2026-12-03, gives \
+                    `RateLimitStatusPayload` a `rate_limit_reset_credits` that is a \
+                    `RateLimitResetCreditsSummary` of one element, `available_count`, and \
+                    holds no `applicable_available_count`",
         verified_against: "0.169.0",
         depends: "provider::codex::api::usage, and every limit and banked reset Pitboard \
                   shows for a Codex account",
@@ -470,6 +475,7 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
             "chatgpt-account-id",
             "used_percent",
             "limit_window_seconds",
+            "RateLimitResetCreditsSummary",
         ],
         absent: &[],
     },

@@ -1,7 +1,7 @@
 //! One account, as a group of the accounts page: its name, the tool it is for and its plan, and
 //! at the end of its header that it is in use, that a switch to it is under way, or its button,
 //! and a menu of what else it offers. Its rows are each of its limits, its email address, what
-//! needs doing about it, its sign-in and its warm-up.
+//! needs doing about it, its sign-in, the banked resets it holds and its warm-up.
 //!
 //! What the menu offers is the group's own actions under `account.`, one for each kind of
 //! action the model offers, dimmed while the model holds it back. An action the model asks a
@@ -62,6 +62,7 @@ struct Details {
     runs_out: Option<String>,
     notes: Vec<AccountNote>,
     sign_in: Option<String>,
+    banked_resets: Option<String>,
     warm: Option<(String, pitboard_model::Choice)>,
     offered: Option<Intent>,
 }
@@ -72,6 +73,7 @@ impl Details {
             email,
             sign_in,
             warm,
+            banked_resets,
             ..
         } = &item.detail;
         Details {
@@ -79,6 +81,7 @@ impl Details {
             runs_out: item.runs_out.clone(),
             notes: item.notes.clone(),
             sign_in: sign_in.clone(),
+            banked_resets: banked_resets.clone(),
             warm: (warm.as_ref()).map(|warm| (warm.said.clone(), warm.settings.clone())),
             offered: offered(item),
         }
@@ -350,6 +353,9 @@ impl AccountGroup {
         }
         if let Some(sign_in) = &details.sign_in {
             rows.push(property(&words.sign_in, sign_in).upcast());
+        }
+        if let Some(banked_resets) = &details.banked_resets {
+            rows.push(property(&words.banked_resets, banked_resets).upcast());
         }
         if let Some((said, settings)) = &details.warm {
             let row = property(&words.warm_up, said);

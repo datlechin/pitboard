@@ -239,6 +239,10 @@ pub struct AccountDetail {
     pub read: Option<String>,
     // the account's notes its values don't say: old numbers, or a login Pitboard can't use
     pub notes: Vec<AccountNote>,
+    /// How many banked resets it holds, "2" or "None", where its service says: a Codex
+    /// account's.
+    #[uniffi(default)]
+    pub banked_resets: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]

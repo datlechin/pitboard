@@ -906,7 +906,7 @@ pub enum Error {
     )]
     AppStateUnknown { app: &'static str, why: String },
 
-    // Each running thing that holds the login, as `agy (pid 812)`.
+    // Each kind of thing that holds the login, as `the Antigravity IDE (pid 812, 813)`.
     #[error("{}", login_held(*tool, holding))]
     LoginHeld {
         tool: ProviderId,

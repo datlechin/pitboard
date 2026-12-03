@@ -124,7 +124,7 @@ expression: "serde_json :: json! ({ \"exit\" : code, \"envelope\" : value })"
           "usage": {
             "source": "live",
             "observed_at": "[time]",
-            "banked_resets": null,
+            "banked_resets": 2,
             "windows": [
               {
                 "kind": "session",

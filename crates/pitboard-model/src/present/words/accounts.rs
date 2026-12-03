@@ -388,6 +388,14 @@ pub(crate) fn with_banked_resets(summary: &str, count: u32) -> String {
     format!("{summary}. {}", pitboard_core::words::banked_resets(count))
 }
 
+/// How many banked resets an account holds, beside "Banked Resets" in its details.
+pub(crate) fn banked_resets_held(count: u32) -> String {
+    match count {
+        0 => "None".into(),
+        count => count.to_string(),
+    }
+}
+
 pub(crate) fn pace_forecast(limit: &str, seconds: i64) -> String {
     super::typeset(&capitalised(&pitboard_core::words::runs_out(
         limit, seconds,

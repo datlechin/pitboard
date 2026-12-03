@@ -222,10 +222,10 @@ impl AccountMade {
         AccountMade { windows, ..self }
     }
 
-    /// Holding `count` banked resets, as its service said.
-    pub(crate) fn banked(self, count: u32) -> AccountMade {
+    /// Holding the banked resets its service said, or none it said anything of.
+    pub(crate) fn banked_resets(self, banked_resets: Option<u32>) -> AccountMade {
         AccountMade {
-            banked_resets: Some(count),
+            banked_resets,
             ..self
         }
     }

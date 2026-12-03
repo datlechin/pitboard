@@ -3,6 +3,7 @@
 
 use super::{Check, ok, warn};
 use crate::context::Context;
+use crate::holder::Holding;
 use crate::provider::agy::{document, live::AgyLogin, paths};
 use crate::provider::{Provider, ProviderId};
 use crate::state::State;
@@ -14,8 +15,8 @@ pub(crate) struct AgyFacts {
     pub(crate) enrolled: usize,
     // Whose login is stored and where, `Ok(None)` for none, and why it did not read.
     pub(crate) login: Result<Option<(String, Backend)>, String>,
-    // Each thing that holds the login now, as `agy (pid 812)`; `None` where nobody can tell.
-    pub(crate) holding: Option<Vec<String>>,
+    // What holds the login now, by kind; `None` where nobody can tell.
+    pub(crate) holding: Option<Vec<Holding>>,
     pub(crate) terms_read: bool,
 }
 
@@ -54,13 +55,7 @@ pub(super) fn agy_facts(ctx: &Context, state: Option<&State>) -> AgyFacts {
         });
     facts.holding = crate::provider::agy::engine::Agy
         .held_by()
-        .and_then(
-            |held| match crate::quiet::open(ctx, |one, _| (held.holds)(ctx.os, one)) {
-                crate::quiet::Open::No => Some(Vec::new()),
-                crate::quiet::Open::Yes(listed) => Some(crate::quiet::named(&listed)),
-                crate::quiet::Open::Unknown(_) => None,
-            },
-        );
+        .and_then(|by| crate::holder::held(ctx, ProviderId::Agy, &by).ok());
     facts
 }
 
@@ -106,7 +101,15 @@ pub(super) fn judge_agy(facts: &AgyFacts) -> Vec<Check> {
         Some(holding) => warn(
             "agy_holding",
             "what holds it",
-            format!("{} runs", crate::words::listed(holding.clone())),
+            format!(
+                "{} {}",
+                crate::holder::described_with_pids(holding),
+                if crate::holder::plural(holding) {
+                    "run"
+                } else {
+                    "runs"
+                }
+            ),
             "A switch waits until each is closed: quit Antigravity and its IDE, and every agy.",
         ),
         None => warn(
@@ -167,14 +170,32 @@ mod tests {
 
     #[test]
     fn what_holds_it_and_a_missing_agy_are_warned_of() {
+        let held = |kind: &str, pids: &[u32]| Holding {
+            holder: *(crate::provider::agy::holders::HOLDERS.iter())
+                .find(|holder| holder.kind == kind)
+                .unwrap(),
+            pids: pids.to_vec(),
+            program: "agy",
+        };
         let checks = judge_agy(&AgyFacts {
             program: None,
-            holding: Some(vec!["agy (pid 812)".into()]),
+            holding: Some(vec![held("antigravity_program", &[812])]),
             ..facts()
         });
         assert_eq!(checks[0].level, Level::Warn);
         assert_eq!(checks[2].level, Level::Warn);
-        assert!(checks[2].detail.contains("agy (pid 812)"));
+        assert_eq!(
+            checks[2].detail,
+            "1 other Antigravity program, such as `agy` (pid 812) runs"
+        );
+        let ide = judge_agy(&AgyFacts {
+            holding: Some(vec![held("antigravity_ide", &[10, 11, 12, 13, 14])]),
+            ..facts()
+        });
+        assert_eq!(
+            ide[2].detail, "the Antigravity IDE (pid 10, 11, 12 and 2 more) runs",
+            "every process of the IDE is one thing that runs"
+        );
         let unknown = judge_agy(&AgyFacts {
             holding: None,
             ..facts()

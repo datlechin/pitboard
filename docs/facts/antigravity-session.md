@@ -103,10 +103,12 @@ security find-generic-password -s gemini -a antigravity -w | wc -c
 
 ## 6. What holds the login, by name
 
-With the app, the IDE and an `agy` session open, record each program's name, never its
-arguments: `ps -axo comm | grep -iE 'agy|antigravity|language_server'` on macOS and Linux, and
-`Get-Process | Where-Object Name -match 'agy|antigravity|language_server' | Select Name, Path`
-on Windows.
+With the app, the IDE and an `agy` session open, record each program's name and which of them
+started it, never its arguments: `ps -axo pid,ppid,comm | grep -iE
+'agy|antigravity|language_server'` on macOS and Linux, and `Get-CimInstance Win32_Process |
+Where-Object Name -match 'agy|antigravity|language_server' | Select ProcessId,
+ParentProcessId, Name, ExecutablePath` on Windows. Pitboard counts an `agy` the IDE starts from
+outside its bundle as the IDE by its parent (`holder::classify_listed`).
 
 ## Results
 
