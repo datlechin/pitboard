@@ -1,8 +1,9 @@
 //! Spending one of a Codex account's banked resets, which resets its limits now, under the lock
 //! every change takes. As Codex's own client does (`codex_banked_reset_spend`), it lists the
 //! banked resets the account holds, then spends one by its id under a key of its own, which
-//! OpenAI answers once. The one that lapses first is spent. Whatever comes of it, the account's
-//! reading is asked again, so what it holds is what OpenAI says and not a count kept here.
+//! OpenAI answers once. Pitboard picks the one that lapses first, so none it could have spent
+//! lapses unspent. Whatever comes of it, the account's reading is asked again, so what it holds
+//! is what OpenAI says and not a count kept here.
 
 use super::{Result, Settled, identify, renew};
 use crate::error::{Cause, Error};
@@ -64,7 +65,8 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
                     || Error::BankedResetRefused {
                         label: label.clone(),
                         cause: Some(Cause::Unreachable),
-                        detail: "OpenAI could not be reached to renew its parked login".into(),
+                        detail: "its parked login needs renewing, and OpenAI did not renew it now"
+                            .into(),
                     },
                 )?;
             }
@@ -102,7 +104,7 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
     };
 
     let credits = engine::reset_credits(ctx, &login).map_err(|error| failed(error, true))?;
-    let Some(credit) = lapses_first(&credits) else {
+    let Some(credit) = lapses_first(&credits, ctx.now()) else {
         read_again();
         return Err(Error::BankedResetNoneHeld { label });
     };
@@ -115,6 +117,11 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
             limits,
             left: reading.and_then(|reading| reading.banked_resets),
         }),
+        Ok(Spend::AlreadySpent) => Err(Error::BankedResetRefused {
+            label,
+            cause: None,
+            detail: "OpenAI said the one Pitboard picked had been spent already".into(),
+        }),
         Ok(Spend::NothingToReset) => Err(Error::BankedResetNothingToReset { label }),
         Ok(Spend::NoneHeld) => Err(Error::BankedResetNoneHeld { label }),
         Err(error) => {
@@ -124,10 +131,12 @@ pub(crate) fn spend(settled: Settled, key: &Key) -> Result<Spent> {
     }
 }
 
-// The banked reset to spend: the one that lapses first, and one with no end last.
-fn lapses_first(credits: &[Credit]) -> Option<&Credit> {
+// The banked reset to spend: of those that have not lapsed by `now`, the one that lapses
+// first, and one with no end last.
+fn lapses_first(credits: &[Credit], now: i64) -> Option<&Credit> {
     credits
         .iter()
+        .filter(|credit| credit.expires_at.is_none_or(|at| at > now))
         .min_by_key(|credit| credit.expires_at.unwrap_or(i64::MAX))
 }
 
@@ -188,7 +197,7 @@ mod tests {
     }
 
     /// A parked account lists its banked resets with its own login and spends the one that
-    /// lapses first, under a key of its own each time, then says how many it holds after, as
+    /// lapses first of those that have not lapsed already, under a key of its own each time, then says how many it holds after, as
     /// OpenAI then says.
     #[test]
     fn a_parked_account_spends_the_banked_reset_that_lapses_first() {
@@ -200,6 +209,7 @@ mod tests {
                 &access,
                 Answer::Give(vec![
                     credit("lasts", None),
+                    credit("lapsed", Some(NOW - 60)),
                     credit("later", Some(NOW + 20 * 86_400)),
                     credit("sooner", Some(NOW + 86_400)),
                 ]),
@@ -301,12 +311,13 @@ mod tests {
     }
 
     /// What OpenAI says spent nothing is a refusal, in its own code, and the reading is asked
-    /// again all the same.
+    /// again all the same. One another request spent first is not taken for this one's.
     #[test]
     fn what_spent_nothing_is_refused_in_its_own_code() {
         for (answer, code) in [
             (Spend::NoneHeld, "banked_reset_none_held"),
             (Spend::NothingToReset, "banked_reset_nothing_to_reset"),
+            (Spend::AlreadySpent, "banked_reset_refused"),
         ] {
             let m = codex_machine(code);
             let access = codex_access("there-refresh");

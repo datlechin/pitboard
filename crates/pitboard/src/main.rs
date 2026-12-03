@@ -1535,7 +1535,12 @@ fn main() -> ExitCode {
         Command::SpendReset { label, yes } => {
             // A spent reset is not given back.
             let question = pitboard_core::words::spend_reset_question(&label);
-            match Confirm::of(&pitboard, yes, cli.json, terminal()).ask("spend-reset", &question) {
+            let confirm = match Confirm::of(&pitboard, yes, cli.json, terminal()) {
+                // A label that names no account gets its own error, as `forget`'s does.
+                Confirm::Refuse if pitboard.account(&label).is_none() => Confirm::Go,
+                confirm => confirm,
+            };
+            match confirm.ask("spend-reset", &question) {
                 Ok(true) => spend_reset(&pitboard, &label),
                 Ok(false) => return ExitCode::SUCCESS,
                 Err(refused) => Report::failed(Some("spend-reset"), refused),

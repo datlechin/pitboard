@@ -115,9 +115,10 @@ pub struct Credit {
 #[cfg_attr(not(feature = "test-support"), allow(unreachable_pub))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Spend {
-    /// It was spent, and reset this many of the account's limits. Also what a spend already
-    /// answered says, asked again under the same key.
+    /// It was spent, and reset this many of the account's limits.
     Reset { limits: u32 },
+    /// It had been spent already, by another request than this one, so this one spent none.
+    AlreadySpent,
     /// None of the account's limits had anything to reset, so it was not spent.
     NothingToReset,
     /// The account no longer holds it.
@@ -482,13 +483,16 @@ fn epoch_seconds(at: &Value) -> Option<i64> {
 // taken for a spend.
 fn spent(body: &Value) -> Result<Spend, ProviderError> {
     match body.get("code").and_then(Value::as_str) {
-        Some("reset" | "already_redeemed") => Ok(Spend::Reset {
+        Some("reset") => Ok(Spend::Reset {
             limits: body
                 .get("windows_reset")
                 .and_then(Value::as_u64)
                 .and_then(|count| u32::try_from(count).ok())
                 .unwrap_or(0),
         }),
+        // Each spend is asked under a key of its own and never again, so this is another
+        // request's spend, such as the ChatGPT app's, and not this one's.
+        Some("already_redeemed") => Ok(Spend::AlreadySpent),
         Some("nothing_to_reset") => Ok(Spend::NothingToReset),
         Some("no_credit") => Ok(Spend::NoneHeld),
         other => Err(malformed(format!(
@@ -725,8 +729,8 @@ mod tests {
         assert_eq!(spent(&measured).ok(), Some(Spend::NoneHeld));
         let reset = serde_json::json!({"code": "reset", "credit": {}, "windows_reset": 2});
         assert_eq!(spent(&reset).ok(), Some(Spend::Reset { limits: 2 }));
-        let again = serde_json::json!({"code": "already_redeemed"});
-        assert_eq!(spent(&again).ok(), Some(Spend::Reset { limits: 0 }));
+        let elsewhere = serde_json::json!({"code": "already_redeemed"});
+        assert_eq!(spent(&elsewhere).ok(), Some(Spend::AlreadySpent));
         let nothing = serde_json::json!({"code": "nothing_to_reset", "windows_reset": 0});
         assert_eq!(spent(&nothing).ok(), Some(Spend::NothingToReset));
         for unknown in [

@@ -379,6 +379,17 @@ fn an_account_holding_no_banked_reset_is_refused() {
     assert_eq!(envelope(&out)["error"]["code"], "banked_reset_none_held");
 }
 
+/// A label that names no account is said to be one, with nobody to ask and no `--yes` too,
+/// as `forget` says it, and not a confirmation it cannot be given.
+#[test]
+fn spending_one_of_an_unknown_account_says_it_is_unknown() {
+    let env = two_codex_accounts("codex-spend-unknown");
+
+    let (out, _, code) = env.run(&["--json", "spend-reset", "codex/wrok"]);
+    assert_eq!(code, 1, "{out}");
+    assert_eq!(envelope(&out)["error"]["code"], "account_unknown");
+}
+
 /// OpenAI's usage answer says how many banked resets the account holds
 /// (`codex_usage_endpoint`). `status` says so under its limits, and the reading keeps it, so
 /// `--offline` says it too.
