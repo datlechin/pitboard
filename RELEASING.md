@@ -270,6 +270,10 @@ and `WINDOWS_SIGNING_POLICY` to `release-signing`.
 SignPath project as an artifact configuration whose slug is the file's name, and add it again
 whenever the file changes.
 
+Install [SignPath's GitHub App](https://github.com/apps/signpath) on this repository alone,
+before the first signed tag. SignPath reads the run's origin through it: without it, the submit
+step fails with `Failed to retrieve GitHub App token`.
+
 From major version 1, the guard refuses an rc or a full release while `WINDOWS_SIGNER` is
 unset, and any release that sets it without `WINDOWS_SIGNER_SUBJECT`. A beta with no signer
 ships its Windows files unsigned. Once a signer is set, every Windows release is signed,
