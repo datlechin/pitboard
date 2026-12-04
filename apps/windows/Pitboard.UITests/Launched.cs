@@ -513,7 +513,7 @@ internal sealed class Launched : IDisposable
         Automation.Dispose();
         if (_ownsHomes)
         {
-            _root.Delete(recursive: true);
+            Remove(_root.FullName);
         }
     }
 
@@ -528,9 +528,31 @@ internal sealed class Launched : IDisposable
 
             return true;
         }
-        catch (Exception held) when (held is IOException or UnauthorizedAccessException)
+        catch (UnauthorizedAccessException)
+        {
+            Unmark(folder);
+            return false;
+        }
+        catch (IOException)
         {
             return false;
+        }
+    }
+
+    // A full release's WinSparkle checks the feed through WinINet, whose Content.IE5 in the scratch homes
+    // Directory.Delete refused with access denied, on CI at 1.0.0: its attributes go first.
+    private static void Unmark(string folder)
+    {
+        try
+        {
+            foreach (var entry in new DirectoryInfo(folder).EnumerateFileSystemInfos("*", SearchOption.AllDirectories))
+            {
+                entry.Attributes = entry is DirectoryInfo ? FileAttributes.Directory : FileAttributes.Normal;
+            }
+        }
+        catch (Exception held) when (held is IOException or UnauthorizedAccessException)
+        {
+            // Remove tries again.
         }
     }
 }

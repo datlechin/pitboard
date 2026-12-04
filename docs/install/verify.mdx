@@ -71,7 +71,7 @@ Select-String -Path SHA256SUMS -Pattern (Get-ChildItem Pitboard-*.msi, pitboard-
 
 It prints the line of `SHA256SUMS` for each installer and zip in the folder that matches. A file whose line it does not print differs from the one the release published.
 
-Homebrew and the install script check what they install against these checksums, and refuse a download changed on the release page later. apt, dnf and zypper check what they install from Pitboard's repository against its signatures, as [Check the signature](#check-the-signature) says. On Windows, nothing checks an installer or a zip for you.
+Homebrew, Scoop and the install script check what they install against these checksums, and refuse a download changed on the release page later. apt, dnf and zypper check what they install from Pitboard's repository against its signatures, as [Check the signature](#check-the-signature) says. On Windows, Scoop checks the zip it installs, and nothing else checks an installer or a zip for you.
 
 ## Check the install script
 
@@ -127,7 +127,13 @@ The macOS command line and app are signed with a Developer ID and notarised by A
     Get-AuthenticodeSignature Pitboard-v<version>-windows-x64.msi
     ```
 
-    For a file that is not signed, its `Status` reads `NotSigned`. The release workflow checks each program of a release with no signer this way.
+    From 1.0.0, its `Status` reads `Valid`. To see who signed it, run:
+
+    ```powershell
+    (Get-AuthenticodeSignature Pitboard-v<version>-windows-x64.msi).SignerCertificate.Subject
+    ```
+
+    It prints `CN=SignPath Foundation, O=SignPath Foundation, L=Lewes, S=Delaware, C=US`. A beta published before 1.0.0 is not signed: its `Status` reads `NotSigned`.
   </Tab>
   <Tab title="Linux">
     On Fedora or openSUSE, import the repository key, then check an RPM package in its folder:

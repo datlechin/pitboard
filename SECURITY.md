@@ -14,8 +14,7 @@ Each of the app's account windows keeps a claude.ai or chatgpt.com sign-in.
 | 0.15, the last 0.x line, for three months after 1.0.0 is published | Security fixes only |
 | Earlier releases and betas | No |
 
-Pitboard for Windows is in beta. A fix ships in the next release or beta, and a security fix
-for 0.15 in a 0.15 release. To update, follow
+A fix ships in the next release or beta, and a security fix for 0.15 in a 0.15 release. To update, follow
 [Update Pitboard](https://docs.usepitboard.com/install#update-pitboard).
 
 ## Report a vulnerability
@@ -75,8 +74,7 @@ works.
 - `PITBOARD_API_BASE`, for tests, sends requests only to a loopback IP address.
 - Every release file is attested. See
   [Verify a download](https://docs.usepitboard.com/install/verify).
-- On macOS and Linux, the install script and casks install only files matching the release's
-  checksums.
+- The install script, the casks and Scoop install only files matching the release's checksums.
 - On Linux, apt, dnf and zypper install from Pitboard's repository only what its signed indices
   list, and each RPM package is signed with the repository key.
 - On macOS, the app installs only an update signed with its update key or, in a Developer ID

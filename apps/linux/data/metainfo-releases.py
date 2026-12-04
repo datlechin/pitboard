@@ -1,10 +1,11 @@
 # Prints the app's metainfo: the template given, with its @RELEASES@ line made AppStream 1.0's
 # <releases>, one <release> for each released section of the changelog given from 1.0 on, in its
 # order. The 0.x releases never had the Linux app, and a software centre shows the newest stable
-# release listed as the app's (docs/facts/linux-app.md, The metainfo). Each kind of change is a
-# <p> of its name over a <ul>, a bullet an <li>, a code span <code>, bold <em> and a link its
-# text. Anything else a section holds is refused, never dropped, and so is a web address, which
-# AppStream takes for a link a description cannot hold.
+# release listed as the app's (docs/facts/linux-app.md, The metainfo). A beta's version takes a
+# tilde for its hyphen, as the packages' do, so AppStream orders it before its release. Each kind
+# of change is a <p> of its name over a <ul>, a bullet an <li>, a code span <code>, bold <em> and
+# a link its text. Anything else a section holds is refused, never dropped, and so is a web
+# address, which AppStream takes for a link a description cannot hold.
 import re
 import sys
 from pathlib import Path
@@ -134,7 +135,8 @@ def element(found):
     lines = ["<releases>"]
     for release in found:
         kind = "development" if "-" in release["version"] else "stable"
-        version, date = quoteattr(release["version"]), quoteattr(release["date"])
+        version = quoteattr(release["version"].replace("-", "~"))
+        date = quoteattr(release["date"])
         lines.append(f"  <release version={version} date={date} type={quoteattr(kind)}>")
         lines += ["    <description>", *("      " + l for l in described(release))]
         lines += ["    </description>", "  </release>"]

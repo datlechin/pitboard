@@ -86,12 +86,13 @@ def said(element):
 
 
 class MetainfoReleases(unittest.TestCase):
+    # A beta's version carries a tilde, which AppStream orders before the release it leads to.
     def test_each_1_x_release_is_a_release_in_its_order_and_the_rest_are_left_out(self):
         component = made(SMALL_TEMPLATE, CHANGELOG)
         releases = component.findall("releases/release")
         self.assertEqual(
             [(r.get("version"), r.get("date"), r.get("type")) for r in releases],
-            [("1.0.0", "2026-11-30", "stable"), ("1.0.0-beta.2", "2026-10-19", "development")],
+            [("1.0.0", "2026-11-30", "stable"), ("1.0.0~beta.2", "2026-10-19", "development")],
         )
         self.assertNotIn("nobody has been given", said(component))
         self.assertNotIn("before the Linux app", said(component))
@@ -164,7 +165,7 @@ class MetainfoReleases(unittest.TestCase):
         component = made(TEMPLATE.read_text(encoding="utf-8"), changelog)
         versions = [r.get("version") for r in component.findall("releases/release")]
         headings = [
-            line.split("]")[0][4:]
+            line.split("]")[0][4:].replace("-", "~")
             for line in changelog.split("\n")
             if line.startswith("## [") and not line.startswith(("## [Unreleased]", "## [0."))
         ]
