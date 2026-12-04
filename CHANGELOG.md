@@ -7,6 +7,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+_On macOS, an update may take away a widget or control you placed, which then needs adding
+again._
+
 ### Added
 
 - Pitboard shows the banked resets each Claude Code and Codex account holds: how many in all at
@@ -27,6 +32,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Pitboard for Windows is out of beta, and SignPath Foundation signs its programs and
+  installers.
+- The Linux app is out of beta: the `stable` suite of Pitboard's Linux repository holds it.
 - **Breaking:** In the public API of `pitboard-core`, `usage::Snapshot` has a new field,
   `banked_resets`, which lists the new module `banked`'s `Held`, `status::Report` has a new
   field, `order`, and `usage::Order` has a new variant, `InYourOrder`;
@@ -1725,7 +1733,8 @@ again._
 - Pitboard keeps an audit log of every change it makes.
 - The account index is schema 3, with one parked login per account and its expiry.
 
-[Unreleased]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.16...HEAD
+[Unreleased]: https://github.com/datlechin/pitboard/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.16...v1.0.0
 [1.0.0-beta.16]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.15...v1.0.0-beta.16
 [1.0.0-beta.15]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.14...v1.0.0-beta.15
 [1.0.0-beta.14]: https://github.com/datlechin/pitboard/compare/v1.0.0-beta.13...v1.0.0-beta.14

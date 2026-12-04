@@ -33,7 +33,7 @@ test("offers Scoop with the bucket's own lines, from the first full release it h
   );
 });
 
-// A channel's setup is the repository page's, which sets up the beta channel and moves to stable.
+// A channel's setup is the repository page's, which sets up the stable channel and moves to beta.
 const repository = repo("docs/install/linux-repository.mdx");
 const lines = new Set(repository.split("\n").map((l) => l.trim()));
 const everyWay = (release: { prerelease: boolean }) => Object.values(linuxWays(release)).flat();

@@ -61,7 +61,7 @@ Two exceptions to one rule make a table.
 ## Systems
 
 The command line and the app run on macOS, Windows and Linux. Pitboard switches Claude Desktop
-on macOS only. Pitboard for Windows is in beta, and only the install pages say so.
+on macOS only.
 
 - Write what every system shares once. A difference on one system is an exception, in its own
   sentence or paragraph that starts with the system: "On Windows, the directory is

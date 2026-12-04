@@ -6,7 +6,7 @@ description: "Set up Pitboard's repository for apt, dnf or zypper, choose its ch
 
 `packages.usepitboard.com` gives apt, dnf and zypper the app and the command line, for x86_64 and aarch64. The app needs Debian 13, Ubuntu 26.04, Fedora 43 and later, or openSUSE Tumbleweed, with GNOME or KDE Plasma.
 
-Until 1.0.0, Pitboard's packages are in the beta channel alone, which these steps set up.
+These steps set up the `stable` channel, which holds the most recent full release. [Choose a channel](#choose-a-channel) says how to get betas too.
 
 Its indices and RPM packages are signed with Pitboard's repository key, whose fingerprint is `22DCF748069770D807A1804F47C507760C9A97E3`. Go on only if your system shows the same.
 
@@ -20,7 +20,7 @@ On Debian 13 and Ubuntu 26.04:
 
     ```sh
     sudo curl -fsSL -o /usr/share/keyrings/pitboard-archive-keyring.pgp https://packages.usepitboard.com/pitboard-archive-keyring.pgp
-    sudo curl -fsSL -o /etc/apt/sources.list.d/pitboard-beta.sources https://packages.usepitboard.com/pitboard-beta.sources
+    sudo curl -fsSL -o /etc/apt/sources.list.d/pitboard.sources https://packages.usepitboard.com/pitboard.sources
     sudo curl -fsSL -o /etc/apt/preferences.d/pitboard.pref https://packages.usepitboard.com/pitboard.pref
     ```
   </Step>
@@ -53,7 +53,7 @@ On Debian 13 and Ubuntu 26.04:
 On Fedora 43 and later:
 
 ```sh
-sudo dnf config-manager addrepo --from-repofile=https://packages.usepitboard.com/pitboard-beta.repo
+sudo dnf config-manager addrepo --from-repofile=https://packages.usepitboard.com/pitboard.repo
 sudo dnf install pitboard-app
 ```
 
@@ -74,7 +74,7 @@ Enter `y` if the fingerprint matches. dnf asks again before it installs the pack
 On openSUSE Tumbleweed:
 
 ```sh
-sudo zypper addrepo --refresh https://packages.usepitboard.com/pitboard-beta.repo
+sudo zypper addrepo --refresh https://packages.usepitboard.com/pitboard.repo
 sudo zypper install pitboard-app
 ```
 
@@ -91,31 +91,29 @@ On KDE Plasma 6.4 or later, install `pitboard-plasma-widget` as you installed th
 | `beta` | Each beta and each full release, whichever is higher | `pitboard-beta.sources` and `pitboard-beta.repo` |
 | `stable` | The most recent full release | `pitboard.sources` and `pitboard.repo` |
 
-Until 1.0.0, `stable` holds no release. apt refuses it with `does not have a Release file`, dnf says `Usable URL not found`, and zypper says `Repository type can't be determined`.
-
 To move to the other channel, replace its setup file. The version installed stays until the other channel holds a higher one. With apt:
 
 ```sh
-sudo rm /etc/apt/sources.list.d/pitboard-beta.sources
-sudo curl -fsSL -o /etc/apt/sources.list.d/pitboard.sources https://packages.usepitboard.com/pitboard.sources
+sudo rm /etc/apt/sources.list.d/pitboard.sources
+sudo curl -fsSL -o /etc/apt/sources.list.d/pitboard-beta.sources https://packages.usepitboard.com/pitboard-beta.sources
 sudo apt update
 ```
 
 With dnf:
 
 ```sh
-sudo rm /etc/yum.repos.d/pitboard-beta.repo
-sudo dnf config-manager addrepo --from-repofile=https://packages.usepitboard.com/pitboard.repo
+sudo rm /etc/yum.repos.d/pitboard.repo
+sudo dnf config-manager addrepo --from-repofile=https://packages.usepitboard.com/pitboard-beta.repo
 ```
 
 With zypper:
 
 ```sh
-sudo zypper removerepo pitboard-beta
-sudo zypper addrepo --refresh https://packages.usepitboard.com/pitboard.repo
+sudo zypper removerepo pitboard
+sudo zypper addrepo --refresh https://packages.usepitboard.com/pitboard-beta.repo
 ```
 
-These move from `beta` to `stable`. To move back, swap `pitboard` and `pitboard-beta` in them.
+These move from `stable` to `beta`. To move back, swap `pitboard-beta` and `pitboard` in them.
 
 On openSUSE, `zypper dup` installs the version the channel holds, even one lower than the version installed.
 

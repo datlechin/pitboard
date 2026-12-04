@@ -1,10 +1,21 @@
 ---
 title: "Other ways to install"
 sidebarTitle: "Other ways"
-description: "Install Pitboard with Cargo or from a release file, or build the app from source."
+description: "Install Pitboard with Scoop, Cargo or a release file, or build the app from source."
 ---
 
 [Install Pitboard](/install) gives the app, the install script and Homebrew, and how to update each way.
+
+## Scoop
+
+On Windows, [Scoop](https://scoop.sh) installs the command line from Pitboard's bucket, which holds the most recent full release:
+
+```powershell
+scoop bucket add pitboard https://github.com/datlechin/scoop-bucket
+scoop install pitboard/pitboard
+```
+
+To update, run `scoop update pitboard`. Scoop installs `pitboard.exe` without the app.
 
 ## Cargo
 
@@ -16,13 +27,6 @@ cargo install --locked pitboard
 ```
 
 Neither installs the man page or the completions. [`pitboard manpage`](/reference/integration-commands#manpage) and [`pitboard completions`](/reference/integration-commands#completions) print them. To update, run the same command again.
-
-On Windows, name the version. Without one, Cargo installs the most recent full release, and a Windows build of a release before 1.0.0 changes nothing: it refuses with [`windows_not_released`](/reference/errors#windows). Give the version of the newest Windows release, which [Download Pitboard](https://usepitboard.com/download#windows) shows:
-
-```powershell
-cargo binstall pitboard@<version>
-cargo install --locked pitboard@<version>
-```
 
 On Windows, building from source needs Rust's MSVC toolchain on x64 or ARM64, and clang as well on ARM64.
 
