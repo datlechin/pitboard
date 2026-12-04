@@ -599,6 +599,12 @@ and `contents/ui/{main,Feed,FullRepresentation,AccountRow}.qml`, is installed wh
   show stable releases alone (AppStream's Releases page, freedesktop.org). Pitboard for Linux
   ships in 1.x, never in 0.x, and listed, 0.15.2 would read as the app's newest stable
   release. So the metainfo lists the releases from 1.0.0-beta.1 on.
+- AppStream 1.0.5 compares versions as Debian does: a hyphen ends the version and starts a
+  revision, and a tilde sorts before anything, the end of the string included
+  (`src/as-vercmp.c:52,115-117`). `1.0.0-beta.16` so reads as version `1.0.0` with a revision
+  and sorts above `1.0.0`, and `appstreamcli validate` fails with `releases-not-in-order` once
+  1.0.0 is listed above it. So the metainfo writes a beta as `1.0.0~beta.16`, as the packages
+  do.
 - `appstreamcli news-to-metainfo` reads GNOME's NEWS form, a `Version` line over a `~~~~` or
   `----` rule with `Released:` under it (`src/as-news-convert.c:522-640`), not Keep a
   Changelog's headings, so the script reads CHANGELOG.md itself.
