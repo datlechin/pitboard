@@ -356,7 +356,7 @@ public sealed class SettingsPageTests
         Assert.Contains(new Intent.SetAtLimitShare(96), model.Sent);
 
         var order = Views.Element<ComboBox>(page, "settings.atLimitOrder");
-        CollectionAssert.AreEqual(new object[] { "Most left", "Resets soonest" }, order.Items.ToArray());
+        CollectionAssert.AreEqual(new object[] { "Most left", "Resets soonest", "In your order" }, order.Items.ToArray());
         Assert.AreEqual("Use first", AutomationProperties.GetName(order));
         order.SelectedIndex = 1;
         Assert.Contains(new Intent.SetOrder(SwitchOrder.ResetsSoonest), model.Sent);
