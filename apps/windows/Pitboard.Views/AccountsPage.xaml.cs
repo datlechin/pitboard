@@ -134,7 +134,8 @@ public sealed partial class AccountsPage : Page
 
     public static Visibility SignInShown(AccountItem item) => Look.Shown(item.Detail.SignIn is not null);
 
-    public static HeldResets[] BankedResetsOf(AccountItem item) => [.. item.Detail.BankedResets];
+    // Bound in the row's ItemsHeader, so before it opens too; a detail made without the list holds none.
+    public static HeldResets[] BankedResetsOf(AccountItem item) => item.Detail.BankedResets is { } held ? [.. held] : [];
 
     public static string WarmOf(AccountItem item) => item.Detail.Warm?.Said ?? "";
 
