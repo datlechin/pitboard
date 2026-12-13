@@ -15,7 +15,7 @@
     "format": "prettier --write ."
   },
   "dependencies": {
-    "@astrojs/rss": "4.0.19",
+    "@astrojs/rss": "4.0.20",
     "@astrojs/sitemap": "3.7.6",
     "@tailwindcss/vite": "4.3.5",
     "astro": "7.4.13",
