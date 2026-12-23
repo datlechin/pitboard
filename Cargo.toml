@@ -58,7 +58,7 @@ libc = "0.2"
 machine-uid = "0.6"
 # The system's own notice of a write to Pitboard's directory: inotify, FSEvents and
 # ReadDirectoryChangesW behind one API, where each front end otherwise looked every 2 seconds.
-notify = "8.2"
+notify = "9.0"
 mockito = "1.7.2"
 serde = { version = "1", features = ["derive"] }
 # raw_value: a settings file's untouched values are written back byte for byte.
