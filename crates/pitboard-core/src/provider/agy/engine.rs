@@ -186,6 +186,13 @@ impl Provider for Agy {
 
     // A login through workforce identity federation is an organisation's, not a person's own.
     fn refuses(&self, _ctx: &Context, document: &Value, _owner: &Owner) -> Option<String> {
+        if document::unfinished(document) {
+            return Some(
+                "`agy` reads this login as signed out, because its sign-in stopped before a \
+                 plan or a Google Cloud project was chosen"
+                    .to_owned(),
+            );
+        }
         ["wif_provider", "saved_wif_provider"]
             .into_iter()
             .any(|key| document[key].as_str().is_some_and(|set| !set.is_empty()))
@@ -262,6 +269,7 @@ impl Provider for Agy {
 mod tests {
     use super::*;
     use crate::provider::agy::login_for_a_test;
+    use crate::store::RawStore;
 
     fn credential(login: Value) -> Credential {
         Credential::new(ProviderId::Agy, login)
@@ -326,6 +334,30 @@ mod tests {
         assert_eq!(Agy.refuses(&ctx, &federated, &owner), None);
         federated["wif_provider"] = serde_json::json!("locations/global/workforcePools/p");
         assert!(Agy.refuses(&ctx, &federated, &owner).is_some());
+        let mut unfinished = login_for_a_test("a@example.com", "a", "r");
+        unfinished["auth_method"] = serde_json::json!("gcp");
+        unfinished["project_id"] = serde_json::json!("");
+        unfinished["user_tier"] = serde_json::json!("");
+        assert!(Agy.refuses(&ctx, &unfinished, &owner).is_some());
+    }
+
+    #[test]
+    fn a_sign_in_that_left_a_unified_login_is_read_where_agy_left_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let m = crate::context::ScratchMachine::at(dir.path(), |ctx| ctx);
+        let private = dir.path().join("signin");
+        let mut login = login_for_a_test("a@example.com", "a", "r");
+        login["unified"] = serde_json::json!(true);
+        AgyLogin::files_in(&m.ctx, &private)
+            .write(
+                Permit::for_a_test(),
+                &paths::service(&m.ctx),
+                &login.to_string(),
+            )
+            .unwrap();
+        assert!(paths::session_flag(&private).is_file());
+        let read = Agy.login_from_sign_in(&m.ctx, &private).unwrap().unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&read).unwrap(), login);
     }
 
     // As agy 1.5.19 prints it, colours and all.

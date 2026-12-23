@@ -15,6 +15,9 @@ pub(crate) struct AgyFacts {
     pub(crate) enrolled: usize,
     // Whose login is stored and where, `Ok(None)` for none, and why it did not read.
     pub(crate) login: Result<Option<(String, Backend)>, String>,
+    // Whose login agy left behind when it moved to the unified one, where another's.
+    pub(crate) left_behind: Option<String>,
+    pub(crate) unfinished: bool,
     // What holds the login now, by kind; `None` where nobody can tell.
     pub(crate) holding: Option<Vec<Holding>>,
     pub(crate) terms_read: bool,
@@ -38,6 +41,8 @@ pub(super) fn agy_facts(ctx: &Context, state: Option<&State>) -> AgyFacts {
                 .count()
         }),
         login: Ok(None),
+        left_behind: None,
+        unfinished: false,
         holding: Some(Vec::new()),
         terms_read: state.is_some_and(|state| state.terms_read.contains_key("agy")),
     };
@@ -51,8 +56,10 @@ pub(super) fn agy_facts(ctx: &Context, state: Option<&State>) -> AgyFacts {
         .map_err(|e| e.to_string())
         .map(|found| {
             let found: serde_json::Value = serde_json::from_str(&found?).ok()?;
+            facts.unfinished = document::unfinished(&found);
             Some((document::email(&found)?.to_owned(), store.kind()))
         });
+    facts.left_behind = store.left_behind(&paths::service(ctx));
     facts.holding = crate::provider::agy::engine::Agy
         .held_by()
         .and_then(|by| crate::holder::held(ctx, ProviderId::Agy, &by).ok());
@@ -72,6 +79,12 @@ pub(super) fn judge_agy(facts: &AgyFacts) -> Vec<Check> {
         ),
     });
     checks.push(match &facts.login {
+        Ok(Some((email, _))) if facts.unfinished => warn(
+            "agy_login",
+            "Antigravity login",
+            format!("{email}'s, whose sign-in was not finished"),
+            "agy reads it as signed out. Run agy and finish signing in, choosing a plan.",
+        ),
         Ok(Some((email, kept))) => ok(
             "agy_login",
             "Antigravity login",
@@ -92,6 +105,15 @@ pub(super) fn judge_agy(facts: &AgyFacts) -> Vec<Check> {
              kept in, or sign in to Antigravity again.",
         ),
     });
+    if let Some(email) = &facts.left_behind {
+        checks.push(warn(
+            "agy_left_behind",
+            "older Antigravity login",
+            format!("{email}'s, which agy no longer reads"),
+            "agy left it when it moved to Google's unified sign-in. To keep that account, add it \
+             with `pitboard enroll <label> --sign-in`.",
+        ));
+    }
     checks.push(match &facts.holding {
         Some(holding) if holding.is_empty() => ok(
             "agy_holding",
@@ -146,6 +168,8 @@ mod tests {
             program: Some(PathBuf::from("/home/x/.local/bin/agy")),
             enrolled: 1,
             login: Ok(Some(("work@example.com".into(), Backend::Keychain))),
+            left_behind: None,
+            unfinished: false,
             holding: Some(Vec::new()),
             terms_read: true,
         }
@@ -201,6 +225,20 @@ mod tests {
             ..facts()
         });
         assert_eq!(unknown[2].level, Level::Warn);
+    }
+
+    #[test]
+    fn a_login_agy_does_not_read_is_warned_of() {
+        let checks = judge_agy(&AgyFacts {
+            left_behind: Some("old@example.com".into()),
+            unfinished: true,
+            ..facts()
+        });
+        let warned: Vec<&str> = (checks.iter())
+            .filter(|c| c.level == Level::Warn)
+            .map(|c| c.code)
+            .collect();
+        assert_eq!(warned, ["agy_login", "agy_left_behind"]);
     }
 
     #[test]

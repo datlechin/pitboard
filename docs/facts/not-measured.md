@@ -78,6 +78,10 @@ account, so they are measured on the session machines with throwaway accounts, a
   has unless Google does, so a parked login renewed by a run is kept as agy left it.
 - Whether `/logout` revokes the refresh token at Google. Until it is known, a park is the only
   copy of an account's login (`ParkSemantics::MoveOnly`).
+- Whether agy answers `/usage` from a unified login given with its access token alone, as
+  Pitboard gives it the login in use (`agy_two_slots`), and which kind of login
+  `AGY_CLI_CDE_AUTH_ACTION=login` leaves in 1.6.3. Pitboard reads either from its own slot.
+- Whether the Antigravity IDE reads the unified slot itself, beside the agy it starts.
 - What the App and the IDE do with a login switched while they were closed: whether the IDE
   reads its copy in `state.vscdb` (`antigravityUnifiedStateSync.oauthToken`) or agy's on
   opening, and whether it writes the old one back. Pitboard neither reads nor writes that copy.

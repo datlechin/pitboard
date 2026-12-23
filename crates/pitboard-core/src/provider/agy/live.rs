@@ -1,17 +1,19 @@
-//! Antigravity's login where agy keeps it: its keyring item and its two token files, read and
-//! written as one login (`agy_split_login`), so a switch never leaves part of the outgoing
-//! account behind for agy to merge into the incoming one.
+//! Antigravity's login where agy keeps it: in the slot agy reads (`agy_two_slots`), its keyring
+//! item and its two token files, read and written as one login (`agy_split_login`), so a switch
+//! never leaves part of the outgoing account behind for agy to merge into the incoming one.
 
-use super::{document, paths};
+use super::document;
+use super::paths::{self, Slot};
 use crate::context::Context;
 use crate::host::Os;
 use crate::permit::Permit;
 use crate::store::{Backend, Error, RawStore};
 use document::Part;
+use std::path::{Path, PathBuf};
 
-/// The places, in the order agy reads them: the keyring item, unless agy keeps files alone
-/// here, then the CLI's token file and the language server's.
-pub(crate) struct AgyLogin {
+/// One slot's places, in the order agy reads them: the keyring item, unless agy keeps files
+/// alone here, then the CLI's token file and the language server's.
+struct Kept {
     item: Option<Box<dyn RawStore>>,
     files: Vec<Box<dyn RawStore>>,
     os: Os,
@@ -19,29 +21,184 @@ pub(crate) struct AgyLogin {
     marked: bool,
 }
 
+/// Both slots, and the file that says which of them agy reads.
+pub(crate) struct AgyLogin {
+    legacy: Kept,
+    unified: Kept,
+    home: PathBuf,
+}
+
 impl AgyLogin {
     pub(crate) fn of(ctx: &Context) -> AgyLogin {
-        let host = ctx.host();
         AgyLogin {
-            item: (!ctx.agy_files_only)
-                .then(|| host.go_keyring(ctx, paths::USER))
-                .flatten(),
-            files: [paths::cli_file(ctx), paths::server_file(ctx)]
-                .into_iter()
-                .map(|path| host.file(path))
-                .collect(),
-            os: ctx.os,
-            marked: paths::markers(ctx).iter().any(|marker| marker.exists()),
+            legacy: Kept::of(ctx, Slot::Legacy),
+            unified: Kept::of(ctx, Slot::Unified),
+            home: ctx.home.clone(),
         }
     }
 
     /// The files a sign-in into `home` left, with no keyring: agy signs in there with
     /// `AGY_CLI_FORCE_FILE_TOKEN_STORAGE`.
-    pub(crate) fn files_in(ctx: &Context, home: &std::path::Path) -> AgyLogin {
+    pub(crate) fn files_in(ctx: &Context, home: &Path) -> AgyLogin {
         let mut private = ctx.clone();
         private.home = home.to_path_buf();
         private.agy_files_only = true;
         AgyLogin::of(&private)
+    }
+
+    fn kept(&self, slot: Slot) -> &Kept {
+        match slot {
+            Slot::Legacy => &self.legacy,
+            Slot::Unified => &self.unified,
+        }
+    }
+
+    fn active(&self) -> Result<Slot, Error> {
+        Slot::active(&self.home).map_err(|e| {
+            Error::Unreadable(format!(
+                "which login Antigravity reads could not be told ({e})"
+            ))
+        })
+    }
+
+    fn mark_unified(&self, permit: Permit) -> std::io::Result<()> {
+        let flag = paths::session_flag(&self.home);
+        if let Some(dir) = flag.parent().filter(|dir| !dir.is_dir()) {
+            crate::host::fs::create_private_dir(permit, dir)?;
+        }
+        crate::atomic::write(permit, &flag, b"", crate::atomic::Perms::Secret)
+    }
+
+    fn unmark_unified(&self, permit: Permit) -> Result<(), Error> {
+        match crate::host::fs::remove_file(permit, &paths::session_flag(&self.home)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Error::Write(format!(
+                "Antigravity's unified session file could not be removed ({e})"
+            ))),
+            _ => Ok(()),
+        }
+    }
+
+    /// The account of a login agy left in the legacy slot when it moved to the unified one, and
+    /// reads no more, where it is not the account signed in.
+    pub(crate) fn left_behind(&self, service: &str) -> Option<String> {
+        if self.active().ok()? == Slot::Legacy {
+            return None;
+        }
+        let email = |kept: &Kept| account(kept.read(service).ok()??.as_str());
+        let left = email(&self.legacy)?;
+        (email(&self.unified).as_ref() != Some(&left)).then_some(left)
+    }
+
+    // Written, then marked, as agy does; an interruption between leaves agy on the outgoing
+    // login, which is still whole.
+    fn write_unified(&self, permit: Permit, service: &str, contents: &str) -> Result<(), Error> {
+        let before = self.active()?;
+        let outgoing = self
+            .kept(before)
+            .read(service)?
+            .and_then(|login| account(&login));
+        self.unified
+            .write(permit, service, contents, before == Slot::Unified)?;
+        crate::fault::point("agy.unified_written");
+        if before == Slot::Legacy {
+            if let Err(e) = self.mark_unified(permit) {
+                let _ = self.unified.delete(permit, service);
+                return Err(Error::Write(format!(
+                    "Antigravity's unified session file could not be written ({e})"
+                )));
+            }
+            return self.legacy.delete(permit, service);
+        }
+        // What agy left behind goes only with its own account: another's may be its only copy.
+        let left = self.legacy.read(service).ok().flatten();
+        if let Some(left) = left.and_then(|login| account(&login))
+            && Some(&left) == outgoing.as_ref()
+            && Some(left) != account(contents)
+        {
+            self.legacy.delete(permit, service)?;
+        }
+        Ok(())
+    }
+
+    // Written, then unmarked, then the unified login cleared: agy's own order.
+    fn write_legacy(&self, permit: Permit, service: &str, contents: &str) -> Result<(), Error> {
+        let before = self.active()?;
+        self.legacy
+            .write(permit, service, contents, before == Slot::Legacy)?;
+        if before == Slot::Unified {
+            crate::fault::point("agy.legacy_written");
+            self.unmark_unified(permit)?;
+            self.unified.delete(permit, service)?;
+        }
+        Ok(())
+    }
+}
+
+// Whose a stored login is, as one spelling of an email.
+fn account(login: &str) -> Option<String> {
+    let login: serde_json::Value = serde_json::from_str(login).ok()?;
+    document::email(&login).map(str::to_lowercase)
+}
+
+impl RawStore for AgyLogin {
+    fn kind(&self) -> Backend {
+        self.legacy.kind()
+    }
+
+    fn contains(&self, service: &str) -> Result<bool, Error> {
+        let kept = self.kept(self.active()?);
+        Ok(document::merged(&kept.parts(service)?)?.is_some())
+    }
+
+    fn read(&self, service: &str) -> Result<Option<String>, Error> {
+        self.kept(self.active()?).read(service)
+    }
+
+    fn write(&self, permit: Permit, service: &str, contents: &str) -> Result<(), Error> {
+        let Part::Whole(incoming) = Part::of(Some(contents))? else {
+            return Err(Error::Write("an Antigravity login with no tokens".into()));
+        };
+        match document::slot(&incoming) {
+            Slot::Legacy => self.write_legacy(permit, service, contents),
+            Slot::Unified => self.write_unified(permit, service, contents),
+        }
+    }
+
+    // The login agy reads. The mark stays while another login is left behind, which agy would
+    // otherwise sign in with.
+    fn delete(&self, permit: Permit, service: &str) -> Result<(), Error> {
+        let active = self.active()?;
+        self.kept(active).delete(permit, service)?;
+        if active == Slot::Unified
+            && self
+                .legacy
+                .parts(service)?
+                .iter()
+                .all(|p| *p == Part::Nothing)
+        {
+            self.unmark_unified(permit)?;
+        }
+        Ok(())
+    }
+}
+
+impl Kept {
+    fn of(ctx: &Context, slot: Slot) -> Kept {
+        let host = ctx.host();
+        Kept {
+            item: (!ctx.agy_files_only)
+                .then(|| host.go_keyring(ctx, slot.user()))
+                .flatten(),
+            files: [
+                paths::cli_file(&ctx.home, slot),
+                paths::server_file(&ctx.home, slot),
+            ]
+            .into_iter()
+            .map(|path| host.file(path))
+            .collect(),
+            os: ctx.os,
+            marked: paths::markers(ctx).iter().any(|marker| marker.exists()),
+        }
     }
 
     fn places(&self) -> impl Iterator<Item = &dyn RawStore> {
@@ -75,15 +232,9 @@ impl AgyLogin {
         item.cost(service, &document::sealed(login, self.os))
             .is_none_or(|cost| !cost.over())
     }
-}
 
-impl RawStore for AgyLogin {
     fn kind(&self) -> Backend {
         self.item.as_ref().map_or(Backend::File, |item| item.kind())
-    }
-
-    fn contains(&self, service: &str) -> Result<bool, Error> {
-        Ok(document::merged(&self.parts(service)?)?.is_some())
     }
 
     // One place's login as it is, where only that place holds any; else the merged one.
@@ -110,15 +261,24 @@ impl RawStore for AgyLogin {
 
     // Where the login is now, or where agy would put one; then every other part cleared, so no
     // field of the account switched away from is merged into this one. Written first, cleared
-    // after, so an interruption leaves a spare copy and never none.
-    fn write(&self, permit: Permit, service: &str, contents: &str) -> Result<(), Error> {
+    // after, so an interruption leaves a spare copy and never none. `read_by_agy` says whether
+    // this slot is the one agy reads: two logins left in the other are nobody's to keep apart.
+    fn write(
+        &self,
+        permit: Permit,
+        service: &str,
+        contents: &str,
+        read_by_agy: bool,
+    ) -> Result<(), Error> {
         let incoming = Part::of(Some(contents))?;
         if !matches!(incoming, Part::Whole(_)) {
             return Err(Error::Write("an Antigravity login with no tokens".into()));
         }
         let parts = self.parts(service)?;
         // Two logins in two places are none Pitboard can tell is agy's, so neither is written over.
-        document::merged(&parts)?;
+        if read_by_agy {
+            document::merged(&parts)?;
+        }
         let holds = |at: usize| matches!(parts[at], Part::Whole(_));
         let item_fits = self
             .item
@@ -190,7 +350,7 @@ mod tests {
 
     const SERVICE: &str = "pitboard-citest-agy";
 
-    fn machine(home: &std::path::Path) -> ScratchMachine {
+    fn machine(home: &Path) -> ScratchMachine {
         ScratchMachine::at(home, |ctx| ctx.with_agy_service(SERVICE))
     }
 
@@ -206,7 +366,7 @@ mod tests {
             .map(|held| serde_json::from_str(&document::opened(&held).unwrap()).unwrap())
     }
 
-    fn file(m: &ScratchMachine, path: std::path::PathBuf) -> Option<Value> {
+    fn file(m: &ScratchMachine, path: PathBuf) -> Option<Value> {
         m.host
             .file_at(path)
             .peek(SERVICE)
@@ -224,8 +384,11 @@ mod tests {
             .write(Permit::for_a_test(), SERVICE, &text(&login))
             .unwrap();
         assert_eq!(item(&m), Some(login.clone()));
-        assert_eq!(file(&m, paths::cli_file(&m.ctx)), None);
-        assert_eq!(file(&m, paths::server_file(&m.ctx)), None);
+        assert_eq!(file(&m, paths::cli_file(&m.ctx.home, Slot::Legacy)), None);
+        assert_eq!(
+            file(&m, paths::server_file(&m.ctx.home, Slot::Legacy)),
+            None
+        );
         let read: Value = serde_json::from_str(&store.read(SERVICE).unwrap().unwrap()).unwrap();
         assert_eq!(read, login);
     }
@@ -241,7 +404,7 @@ mod tests {
             .live()
             .plant(SERVICE, &document::sealed(&text(&outgoing), m.ctx.os));
         m.host
-            .file_at(paths::cli_file(&m.ctx))
+            .file_at(paths::cli_file(&m.ctx.home, Slot::Legacy))
             .plant(SERVICE, &json!({"project_id": "a-project"}).to_string());
         let store = AgyLogin::of(&m.ctx);
         let mut incoming = login_for_a_test("b@example.com", "b", "rb");
@@ -250,7 +413,7 @@ mod tests {
             .write(Permit::for_a_test(), SERVICE, &text(&incoming))
             .unwrap();
         assert_eq!(item(&m), Some(incoming.clone()));
-        assert_eq!(file(&m, paths::cli_file(&m.ctx)), None);
+        assert_eq!(file(&m, paths::cli_file(&m.ctx.home, Slot::Legacy)), None);
         let read: Value = serde_json::from_str(&store.read(SERVICE).unwrap().unwrap()).unwrap();
         assert_eq!(read, incoming);
     }
@@ -271,8 +434,14 @@ mod tests {
             .write(Permit::for_a_test(), SERVICE, &text(&incoming))
             .unwrap();
         assert_eq!(item(&m), None);
-        assert_eq!(file(&m, paths::cli_file(&m.ctx)), Some(incoming.clone()));
-        assert_eq!(file(&m, paths::server_file(&m.ctx)), Some(incoming));
+        assert_eq!(
+            file(&m, paths::cli_file(&m.ctx.home, Slot::Legacy)),
+            Some(incoming.clone())
+        );
+        assert_eq!(
+            file(&m, paths::server_file(&m.ctx.home, Slot::Legacy)),
+            Some(incoming)
+        );
     }
 
     #[test]
@@ -287,7 +456,10 @@ mod tests {
             .write(Permit::for_a_test(), SERVICE, &text(&login))
             .unwrap();
         assert_eq!(item(&m), None);
-        assert_eq!(file(&m, paths::server_file(&m.ctx)), Some(login));
+        assert_eq!(
+            file(&m, paths::server_file(&m.ctx.home, Slot::Legacy)),
+            Some(login)
+        );
     }
 
     #[test]
@@ -307,7 +479,10 @@ mod tests {
             .write(Permit::for_a_test(), SERVICE, &text(&login))
             .unwrap();
         assert_eq!(item(&m), Some(in_item), "left as it was");
-        assert_eq!(file(&m, paths::cli_file(&ctx)), Some(login));
+        assert_eq!(
+            file(&m, paths::cli_file(&ctx.home, Slot::Legacy)),
+            Some(login)
+        );
     }
 
     #[test]
@@ -322,7 +497,7 @@ mod tests {
             .live()
             .plant(SERVICE, &document::sealed(&text(&a), m.ctx.os));
         m.host
-            .file_at(paths::server_file(&m.ctx))
+            .file_at(paths::server_file(&m.ctx.home, Slot::Legacy))
             .plant(SERVICE, &text(&b));
         let store = AgyLogin::of(&m.ctx);
         assert!(matches!(store.read(SERVICE), Err(Error::Unreadable(_))));
@@ -332,9 +507,118 @@ mod tests {
                 .is_err()
         );
         assert_eq!(
-            file(&m, paths::server_file(&m.ctx)),
+            file(&m, paths::server_file(&m.ctx.home, Slot::Legacy)),
             Some(b),
             "nothing changed"
         );
+    }
+
+    fn unified(email: &str, refresh: &str) -> Value {
+        let mut login = login_for_a_test(email, "access", refresh);
+        login["unified"] = json!(true);
+        login
+    }
+
+    fn unified_item(m: &ScratchMachine) -> Option<Value> {
+        m.host
+            .live()
+            .peek(&format!("{SERVICE}/antigravity-unified"))
+            .map(|held| serde_json::from_str(&document::opened(&held).unwrap()).unwrap())
+    }
+
+    // A login agy moved to the unified slot, over one it left in the legacy slot.
+    fn moved(m: &ScratchMachine, left: &Value, now: &Value) {
+        m.host
+            .live()
+            .plant(SERVICE, &document::sealed(&text(left), m.ctx.os));
+        m.host.live().plant(
+            &format!("{SERVICE}/antigravity-unified"),
+            &document::sealed(&text(now), m.ctx.os),
+        );
+        let flag = paths::session_flag(&m.ctx.home);
+        std::fs::create_dir_all(flag.parent().unwrap()).unwrap();
+        std::fs::write(flag, "").unwrap();
+    }
+
+    fn read(m: &ScratchMachine) -> Option<Value> {
+        AgyLogin::of(&m.ctx)
+            .read(SERVICE)
+            .unwrap()
+            .map(|login| serde_json::from_str(&login).unwrap())
+    }
+
+    fn write(m: &ScratchMachine, login: &Value) {
+        AgyLogin::of(&m.ctx)
+            .write(Permit::for_a_test(), SERVICE, &text(login))
+            .unwrap();
+    }
+
+    #[test]
+    fn where_agy_moved_to_the_unified_login_the_one_it_left_is_not_read() {
+        let home = tempfile::tempdir().unwrap();
+        let m = machine(home.path());
+        let left = login_for_a_test("a@example.com", "a", "ra");
+        let now = unified("b@example.com", "rb");
+        moved(&m, &left, &now);
+        assert_eq!(read(&m), Some(now));
+        assert_eq!(
+            AgyLogin::of(&m.ctx).left_behind(SERVICE).as_deref(),
+            Some("a@example.com")
+        );
+    }
+
+    #[test]
+    fn a_unified_login_goes_where_agy_reads_one_and_the_outgoing_login_goes() {
+        let home = tempfile::tempdir().unwrap();
+        let m = machine(home.path());
+        write(&m, &login_for_a_test("a@example.com", "a", "ra"));
+        let incoming = unified("b@example.com", "rb");
+        write(&m, &incoming);
+        assert_eq!(unified_item(&m), Some(incoming.clone()));
+        assert_eq!(item(&m), None);
+        assert!(paths::session_flag(&m.ctx.home).is_file());
+        assert_eq!(read(&m), Some(incoming));
+    }
+
+    #[test]
+    fn an_older_login_takes_the_unified_one_and_its_mark_away() {
+        let home = tempfile::tempdir().unwrap();
+        let m = machine(home.path());
+        write(&m, &unified("a@example.com", "ra"));
+        let incoming = login_for_a_test("b@example.com", "b", "rb");
+        write(&m, &incoming);
+        assert_eq!(item(&m), Some(incoming.clone()));
+        assert_eq!(unified_item(&m), None);
+        assert!(!paths::session_flag(&m.ctx.home).exists());
+        assert_eq!(read(&m), Some(incoming));
+    }
+
+    #[test]
+    fn what_agy_left_behind_goes_with_its_own_account_and_no_other() {
+        let left = login_for_a_test("A@example.com", "a", "ra");
+        for (outgoing, incoming, stays) in [
+            ("a@example.com", "b@example.com", false),
+            ("c@example.com", "b@example.com", true),
+            ("a@example.com", "a@example.com", true),
+        ] {
+            let home = tempfile::tempdir().unwrap();
+            let m = machine(home.path());
+            moved(&m, &left, &unified(outgoing, "ro"));
+            write(&m, &unified(incoming, "ri"));
+            assert_eq!(item(&m).is_some(), stays, "{outgoing} to {incoming}");
+        }
+    }
+
+    #[test]
+    fn taking_the_unified_login_away_never_signs_agy_in_with_the_one_left_behind() {
+        let home = tempfile::tempdir().unwrap();
+        let m = machine(home.path());
+        let left = login_for_a_test("a@example.com", "a", "ra");
+        moved(&m, &left, &unified("b@example.com", "rb"));
+        AgyLogin::of(&m.ctx)
+            .delete(Permit::for_a_test(), SERVICE)
+            .unwrap();
+        assert_eq!(read(&m), None);
+        assert_eq!(item(&m), Some(left), "another account's, left as it was");
     }
 }

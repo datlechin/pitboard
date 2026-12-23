@@ -888,6 +888,14 @@ pub(crate) enum Input<'a> {
     Descriptor3(&'a [u8]),
 }
 
+// The console a tool run on Windows gets. Elsewhere none has a terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Console {
+    // One with no window, which what the tool starts shares.
+    Hidden,
+    None,
+}
+
 // What is kept of what a warm-up's tool prints.
 const TOOL_PRINTS: u64 = 1 << 20;
 

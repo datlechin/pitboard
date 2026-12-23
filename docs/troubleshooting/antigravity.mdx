@@ -23,3 +23,9 @@ Adding an account stops with `agy_program_missing` or `agy_not_found` where Pitb
 ## No usage shows
 
 Pitboard reads an Antigravity account's usage only from `agy`. A row says why where `agy` gave no answer: `agy` could not reach Google, Google refused, or the account's session has expired. For the account in use, run `agy` once, which renews its login, then read again.
+
+If `pitboard doctor` says the sign-in was not finished, `agy` reads that login as signed out. Run `agy`, sign in and choose a plan, then read again.
+
+## An older login is left behind
+
+`agy` moved to a new Google sign-in and keeps the login from before beside it, without reading it. `pitboard doctor` reports it as `agy_left_behind` where it is another account's. To keep that account, add it with `pitboard enroll agy/<label> --sign-in`.

@@ -1,18 +1,25 @@
 //! What Pitboard believes about Antigravity's CLI, agy, and where each fact was read: agy
 //! 1.5.19's darwin-arm64, linux-x64 and windows-x64 builds, read as bytes on 28 November 2026
-//! and never run. The function names are those Go's own function table gives each build.
+//! and never run, and 1.6.3's mac_arm64, linux_x64 and windows_x64 for [`UNIFIED_READ`]'s, on
+//! 23 December 2026. The function names are those Go's own function table gives each build.
 
 use crate::assumptions::OnSystem::{NotRead, Read};
 use crate::assumptions::{Assumption, PerSystem};
 
 pub(crate) const VERIFIED_AGAINST: &str = "1.5.19";
 
+pub(crate) const UNIFIED_READ: &str = "1.6.3";
+
 const fn everywhere(name: &'static str) -> PerSystem {
+    read_in(name, VERIFIED_AGAINST)
+}
+
+const fn read_in(name: &'static str, version: &'static str) -> PerSystem {
     PerSystem {
         name,
-        macos: Read(VERIFIED_AGAINST),
-        linux: Read(VERIFIED_AGAINST),
-        windows: Read(VERIFIED_AGAINST),
+        macos: Read(version),
+        linux: Read(version),
+        windows: Read(version),
     }
 }
 
@@ -92,6 +99,58 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                   a login past the item's ceiling to the files and clears every part of the \
                   account it replaces",
         probe: &["healSplitKeyringToken", "mergeMissingFromTokenlessKeyring"],
+        absent: &[],
+    },
+    Assumption {
+        name: "agy_two_slots",
+        fact: "agy keeps a login in one of two slots and reads one: the unified slot where \
+               `.gemini/antigravity-unified-session` exists under the home, whatever is in it, \
+               and else the legacy one. The unified slot's keyring user is \
+               `antigravity-unified` and its files add `-unified` to the legacy names. A login \
+               whose `unified` is true is saved to the unified slot, then the empty file is \
+               made, and the legacy login stays; any other is saved to the legacy slot, then \
+               the file and the unified login are removed. The App shares both slots.",
+        read_from: "`slottedTokenStorage`'s `active`, `SaveToken`, `saveUnified` and \
+                    `removeUnified`, `DefaultUnifiedSessionFlagPath`, `newSlottedTokenStorage` \
+                    and `authclient.NewAuthClient`, in 1.6.3's mac_arm64 build. The slot's \
+                    names are in 1.5.25's build and not in 1.5.22's, and in the App 2.42.0's \
+                    language server",
+        verified_against: UNIFIED_READ,
+        depends: "`agy::paths::Slot` names both slots and reads the file, `agy::live` reads the \
+                  slot agy reads and writes in agy's order, and `agy::run` puts a login where \
+                  agy will look for it",
+        probe: &[
+            "antigravity-unified",
+            "-unified-session",
+            "slotted token storage: empty unified flag path",
+        ],
+        absent: &[],
+    },
+    Assumption {
+        name: "agy_unfinished_login",
+        fact: "agy reads a login as signed out where its `auth_method` is `gcp` and it has \
+               neither a `project_id` nor a `user_tier`, and where it is `unified`, names no \
+               `wif_provider` and its `auth_method` is neither `consumer` nor `gcp`.",
+        read_from: "`keyringAuth.TryAuth`, in 1.6.3's mac_arm64 build; 1.5.20's refuses the \
+                    first kind too",
+        verified_against: UNIFIED_READ,
+        depends: "`agy::document::unfinished` says the same, so such a login is refused before \
+                  a switch or an enrolment, and agy is not run on it",
+        probe: &["keyringAuth: incomplete GCP/unified onboarding"],
+        absent: &[],
+    },
+    Assumption {
+        name: "agy_print_sign_in",
+        fact: "`agy -p` that finds no login it can use opens Google's sign-in in a browser and \
+               waits 60 seconds, but only where it can open a terminal, `/dev/tty`, or \
+               `CONIN$` on Windows. Where it cannot, it says authentication is required and \
+               exits at once.",
+        read_from: "`printmode.waitForAuth` and `printmode.openControllingTTY`, in 1.6.0's and \
+                    1.6.3's mac_arm64 builds, and agy's changelog for `CONIN$`",
+        verified_against: UNIFIED_READ,
+        depends: "`host::proc::run_tool` starts a tool in a session of its own, and on Windows \
+                  `agy::run` asks for no console, so a run of agy opens no browser",
+        probe: &["not logged in and no controlling terminal; cannot complete"],
         absent: &[],
     },
     Assumption {
@@ -197,6 +256,9 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     },
     everywhere("agy_token_files"),
     everywhere("agy_split_login"),
+    read_in("agy_two_slots", UNIFIED_READ),
+    read_in("agy_unfinished_login", UNIFIED_READ),
+    read_in("agy_print_sign_in", UNIFIED_READ),
     everywhere("agy_stored_token"),
     everywhere("agy_files_only"),
     everywhere("agy_sign_in"),

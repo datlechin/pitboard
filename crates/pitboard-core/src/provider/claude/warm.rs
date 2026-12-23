@@ -5,7 +5,7 @@ use super::engine::access_token;
 use crate::context::Context;
 use crate::duty::warm::Failure;
 use crate::duty::warm::run::{self, Headless, Ran};
-use crate::host::Os;
+use crate::host::{Console, Os};
 use crate::permit::Permit;
 use crate::provider::{ProviderError, ProviderId};
 use serde_json::Value;
@@ -64,7 +64,11 @@ pub(crate) fn headless(
             None
         }
     };
-    Ok(Headless { command, token })
+    Ok(Headless {
+        command,
+        token,
+        console: Console::Hidden,
+    })
 }
 
 /// Print mode's JSON result (`headless_result`): `is_error`, with `api_error_status` and
