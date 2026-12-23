@@ -2,9 +2,10 @@
 // doctor counts by name; never what Pitboard reads a login from.
 //
 // Antigravity's App, CLI and IDE keep one login under go-keyring's service `gemini`, user
-// `antigravity` (agy 1.5.19, App 2.36.0, IDE 2.8.0, read as bytes): an item of that service on
-// macOS and Linux, the target `gemini:antigravity` on Windows. Every item of the service is
-// refused, whatever its user, and so is Pitboard's own spelling of a target, `<service>/<user>`.
+// `antigravity`, or `antigravity-unified` for a unified login (agy 1.6.3, App 2.42.0, read as
+// bytes): an item of that service on macOS and Linux, the target `gemini:<user>` on Windows.
+// Every item of the service is refused, whatever its user, and so is Pitboard's own spelling of
+// a target, `<service>/<user>`.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Family {

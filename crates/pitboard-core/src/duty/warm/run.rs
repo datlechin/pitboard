@@ -9,7 +9,7 @@
 //! of the person's own configuration, history or sessions is read or written.
 
 use crate::context::Context;
-use crate::host::{Input, Os};
+use crate::host::{Console, Input, Os};
 use crate::permit::Permit;
 use crate::provider::ProviderId;
 use std::ffi::OsString;
@@ -24,6 +24,7 @@ const CEILING: Duration = Duration::from_secs(120);
 pub(crate) struct Headless {
     pub(crate) command: Command,
     pub(crate) token: Option<String>,
+    pub(crate) console: Console,
 }
 
 /// What a warm-up's run came to: `exit` is `None` where a signal or the ceiling ended it.
@@ -159,11 +160,15 @@ pub(crate) fn run(ctx: &Context, permit: Permit, headless: Headless) -> std::io:
     }
     #[cfg(not(any(test, feature = "test-support")))]
     let _ = ctx;
-    let Headless { command, token } = headless;
+    let Headless {
+        command,
+        token,
+        console,
+    } = headless;
     let input = token
         .as_deref()
         .map_or(Input::Nothing, |token| Input::Descriptor3(token.as_bytes()));
-    match crate::host::proc::run_tool(permit, command, input, CEILING) {
+    match crate::host::proc::run_tool(permit, command, input, console, CEILING) {
         Ok(out) => Ok(Ran {
             exit: out.status.code(),
             stdout: String::from_utf8_lossy(&out.stdout).into_owned(),

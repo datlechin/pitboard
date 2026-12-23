@@ -838,6 +838,17 @@ pub enum Error {
         organization: String,
     },
 
+    /// Another account's login lies where this change would write, kept by the tool and no longer
+    /// read by it, and nobody parked a copy.
+    #[error(
+        "{} still keeps {who}'s login where this one would go, though it no longer reads it, and \
+         Pitboard has no copy. Pitboard changed nothing. To keep that account, add it with \
+         `pitboard enroll {}/<label> --sign-in`, then try again. Run `pitboard doctor` to see it.",
+        tool.name(),
+        tool
+    )]
+    UnreadLoginNotParked { tool: ProviderId, who: String },
+
     #[error(
         "Pitboard could not ask {} whose the login left in {} is ({detail}). {}",
         ProviderId::Claude.service(),
@@ -1191,6 +1202,7 @@ impl Error {
             LeftLoginChanged { .. } => "left_login_changed",
             StoredLoginChanged { .. } => "stored_login_changed",
             LeftLoginNotEnrolled { .. } => "left_login_not_enrolled",
+            UnreadLoginNotParked { .. } => "unread_login_not_parked",
             LeftLoginUnidentified { .. } => "left_login_unidentified",
             StowStopped { error, .. } | RenewalLost { error, .. } | SaidFirst { error, .. } => {
                 error.code()

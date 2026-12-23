@@ -547,12 +547,17 @@ impl Host for MemoryHost {
         Some(Box::new(Opened::of(&self.keychain, ctx, account)))
     }
 
-    // The same keychain, by service, with no argument line: go-keyring has none.
-    fn go_keyring(&self, _ctx: &Context, _user: &str) -> Option<Box<dyn RawStore>> {
+    // The same keychain, with no argument line: go-keyring has none. By service alone for agy's
+    // first login, and `<service>/<user>` for any other.
+    fn go_keyring(&self, _ctx: &Context, user: &str) -> Option<Box<dyn RawStore>> {
         Some(Box::new(Opened {
             store: Arc::clone(&self.keychain),
             argument_line: false,
-            piece: String::new(),
+            piece: if user == crate::provider::agy::paths::USER {
+                String::new()
+            } else {
+                format!("/{user}")
+            },
         }))
     }
 

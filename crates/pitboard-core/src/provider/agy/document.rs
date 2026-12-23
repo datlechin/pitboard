@@ -1,6 +1,7 @@
 //! Antigravity's login as agy stores it (`agy_stored_token`): one JSON document, written whole
 //! in one place or split between its keyring item and a token file (`agy_split_login`).
 
+use super::paths::Slot;
 use crate::host::Os;
 use crate::store::Error;
 use base64::Engine as _;
@@ -74,6 +75,26 @@ pub(crate) fn access_expiry(login: &Value) -> Option<i64> {
         .get("expiry")?
         .as_str()
         .and_then(crate::time::parse)
+}
+
+/// Where agy keeps this login: it goes by the login's own word (`agy_two_slots`).
+pub(crate) fn slot(login: &Value) -> Slot {
+    if login["unified"].as_bool() == Some(true) {
+        Slot::Unified
+    } else {
+        Slot::Legacy
+    }
+}
+
+/// Whether agy reads this login as signed out, its sign-in left before a plan was chosen
+/// (`agy_unfinished_login`).
+pub(crate) fn unfinished(login: &Value) -> bool {
+    let text = |key: &str| login[key].as_str().unwrap_or_default();
+    match text("auth_method") {
+        "gcp" => text("project_id").is_empty() && text("user_tier").is_empty(),
+        "consumer" => false,
+        _ => slot(login) == Slot::Unified && text("wif_provider").is_empty(),
+    }
 }
 
 pub(crate) fn plan(login: &Value) -> Option<String> {
@@ -181,6 +202,37 @@ mod tests {
         let tokenless = json!({"project_id": "p", "user_tier": "g1"});
         assert!(!has_token(&tokenless));
         assert_eq!(plan(&tokenless).as_deref(), Some("g1"));
+    }
+
+    #[test]
+    fn a_google_cloud_login_with_no_project_and_no_plan_is_unfinished() {
+        let login = |fields: Value| {
+            let mut login = json!({"token": {"refresh_token": "r"}});
+            for (key, value) in fields.as_object().unwrap() {
+                login[key] = value.clone();
+            }
+            login
+        };
+        for unfinished_one in [
+            json!({"auth_method": "gcp"}),
+            json!({"auth_method": "gcp", "unified": true, "project_id": ""}),
+            json!({"unified": true}),
+        ] {
+            assert!(
+                unfinished(&login(unfinished_one.clone())),
+                "{unfinished_one}"
+            );
+        }
+        for finished in [
+            json!({"auth_method": "gcp", "project_id": "p"}),
+            json!({"auth_method": "gcp", "user_tier": "t"}),
+            json!({"auth_method": "consumer"}),
+            json!({"auth_method": "consumer", "unified": true}),
+            json!({"unified": true, "wif_provider": "w"}),
+            json!({}),
+        ] {
+            assert!(!unfinished(&login(finished.clone())), "{finished}");
+        }
     }
 
     #[test]

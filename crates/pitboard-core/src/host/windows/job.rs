@@ -1,7 +1,7 @@
 //! A tool Pitboard starts on Windows, in a job of its own from its first instruction on.
 
 use super::proc::image;
-use crate::host::Input;
+use crate::host::{Console, Input};
 use crate::permit::Permit;
 use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
@@ -21,9 +21,9 @@ use windows_sys::Win32::System::JobObjects::{
     SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CREATE_SUSPENDED, OpenProcess, OpenThread, PROCESS_CREATION_FLAGS,
-    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, ResumeThread,
-    THREAD_SUSPEND_RESUME, TerminateProcess, WaitForSingleObject,
+    CREATE_NO_WINDOW, CREATE_SUSPENDED, DETACHED_PROCESS, OpenProcess, OpenThread,
+    PROCESS_CREATION_FLAGS, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+    PROCESS_TERMINATE, ResumeThread, THREAD_SUSPEND_RESUME, TerminateProcess, WaitForSingleObject,
 };
 
 // npm's shim, the `node` it starts, the tools, and the console they share. Not a browser.
@@ -80,6 +80,7 @@ pub(crate) fn run_tool(
     _: Permit,
     mut command: Command,
     input: Input<'_>,
+    console: Console,
     ceiling: Duration,
 ) -> io::Result<Output> {
     if !matches!(input, Input::Nothing) {
@@ -92,7 +93,10 @@ pub(crate) fn run_tool(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
-        .creation_flags(flags(false));
+        .creation_flags(match console {
+            Console::Hidden => flags(false),
+            Console::None => CREATE_SUSPENDED | DETACHED_PROCESS,
+        });
     let job = job(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)?;
     let mut child = spawn_into(command, &job)?;
     let stdout = crate::host::drained(child.stdout.take(), crate::host::TOOL_PRINTS);
@@ -630,6 +634,7 @@ mod tests {
             Permit::for_a_test(),
             command,
             Input::Nothing,
+            Console::Hidden,
             Duration::from_secs(60),
         )
         .expect("ran");
@@ -655,6 +660,7 @@ mod tests {
             Permit::for_a_test(),
             command,
             Input::Nothing,
+            Console::Hidden,
             Duration::from_secs(10),
         )
         .expect_err("stopped");
@@ -674,6 +680,7 @@ mod tests {
             Permit::for_a_test(),
             command,
             Input::Nothing,
+            Console::Hidden,
             Duration::from_secs(60),
         )
         .expect("ran");
@@ -697,6 +704,7 @@ mod tests {
             Permit::for_a_test(),
             command,
             Input::Descriptor3(b"access"),
+            Console::Hidden,
             Duration::from_secs(60),
         )
         .map(drop)
@@ -704,6 +712,27 @@ mod tests {
         assert_eq!(refused.kind(), io::ErrorKind::Unsupported);
         std::thread::sleep(Duration::from_millis(500));
         assert!(!said.exists(), "nothing started");
+    }
+
+    // `CONOUT$` opens on any console, windowless or not, as agy opens `CONIN$` to sign in.
+    #[test]
+    fn a_tool_given_no_console_can_open_none() {
+        let opens = |console| {
+            let mut command = Command::new("cmd");
+            command.args(["/d", "/c", "echo x>CONOUT$"]);
+            run_tool(
+                Permit::for_a_test(),
+                command,
+                Input::Nothing,
+                console,
+                Duration::from_secs(60),
+            )
+            .expect("ran")
+            .status
+            .success()
+        };
+        assert!(opens(Console::Hidden));
+        assert!(!opens(Console::None));
     }
 
     #[test]

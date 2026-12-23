@@ -510,6 +510,13 @@ impl Default for State {
 }
 
 impl State {
+    /// Whether a login of the account under `account_uuid` is parked.
+    pub(crate) fn holds_a_park(&self, tool: ProviderId, account_uuid: &str) -> bool {
+        self.accounts
+            .iter()
+            .any(|a| a.provider() == tool && a.account_uuid == account_uuid && a.parked.is_some())
+    }
+
     /// Whose login `which` has stored, as its service last said.
     pub(crate) fn in_use(&self, which: ProviderId) -> Option<&InUse> {
         self.in_use.get(which.code())

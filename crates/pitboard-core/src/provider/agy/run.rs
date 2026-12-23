@@ -3,8 +3,10 @@
 //! its access token had lapsed (`agy_usage_command`). Pitboard sends Google nothing: agy asks.
 
 use super::document;
+use super::paths::{self, Slot};
 use crate::context::Context;
 use crate::duty::warm::run::{self as tool_run, Headless};
+use crate::host::Console;
 use crate::permit::Permit;
 use crate::provider::{ProviderError, ProviderId};
 use crate::time::{DAY, HOUR, WEEK};
@@ -42,6 +44,9 @@ pub(crate) fn usage(
         provider: ProviderId::Agy,
         detail: "it names no account".into(),
     })?;
+    if document::unfinished(login) {
+        return Err(ProviderError::Unauthorized);
+    }
     let home = crate::home::dir(ctx)
         .join("runs")
         .join(format!("agy-{}", crate::store::fingerprint(email)));
@@ -80,7 +85,8 @@ fn plant_and_run(
     {
         token.remove("refresh_token");
     }
-    let file = cli_file_in(home);
+    let slot = document::slot(login);
+    let file = cli_file_in(home, slot);
     for dir in [
         file.parent().and_then(std::path::Path::parent),
         file.parent(),
@@ -98,6 +104,10 @@ fn plant_and_run(
         planted.to_string().as_bytes(),
         crate::atomic::Perms::Secret,
     )?;
+    if slot == Slot::Unified {
+        let flag = paths::session_flag(&home.join("home"));
+        crate::atomic::write(permit, &flag, b"", crate::atomic::Perms::Secret)?;
+    }
     let mut command = tool_run::command(ctx, permit, ProviderId::Agy, home)?;
     command
         .args(["-p", "/usage", "--output-format", "json"])
@@ -108,21 +118,20 @@ fn plant_and_run(
         Headless {
             command,
             token: None,
+            // agy opens a browser to sign in where it finds a terminal (`agy_print_sign_in`).
+            console: Console::None,
         },
     )
 }
 
 // The CLI's own token file in the run's home, which `tool_run::command` makes its `HOME`.
-fn cli_file_in(home: &std::path::Path) -> std::path::PathBuf {
-    home.join("home")
-        .join(".gemini")
-        .join("antigravity-cli")
-        .join("antigravity-oauth-token")
+fn cli_file_in(home: &std::path::Path, slot: Slot) -> std::path::PathBuf {
+    paths::cli_file(&home.join("home"), slot)
 }
 
 // Kept only where it is the same account's and agy changed it: a token it renewed.
 fn left_by_the_run(home: &std::path::Path, planted: &Value) -> Option<Value> {
-    let text = std::fs::read_to_string(cli_file_in(home)).ok()?;
+    let text = std::fs::read_to_string(cli_file_in(home, document::slot(planted))).ok()?;
     let left: Value = serde_json::from_str(&text).ok()?;
     let same_account = document::email(&left) == document::email(planted);
     let renewed = left["token"] != planted["token"] && document::has_token(&left);
@@ -404,8 +413,14 @@ mod tests {
                 env("AGY_CLI_FORCE_FILE_TOKEN_STORAGE").as_deref(),
                 Some("true")
             );
-            let file = std::path::PathBuf::from(env("HOME").expect("a home of its own"))
-                .join(".gemini/antigravity-cli/antigravity-oauth-token");
+            let file =
+                std::path::PathBuf::from(env("HOME").expect("a home of its own")).join(".gemini");
+            let unified = file.join("antigravity-unified-session").is_file();
+            let file = file.join("antigravity-cli").join(if unified {
+                "antigravity-oauth-token-unified"
+            } else {
+                "antigravity-oauth-token"
+            });
             let mut login: Value =
                 serde_json::from_str(&std::fs::read_to_string(&file).expect("planted")).unwrap();
             if self.renews && login["token"]["refresh_token"].is_string() {
@@ -443,6 +458,45 @@ mod tests {
         // The login in use is given no refresh token, so the run can renew nothing of it.
         let ran = usage(&m.ctx, Permit::for_a_test(), &login, Plant::AccessOnly).unwrap();
         assert_eq!(ran.left, None);
+    }
+
+    #[test]
+    fn a_unified_login_is_put_where_agy_reads_one_and_brought_back_from_there() {
+        let home = tempfile::tempdir().unwrap();
+        let program = super::super::program_for_a_test(home.path());
+        let m = crate::context::ScratchMachine::at(home.path(), |ctx| {
+            ctx.with_warm_script(std::sync::Arc::new(Agy { renews: true }))
+                .with_agy_program(program)
+        });
+        let mut login = super::super::login_for_a_test("a@example.com", "a", "r");
+        login["unified"] = json!(true);
+        let ran = usage(&m.ctx, Permit::for_a_test(), &login, Plant::Whole).unwrap();
+        let left = ran.left.expect("renewed");
+        assert_eq!(left["token"]["access_token"], "renewed");
+        assert_eq!(left["unified"], true);
+    }
+
+    #[test]
+    fn agy_is_not_run_on_a_login_it_reads_as_signed_out() {
+        #[derive(Debug)]
+        struct Never;
+        impl tool_run::WarmScript for Never {
+            fn run(&self, _: &tool_run::Started) -> tool_run::Ran {
+                panic!("agy was run")
+            }
+        }
+        let home = tempfile::tempdir().unwrap();
+        let program = super::super::program_for_a_test(home.path());
+        let m = crate::context::ScratchMachine::at(home.path(), |ctx| {
+            ctx.with_warm_script(std::sync::Arc::new(Never))
+                .with_agy_program(program)
+        });
+        let login = json!({"token": {"access_token": "a", "refresh_token": "r"},
+                           "auth_method": "gcp", "id_token_email": "a@example.com"});
+        assert!(matches!(
+            usage(&m.ctx, Permit::for_a_test(), &login, Plant::Whole),
+            Err(ProviderError::Unauthorized)
+        ));
     }
 
     #[test]

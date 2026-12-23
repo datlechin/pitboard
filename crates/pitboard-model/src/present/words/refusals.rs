@@ -508,6 +508,11 @@ pub(crate) fn in_app_refusal(front: Front, error: &Error) -> Option<String> {
              it up. Add that account first.",
             path.display()
         ),
+        Error::UnreadLoginNotParked { tool, who } => format!(
+            "{} still keeps {who}’s sign-in where this one would go, and Pitboard has no copy. \
+             Add that account first.",
+            tool.name()
+        ),
         Error::UninstallWouldStrand {
             label: Some(label), ..
         } => format!(

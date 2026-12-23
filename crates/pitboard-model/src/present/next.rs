@@ -214,6 +214,7 @@ fn error_section(code: &str, desktop: bool) -> Option<&'static str> {
         | "custom_oauth_endpoint"
         | "left_login_changed"
         | "left_login_not_enrolled"
+        | "unread_login_not_parked"
         | "left_login_unidentified"
         | "stored_login_changed" => "claude-code-and-codex-files",
         "credential_store_unreadable"

@@ -84,6 +84,8 @@ pub(crate) fn facts() -> Facts {
         stuck: None,
         codex: no_codex(),
         agy: super::agy::AgyFacts {
+            left_behind: Vec::new(),
+            unfinished: false,
             program: None,
             enrolled: 0,
             login: Ok(None),

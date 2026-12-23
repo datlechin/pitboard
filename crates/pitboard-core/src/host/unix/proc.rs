@@ -1,6 +1,6 @@
 //! Processes, the POSIX way.
 
-use crate::host::Input;
+use crate::host::{Console, Input};
 use crate::permit::Permit;
 use std::ffi::CString;
 use std::io::{self, Read, Write};
@@ -22,16 +22,30 @@ pub(in crate::host) fn run_within(
     input: Input<'_>,
     ceiling: Duration,
 ) -> io::Result<Output> {
+    let mut command = command;
+    command.process_group(0);
     run(command, Stdio::piped(), input, ceiling, u64::MAX)
 }
 
-// A warm-up's tool, started by the gate's permit: its errors unread, its first MiB kept.
+// A warm-up's tool, started by the gate's permit: its errors unread, its first MiB kept. In a
+// session of its own, so it finds no terminal to ask in, whatever Pitboard was started from.
 pub(crate) fn run_tool(
     _: Permit,
-    command: Command,
+    mut command: Command,
     input: Input<'_>,
+    _: Console,
     ceiling: Duration,
 ) -> io::Result<Output> {
+    // SAFETY: the closure runs in the child between fork and exec, and calls `setsid` alone,
+    // which is async-signal-safe.
+    unsafe {
+        command.pre_exec(|| {
+            if libc::setsid() == -1 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(())
+        });
+    }
     run(
         command,
         Stdio::null(),
@@ -41,7 +55,7 @@ pub(crate) fn run_tool(
     )
 }
 
-// Each in a process group of its own, ended past the ceiling (`TimedOut`) and once the run ended,
+// Each leads a process group of its own, which its caller makes, ended past the ceiling (`TimedOut`) and once the run ended,
 // so nothing it started outlives it.
 fn run(
     mut command: Command,
@@ -56,8 +70,7 @@ fn run(
             Input::Nothing | Input::Descriptor3(_) => Stdio::null(),
         })
         .stdout(Stdio::piped())
-        .stderr(stderr)
-        .process_group(0);
+        .stderr(stderr);
     let reader = match input {
         Input::Descriptor3(bytes) => {
             let (reader, mut writer) = io::pipe()?;
@@ -343,11 +356,44 @@ mod tests {
             Permit::for_a_test(),
             shell("head -c 2000000 /dev/zero; echo no >&2"),
             Input::Nothing,
+            Console::Hidden,
             Duration::from_secs(10),
         )
         .expect("ran");
         assert_eq!(out.stdout.len(), 1 << 20);
         assert!(out.stderr.is_empty());
+    }
+
+    #[test]
+    fn a_tool_runs_in_a_session_of_its_own_with_no_terminal() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let (said, go) = (scratch.path().join("said"), scratch.path().join("go"));
+        let name = CString::new(said.as_os_str().as_bytes()).expect("a path");
+        // SAFETY: a NUL-terminated path that outlives the call.
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+        let script = format!(
+            "echo $$ > '{}'; until [ -e '{}' ]; do sleep 0.05; done",
+            said.display(),
+            go.display()
+        );
+        let asking = std::thread::spawn(move || {
+            let pid = std::fs::read_to_string(said).expect("its pid");
+            let pid: libc::pid_t = pid.trim().parse().expect("a pid");
+            // SAFETY: `getsid` only reads, of a child that waits on `go`.
+            let session = unsafe { libc::getsid(pid) };
+            std::fs::write(go, "").expect("let go");
+            (pid, session)
+        });
+        run_tool(
+            Permit::for_a_test(),
+            shell(&script),
+            Input::Nothing,
+            Console::Hidden,
+            Duration::from_secs(10),
+        )
+        .expect("ran");
+        let (pid, session) = asking.join().expect("asked");
+        assert_eq!(session, pid);
     }
 
     /// What is handed arrives on descriptor 3 and nowhere else: not on standard input, which

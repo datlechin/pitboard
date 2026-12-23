@@ -1119,8 +1119,11 @@ pub(crate) fn restricted_way_out(tool: ProviderId) -> &'static str {
             "Switch to an account of an organisation the setting names; only whoever manages \
              this computer can change it."
         }
-        ProviderId::Codex | ProviderId::Desktop | ProviderId::Agy => {
+        ProviderId::Codex | ProviderId::Desktop => {
             "Switch to an account the setting allows, or change the setting."
+        }
+        ProviderId::Agy => {
+            "Sign in to Antigravity with a Google account of your own, and choose a plan."
         }
     }
 }

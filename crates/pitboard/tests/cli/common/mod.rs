@@ -972,7 +972,7 @@ impl Env {
                     "credits": [{
                         "id": "credit-1",
                         "status": "available",
-                        "expires_at": "2026-12-20T08:00:00Z",
+                        "expires_at": "2099-12-20T08:00:00Z",
                     }],
                     "available_count": 1,
                 })

@@ -1,6 +1,8 @@
 use crate::provider;
 use crate::provider::{LoginKind, Provider, ProviderId};
 mod adopt;
+#[cfg(test)]
+mod agy_slots;
 mod auto;
 pub mod banked;
 #[cfg(test)]
@@ -519,6 +521,7 @@ fn put_in(
     let gone = going_out(ctx, &state, tool, &live, going)?;
     let incoming = park::load(ctx, tool, key, &held)?;
     kept(ctx, tool, &to, &incoming, &target.owner())?;
+    writes_over_nobody(ctx, &state, tool, &target.account_uuid, &incoming)?;
     let (held, incoming) =
         prove_incoming(ctx, permit, &mut state, tool, key, target, held, incoming)?;
 
@@ -743,6 +746,13 @@ fn switch_from(
             ),
         })?;
     let (from, to) = (state.typed(&outgoing_key), state.typed(key));
+    // Its park would take the place of the one it holds, which works.
+    if state
+        .get(&outgoing_key)
+        .is_some_and(|account| account.parked.is_some())
+    {
+        finished(tool, &from, &first)?;
+    }
     let held = target.parked.clone().ok_or_else(|| Error::NothingParked {
         tool: key.provider,
         label: to.clone(),
@@ -752,6 +762,7 @@ fn switch_from(
     }
     let incoming = park::load(ctx, tool, key, &held)?;
     kept(ctx, tool, &to, &incoming, &target.owner())?;
+    writes_over_nobody(ctx, &state, tool, &target.account_uuid, &incoming)?;
     // Asked before the tool's lock is taken, like the outgoing question, so the round trip
     // does not hold up its writes.
     let (held, incoming) =
@@ -1297,6 +1308,7 @@ pub(super) fn kept(
     document: &Value,
     owner: &provider::Owner,
 ) -> Result<()> {
+    finished(tool, label, document)?;
     tool.refuses(ctx, document, owner).map_or(Ok(()), |reason| {
         Err(Error::LoginRestricted {
             tool: tool.id(),
@@ -1304,6 +1316,37 @@ pub(super) fn kept(
             reason,
         })
     })
+}
+
+// Refused before anything is recorded where the tool reads `document` as signed out.
+pub(super) fn finished(tool: &'static dyn Provider, label: &str, document: &Value) -> Result<()> {
+    tool.unfinished(document).map_or(Ok(()), |reason| {
+        Err(Error::LoginRestricted {
+            tool: tool.id(),
+            label: label.to_owned(),
+            reason,
+        })
+    })
+}
+
+// Refused before anything moves where installing the login of the account `whose` would write over the only copy
+// of another account's, which the tool keeps and does not read.
+pub(super) fn writes_over_nobody(
+    ctx: &Context,
+    state: &State,
+    tool: &'static dyn Provider,
+    whose: &str,
+    incoming: &Value,
+) -> Result<()> {
+    let which = tool.id();
+    let lost = tool
+        .written_over(ctx, incoming)?
+        .into_iter()
+        .find(|who| who != whose && !state.holds_a_park(which, who));
+    match lost {
+        Some(who) => Err(Error::UnreadLoginNotParked { tool: which, who }),
+        None => Ok(()),
+    }
 }
 
 /// After a failed install, whether the copy just parked is the outgoing account's only login.

@@ -36,12 +36,17 @@ Open the address it prints, sign in as A, paste the code. Then record:
 
 ```sh
 find "$D" -type f -exec wc -c {} +
-jq -c 'keys' "$D/.gemini/jetski-standalone-oauth-token"
-security find-generic-password -s gemini -a antigravity >/dev/null 2>&1; echo $?
+S=$([ -e "$D/.gemini/antigravity-unified-session" ] && echo -unified)
+echo "slot: ${S:-legacy}"
+jq -c 'keys' "$D/.gemini/jetski-standalone-oauth-token$S"
+for user in antigravity antigravity-unified; do
+  security find-generic-password -s gemini -a "$user" >/dev/null 2>&1; echo $?
+done
 ```
 
-Expected: the login only in `.gemini/jetski-standalone-oauth-token`, and on macOS `44` from
-`security` where nothing signed in to Antigravity outside the session.
+`S` names the slot the sign-in used (`agy_two_slots`), and the steps below read it. Expected: the
+login only in `.gemini/jetski-standalone-oauth-token$S`, and on macOS `44` twice from `security`
+where nothing signed in to Antigravity outside the session.
 
 On Windows, set `$env:USERPROFILE` and `$env:HOME` to the scratch folder instead, and record
 what `agy` prints where it asks for the code, since its build has no `/dev/tty`. List the
@@ -51,7 +56,7 @@ Credential Manager names with `cmdkey /list:gemini*`, names only.
 
 ```sh
 mkdir -p "$D/.gemini/antigravity-cli"
-cp "$D/.gemini/jetski-standalone-oauth-token" "$D/.gemini/antigravity-cli/antigravity-oauth-token"
+cp "$D/.gemini/jetski-standalone-oauth-token$S" "$D/.gemini/antigravity-cli/antigravity-oauth-token$S"
 HOME="$D" AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true agy -p "/usage" --output-format json \
   | jq '[.command.data.groups[] | {name, buckets: [.buckets[] |
       {name, window, fraction: (.remaining_fraction != null), reset: (.reset_time != null)}]}]'
@@ -60,11 +65,25 @@ HOME="$D" AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true agy -p "/usage" --output-format 
 Record the group names, bucket names and windows. Pitboard reads a window as five hours or a
 week only where it says so (`agy::run::length_of`).
 
+Then ask with the access token alone, as Pitboard does for the login in use, within the hour the
+token lasts and with nothing on a terminal, as a run of Pitboard's has none:
+
+```sh
+F=$(mktemp -d); cp -R "$D/.gemini" "$F/"
+L=".gemini/antigravity-cli/antigravity-oauth-token$S"
+rm "$F/.gemini/jetski-standalone-oauth-token$S"
+jq -c 'del(.token.refresh_token)' "$D/$L" >"$F/$L"
+HOME="$F" AGY_CLI_FORCE_FILE_TOKEN_STORAGE=true perl -MPOSIX -e 'fork and exit wait; setsid; exec @ARGV' \
+  agy -p "/usage" --output-format json </dev/null | jq '.status'
+```
+
+Record the slot, the status and whether a browser opened. None should.
+
 ## 3. Whether a renewal replaces the refresh token
 
 ```sh
-fp "$D/.gemini/antigravity-cli/antigravity-oauth-token"
-jq -r '.token.expiry' "$D/.gemini/antigravity-cli/antigravity-oauth-token"
+fp "$D/.gemini/antigravity-cli/antigravity-oauth-token$S"
+jq -r '.token.expiry' "$D/.gemini/antigravity-cli/antigravity-oauth-token$S"
 ```
 
 Wait past that expiry, about an hour, run step 2's `agy -p "/usage"` again, and record both
@@ -98,7 +117,7 @@ With Pitboard's app:
 On macOS, also record the login's size in the keychain, as a length only:
 
 ```sh
-security find-generic-password -s gemini -a antigravity -w | wc -c
+security find-generic-password -s gemini -a "antigravity$S" -w | wc -c
 ```
 
 ## 6. What holds the login, by name
@@ -120,6 +139,7 @@ settles from [Not measured](not-measured.md#antigravity) into agy's register, as
 | --- | --- | --- | --- |
 | 1. Private sign-in | | | |
 | 2. /usage names | | | |
+| 2. /usage with the access token alone | | | |
 | 3. Refresh token kept | | | |
 | 4. /logout revokes | | | |
 | 5. End to end | | | |
