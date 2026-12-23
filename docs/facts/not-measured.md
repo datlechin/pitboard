@@ -156,7 +156,7 @@ and date, or stays in the table of what was not measured, with what was seen.
 | --- | --- |
 | ReadDirectoryChangesW's events for the core's replace of `state.json`, and how soon they come | Takes a change by the file's name, as on macOS and Linux. `a_write_to_the_index_is_seen_as_it_lands` measures both on CI's Windows legs |
 | Whether `pitboard uninstall` removes a folder ReadDirectoryChangesW watches whole, by the time it returns, on NTFS and on the exFAT volume CI's `windows` job mounts | The app stops its watch, and has let go of the folder, before it uninstalls. `a_watched_pitboard_directory_is_removed_whole_by_uninstall` measures the command line's on CI's Windows legs |
-| What an overflow of ReadDirectoryChangesW's buffer comes to through notify 8.2.1 | Where the watch ends, it watches again and its caller looks. Where nothing is said, a write in it goes unheard until the next write, the next read, or, for `pitboard watch`, the next decision |
+| An overflow of ReadDirectoryChangesW's buffer, which notify 9.0.0's source tells as a rescan | Its caller looks, as after any write it may have missed |
 | inotify on btrfs, which needs a mount Docker gives only a privileged container | It watches a folder on btrfs as any other |
 | Whether FSEvents hears a write another machine makes on a share, or on a volume autofs mounts | It watches only a volume statfs marks `MNT_LOCAL`, and looks every 2 seconds on any other |
 

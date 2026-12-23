@@ -106,14 +106,13 @@ kept. Read the same day in notify 8.2.1's source.
   `Remove` or a `Modify(Name)` of the folder itself (`host/watch.rs`,
   `a_named_file_is_heard_by_its_name_alone`, `a_read_is_not_a_write`,
   `the_folder_going_ends_the_watch`).
-- notify's Windows backend tells no event as a watch ends: where the folder is gone, it and
-  every other error ReadDirectoryChangesW answers with stop the watch in silence
-  (`src/windows.rs:339-368`). Its server thread sends `MetaEvent::SingleWatchComplete` once it
-  has closed the folder's handle, to the channel `ReadDirectoryChangesWatcher::create` is
-  given, which `host/windows/watch.rs` reads as the end. It reads the entries of a buffer
-  without looking at the length the system gave (`_bytes_written`, `:333`, `:381-385`), so
-  what an overflow comes to is not known
-  ([Not measured](not-measured.md#watching-pitboards-directory)).
+- Read on 23 December 2026 in notify 9.0.0's `src/windows.rs`: a watch on a folder that was
+  deleted ends with a `Remove(Folder)` of the folder itself, and one any other error ends with
+  that error (`handle_event`, `:920-1000`). An overflow of the buffer, which
+  ReadDirectoryChangesW answers with `ERROR_NOTIFY_ENUM_DIR` or no bytes, is a rescan event, and
+  the watch goes on (`completion_rescan_event`). Its server thread closes the folder's handle
+  before it lets the handler go, which `host/windows/watch.rs` waits for as it is dropped. Where
+  `CancelIo` fails, notify keeps both.
 - inotify "reports only events that a user-space program triggers through the filesystem API"
   and "does not catch remote events that occur on network filesystems", for which
   "applications must fall back to polling" (inotify(7), Linux man-pages 6.19 of 14 February
