@@ -99,7 +99,7 @@ impl AgyLogin {
             .iter()
             .filter_map(|part| match part {
                 Part::Whole(login) if !document::unfinished(login) => {
-                    Some(account_of(login).unwrap_or_else(|| "an account it does not name".into()))
+                    Some(account_of(login).unwrap_or_else(|| "an unnamed account".into()))
                 }
                 _ => None,
             })

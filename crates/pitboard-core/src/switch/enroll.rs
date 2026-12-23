@@ -974,6 +974,7 @@ fn install_signed_in(
         .slice(login.document)
         .map_err(|e| super::shape(which, e))?;
     super::kept(ctx, tool, &name, login.document, owner)?;
+    super::writes_over_nobody(ctx, state, tool, &owner.account_uuid, login.document)?;
     super::unheld(ctx, tool)?;
     let guard = super::write_lock(ctx, permit, tool)?;
     let Readied {

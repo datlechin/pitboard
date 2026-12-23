@@ -521,7 +521,7 @@ fn put_in(
     let gone = going_out(ctx, &state, tool, &live, going)?;
     let incoming = park::load(ctx, tool, key, &held)?;
     kept(ctx, tool, &to, &incoming, &target.owner())?;
-    writes_over_nobody(ctx, &state, tool, target, &incoming)?;
+    writes_over_nobody(ctx, &state, tool, &target.account_uuid, &incoming)?;
     let (held, incoming) =
         prove_incoming(ctx, permit, &mut state, tool, key, target, held, incoming)?;
 
@@ -746,6 +746,13 @@ fn switch_from(
             ),
         })?;
     let (from, to) = (state.typed(&outgoing_key), state.typed(key));
+    // Its park would take the place of the one it holds, which works.
+    if state
+        .get(&outgoing_key)
+        .is_some_and(|account| account.parked.is_some())
+    {
+        finished(tool, &from, &first)?;
+    }
     let held = target.parked.clone().ok_or_else(|| Error::NothingParked {
         tool: key.provider,
         label: to.clone(),
@@ -755,7 +762,7 @@ fn switch_from(
     }
     let incoming = park::load(ctx, tool, key, &held)?;
     kept(ctx, tool, &to, &incoming, &target.owner())?;
-    writes_over_nobody(ctx, &state, tool, &target, &incoming)?;
+    writes_over_nobody(ctx, &state, tool, &target.account_uuid, &incoming)?;
     // Asked before the tool's lock is taken, like the outgoing question, so the round trip
     // does not hold up its writes.
     let (held, incoming) =
@@ -1322,20 +1329,20 @@ pub(super) fn finished(tool: &'static dyn Provider, label: &str, document: &Valu
     })
 }
 
-// Refused before anything moves where installing `target`'s login would write over the only copy
+// Refused before anything moves where installing the login of the account `whose` would write over the only copy
 // of another account's, which the tool keeps and does not read.
-fn writes_over_nobody(
+pub(super) fn writes_over_nobody(
     ctx: &Context,
     state: &State,
     tool: &'static dyn Provider,
-    target: &Account,
+    whose: &str,
     incoming: &Value,
 ) -> Result<()> {
     let which = tool.id();
     let lost = tool
         .written_over(ctx, incoming)?
         .into_iter()
-        .find(|who| *who != target.account_uuid && !state.holds_a_park(which, who));
+        .find(|who| who != whose && !state.holds_a_park(which, who));
     match lost {
         Some(who) => Err(Error::UnreadLoginNotParked { tool: which, who }),
         None => Ok(()),

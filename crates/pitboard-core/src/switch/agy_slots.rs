@@ -224,3 +224,29 @@ fn a_login_agy_reads_as_signed_out_is_not_enrolled() {
     let refused = enroll(rig.settled(), &key("stranger"), None).expect_err("refused");
     assert_eq!(refused.code(), "login_restricted", "{refused}");
 }
+
+#[test]
+fn signing_in_again_never_writes_over_a_login_nobody_parked() {
+    let rig = Rig::new(&login("here", true), &login("there", true));
+    rig.left(&login("stranger", false).to_string());
+    let refused = rig
+        .adds("here", &login("here", false))
+        .expect_err("refused");
+    assert_eq!(refused.code(), "unread_login_not_parked", "{refused}");
+    assert_eq!(rig.live(), Some(login("here", true)));
+}
+
+#[test]
+fn a_login_left_unfinished_is_never_parked_over_a_working_one() {
+    let rig = Rig::new(&login("here", true), &login("there", true));
+    let mut unfinished = login("there", true);
+    unfinished["auth_method"] = json!("");
+    unfinished["token"]["refresh_token"] = json!("unfinished-refresh");
+    AgyLogin::of(&rig.m.ctx)
+        .write(Permit::for_a_test(), SERVICE, &unfinished.to_string())
+        .expect("signed in outside Pitboard");
+    rig.adds("here", &login("here", true)).expect("parked");
+    let refused = rig.switches("here").expect_err("refused");
+    assert_eq!(refused.code(), "login_restricted", "{refused}");
+    assert_eq!(rig.parked("there"), Some(login("there", true)));
+}
