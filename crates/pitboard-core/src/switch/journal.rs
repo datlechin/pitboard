@@ -592,6 +592,15 @@ pub(super) fn reconcile(
     let finished = repair.landed;
     apply(state, &journal, repair, seen, ctx.now());
     state::save(ctx, permit, state)?;
+    // Whichever side is not signed in may have a second copy where the tool does not read it.
+    let parked: Vec<String> = state
+        .accounts
+        .iter()
+        .filter(|a| a.provider() == journal.provider && a.parked.is_some())
+        .filter(|a| a.id == journal.from_id || a.id == journal.to_id)
+        .map(|a| a.account_uuid.clone())
+        .collect();
+    tool.clear_unread(ctx, permit, &parked)?;
     clear_journal(ctx, permit);
 
     Ok(Some(Recovered {

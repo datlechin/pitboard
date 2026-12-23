@@ -15,6 +15,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Reading an Antigravity account's usage no longer opens Google's sign-in in the browser (#512).
 - Pitboard refuses an Antigravity login whose sign-in was not finished, which `agy` reads as
   signed out, and `pitboard doctor` warns of one.
+- A switch refuses with `unread_login_not_parked` where it would write over an Antigravity login
+  that `agy` left behind and Pitboard has no copy of.
 
 ## [1.0.0] - 2026-12-04
 

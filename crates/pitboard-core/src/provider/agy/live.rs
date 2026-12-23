@@ -78,66 +78,141 @@ impl AgyLogin {
         }
     }
 
-    /// The account of a login agy left in the legacy slot when it moved to the unified one, and
-    /// reads no more, where it is not the account signed in.
-    pub(crate) fn left_behind(&self, service: &str) -> Option<String> {
-        if self.active().ok()? == Slot::Legacy {
-            return None;
+    fn unread(&self) -> Result<&Kept, Error> {
+        Ok(match self.active()? {
+            Slot::Legacy => &self.unified,
+            Slot::Unified => &self.legacy,
+        })
+    }
+
+    /// The accounts, each as [`account`] spells it, of the logins in the slot agy does not read,
+    /// but for the account signed in. A login agy would read as signed out is nobody's loss.
+    pub(crate) fn left_behind(&self, service: &str) -> Result<Vec<String>, Error> {
+        let here = self
+            .read(service)
+            .ok()
+            .flatten()
+            .and_then(|login| account(&login));
+        let mut left: Vec<String> = self
+            .unread()?
+            .parts_unread(service)?
+            .iter()
+            .filter_map(|part| match part {
+                Part::Whole(login) if !document::unfinished(login) => {
+                    Some(account_of(login).unwrap_or_else(|| "an account it does not name".into()))
+                }
+                _ => None,
+            })
+            .filter(|who| Some(who) != here.as_ref())
+            .collect();
+        left.dedup();
+        Ok(left)
+    }
+
+    /// [`AgyLogin::left_behind`], where writing `incoming` would write over them.
+    pub(crate) fn written_over(
+        &self,
+        service: &str,
+        incoming: &serde_json::Value,
+    ) -> Result<Vec<String>, Error> {
+        if document::slot(incoming) == self.active()? {
+            return Ok(Vec::new());
         }
-        let email = |kept: &Kept| account(kept.read(service).ok()??.as_str());
-        let left = email(&self.legacy)?;
-        (email(&self.unified).as_ref() != Some(&left)).then_some(left)
+        self.left_behind(service)
+    }
+
+    /// Clears the slot agy does not read where every login in it is one of `accounts`'.
+    pub(crate) fn clear_unread(
+        &self,
+        permit: Permit,
+        service: &str,
+        accounts: &[String],
+    ) -> Result<(), Error> {
+        let unread = self.unread()?;
+        let parts = unread.parts_unread(service)?;
+        let mut logins = parts
+            .iter()
+            .filter_map(|part| match part {
+                Part::Whole(login) => Some(account_of(login)),
+                _ => None,
+            })
+            .peekable();
+        if logins.peek().is_some()
+            && logins.all(|who| who.is_some_and(|who| accounts.contains(&who)))
+        {
+            unread.delete(permit, service)?;
+        }
+        Ok(())
     }
 
     // Written, then marked, as agy does; an interruption between leaves agy on the outgoing
     // login, which is still whole.
     fn write_unified(&self, permit: Permit, service: &str, contents: &str) -> Result<(), Error> {
-        let before = self.active()?;
-        let outgoing = self
-            .kept(before)
-            .read(service)?
-            .and_then(|login| account(&login));
-        self.unified
-            .write(permit, service, contents, before == Slot::Unified)?;
-        crate::fault::point("agy.unified_written");
-        if before == Slot::Legacy {
-            if let Err(e) = self.mark_unified(permit) {
+        if self.active()? == Slot::Legacy {
+            let marked = self
+                .unified
+                .write(permit, service, contents, false)
+                .and_then(|()| {
+                    crate::fault::point("agy.unified_written");
+                    self.mark_unified(permit).map_err(|e| {
+                        Error::Write(format!(
+                            "Antigravity's unified session file could not be written ({e})"
+                        ))
+                    })
+                });
+            if let Err(e) = marked {
                 let _ = self.unified.delete(permit, service);
-                return Err(Error::Write(format!(
-                    "Antigravity's unified session file could not be written ({e})"
-                )));
+                return Err(e);
             }
+            crate::fault::point("agy.marked");
             return self.legacy.delete(permit, service);
         }
+        let outgoing = self
+            .unified
+            .read(service)?
+            .and_then(|login| account(&login));
+        self.unified.write(permit, service, contents, true)?;
         // What agy left behind goes only with its own account: another's may be its only copy.
-        let left = self.legacy.read(service).ok().flatten();
-        if let Some(left) = left.and_then(|login| account(&login))
-            && Some(&left) == outgoing.as_ref()
-            && Some(left) != account(contents)
-        {
-            self.legacy.delete(permit, service)?;
+        if outgoing != account(contents) {
+            let outgoing: Vec<String> = outgoing.into_iter().collect();
+            self.clear_unread(permit, service, &outgoing)?;
         }
         Ok(())
     }
 
     // Written, then unmarked, then the unified login cleared: agy's own order.
     fn write_legacy(&self, permit: Permit, service: &str, contents: &str) -> Result<(), Error> {
-        let before = self.active()?;
-        self.legacy
-            .write(permit, service, contents, before == Slot::Legacy)?;
-        if before == Slot::Unified {
-            crate::fault::point("agy.legacy_written");
-            self.unmark_unified(permit)?;
-            self.unified.delete(permit, service)?;
+        if self.active()? == Slot::Legacy {
+            return self.legacy.write(permit, service, contents, true);
         }
-        Ok(())
+        let held = self.legacy.read(service).ok().flatten();
+        let unmarked = self
+            .legacy
+            .write(permit, service, contents, false)
+            .and_then(|()| {
+                crate::fault::point("agy.legacy_written");
+                self.unmark_unified(permit)
+            });
+        if let Err(e) = unmarked {
+            let _ = match held {
+                Some(held) => self.legacy.write(permit, service, &held, false),
+                None => self.legacy.delete(permit, service),
+            };
+            return Err(e);
+        }
+        crate::fault::point("agy.unmarked");
+        self.unified.delete(permit, service)
     }
 }
 
 // Whose a stored login is, as one spelling of an email.
 fn account(login: &str) -> Option<String> {
-    let login: serde_json::Value = serde_json::from_str(login).ok()?;
-    document::email(&login).map(str::to_lowercase)
+    account_of(&serde_json::from_str(login).ok()?)
+}
+
+// Spelled as `engine::Agy::identify` spells an account's id.
+fn account_of(login: &serde_json::Value) -> Option<String> {
+    document::email(login).map(str::to_lowercase)
 }
 
 impl RawStore for AgyLogin {
@@ -172,7 +247,7 @@ impl RawStore for AgyLogin {
         if active == Slot::Unified
             && self
                 .legacy
-                .parts(service)?
+                .parts_unread(service)?
                 .iter()
                 .all(|p| *p == Part::Nothing)
         {
@@ -226,6 +301,16 @@ impl Kept {
             .collect()
     }
 
+    // The parts of the slot agy does not read, where a damaged one is only something to clear.
+    fn parts_unread(&self, service: &str) -> Result<Vec<Part>, Error> {
+        self.places()
+            .map(|place| match self.part(place, service) {
+                Err(Error::Malformed(_)) => Ok(Part::Tokenless(serde_json::json!({}))),
+                part => part,
+            })
+            .collect()
+    }
+
     // Whether the item can hold `login` as go-keyring keeps it: past its ceiling, agy keeps the
     // whole login in its file and clears the item (`agy_split_login`).
     fn fits(&self, item: &dyn RawStore, service: &str, login: &str) -> bool {
@@ -274,7 +359,11 @@ impl Kept {
         if !matches!(incoming, Part::Whole(_)) {
             return Err(Error::Write("an Antigravity login with no tokens".into()));
         }
-        let parts = self.parts(service)?;
+        let parts = if read_by_agy {
+            self.parts(service)?
+        } else {
+            self.parts_unread(service)?
+        };
         // Two logins in two places are none Pitboard can tell is agy's, so neither is written over.
         if read_by_agy {
             document::merged(&parts)?;
@@ -562,8 +651,8 @@ mod tests {
         moved(&m, &left, &now);
         assert_eq!(read(&m), Some(now));
         assert_eq!(
-            AgyLogin::of(&m.ctx).left_behind(SERVICE).as_deref(),
-            Some("a@example.com")
+            AgyLogin::of(&m.ctx).left_behind(SERVICE).unwrap(),
+            ["a@example.com"]
         );
     }
 

@@ -28,4 +28,4 @@ If `pitboard doctor` says the sign-in was not finished, `agy` reads that login a
 
 ## An older login is left behind
 
-`agy` moved to a new Google sign-in and keeps the login from before beside it, without reading it. `pitboard doctor` reports it as `agy_left_behind` where it is another account's. To keep that account, add it with `pitboard enroll agy/<label> --sign-in`.
+`agy` moved to a new Google sign-in and keeps the login from before beside it, without reading it. `pitboard doctor` reports it as `agy_left_behind` where Pitboard has no copy of it. A switch that would write over it is refused with `unread_login_not_parked`. Add that account with `pitboard enroll agy/<label> --sign-in`, then switch again.

@@ -716,6 +716,33 @@ pub(crate) trait Provider: Send + Sync + std::fmt::Debug {
     // only copy.
     fn refuses(&self, ctx: &Context, document: &Value, owner: &Owner) -> Option<String>;
 
+    // Why the tool reads `document` as signed out though it holds tokens, as a sentence with no
+    // full stop. Such a login is neither enrolled nor switched to.
+    fn unfinished(&self, _document: &Value) -> Option<String> {
+        None
+    }
+
+    // Whose logins, by account id, writing `document` would write over where the tool keeps them
+    // without reading them.
+    fn written_over(
+        &self,
+        _ctx: &Context,
+        _document: &Value,
+    ) -> Result<Vec<String>, crate::store::Error> {
+        Ok(Vec::new())
+    }
+
+    // Clears a second copy of a login of one of `accounts` an interrupted switch left where the
+    // tool does not read it. Each holds a park.
+    fn clear_unread(
+        &self,
+        _ctx: &Context,
+        _: Permit,
+        _accounts: &[String],
+    ) -> Result<(), crate::store::Error> {
+        Ok(())
+    }
+
     /// The file behind the store in use, wherever a look says it is there, whatever it
     /// holds. `None` where there is none, and where whether there is one cannot be told: the
     /// store in use cannot be read, which reading the login in it says as well, or the file

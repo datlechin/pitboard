@@ -184,15 +184,29 @@ impl Provider for Agy {
         Vec::new()
     }
 
+    fn unfinished(&self, document: &Value) -> Option<String> {
+        document::unfinished(document).then(|| {
+            "`agy` reads this login as signed out, because its sign-in stopped before a plan or a \
+             Google Cloud project was chosen"
+                .to_owned()
+        })
+    }
+
+    fn written_over(&self, ctx: &Context, document: &Value) -> Result<Vec<String>, store::Error> {
+        AgyLogin::of(ctx).written_over(&paths::service(ctx), document)
+    }
+
+    fn clear_unread(
+        &self,
+        ctx: &Context,
+        permit: Permit,
+        accounts: &[String],
+    ) -> Result<(), store::Error> {
+        AgyLogin::of(ctx).clear_unread(permit, &paths::service(ctx), accounts)
+    }
+
     // A login through workforce identity federation is an organisation's, not a person's own.
     fn refuses(&self, _ctx: &Context, document: &Value, _owner: &Owner) -> Option<String> {
-        if document::unfinished(document) {
-            return Some(
-                "`agy` reads this login as signed out, because its sign-in stopped before a \
-                 plan or a Google Cloud project was chosen"
-                    .to_owned(),
-            );
-        }
         ["wif_provider", "saved_wif_provider"]
             .into_iter()
             .any(|key| document[key].as_str().is_some_and(|set| !set.is_empty()))
@@ -338,7 +352,7 @@ mod tests {
         unfinished["auth_method"] = serde_json::json!("gcp");
         unfinished["project_id"] = serde_json::json!("");
         unfinished["user_tier"] = serde_json::json!("");
-        assert!(Agy.refuses(&ctx, &unfinished, &owner).is_some());
+        assert!(Agy.unfinished(&unfinished).is_some());
     }
 
     #[test]

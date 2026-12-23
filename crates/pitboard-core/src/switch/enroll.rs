@@ -810,6 +810,7 @@ fn record_current(
         ..
     } = stored;
     let (key, added) = filing.filed(state, &owner, None)?;
+    super::finished(tool, &state.typed(&key), &live)?;
     let parked = state.get(&key).and_then(|a| a.parked.clone());
     // Enrolling the account that is signed in is using it.
     let last_used_at = Some(ctx.now());
@@ -862,6 +863,7 @@ fn from_sign_in(
         })?;
     let (key, added) = filing.filed(state, &owner, None)?;
     let key = &key;
+    super::finished(tool, &state.typed(key), login.document)?;
     let (now, lost) = signed_in_now(ctx, login.permit, state, tool, &owner);
     let said = |(enrolled, warnings): (Enrolled, Vec<Warning>)| {
         let enrolment = Enrolment {

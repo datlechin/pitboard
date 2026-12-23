@@ -238,6 +238,7 @@ fn over_the_account_switched_to(error: &Error) -> bool {
                 | Error::ParkedCredentialMissing { .. }
                 | Error::ParkedCredentialCorrupt { .. }
                 | Error::LoginRestricted { .. }
+                | Error::UnreadLoginNotParked { .. }
         ),
     }
 }
