@@ -372,9 +372,9 @@ fn a_claude_code_sign_in_waits_for_the_code_and_then_parks_the_account() {
 }
 
 /// Claude Code's sign-in refuses a line typed back that is not `<code>#<state>` with both
-/// halves, with its own `Invalid code.` line, and reads on in the same sign-in, asking
+/// halves, with a sentence of its own, and reads on in the same sign-in, asking
 /// nothing again; the first line with both halves it takes, whatever its state says, as the
-/// register's `sign_in_takes_another_code` holds of 2.1.289. A line typed before it asks is
+/// register's `sign_in_takes_another_code` holds of 2.1.335. A line typed before it asks is
 /// read once it does.
 #[test]
 fn claude_code_refuses_a_code_without_both_halves_and_reads_another() {

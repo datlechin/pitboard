@@ -34,7 +34,8 @@ use pitboard_core::switch::WaitStep;
 const PROMPT: &str = "Paste code here if prompted > ";
 
 // `claude auth login`'s refusal of a code typed back (`sign_in_takes_another_code`).
-const REFUSED: &str = "Invalid code. Please make sure the full code was copied.\n";
+const REFUSED: &str =
+    "That doesn't look like the full code. Copy all of it, including the # in the middle.\n";
 
 /// An address Codex prints for a person to open.
 const CODEX_ADDRESS: &str = "https://auth.openai.com/oauth/authorize?state=x\n";
@@ -1267,7 +1268,7 @@ fn an_account_is_added_through_the_sheet_from_start_to_finish() {
     says(
         &mut model,
         id,
-        "Opening browser to sign in\u{2026}\nIf the browser didn't open, visit: \
+        "Opening browser to sign in\u{2026}\nIf the browser didn't open, visit:\n\
          https://claude.ai/oauth/authorize?fixture=1\n",
     );
     says(&mut model, id, PROMPT);

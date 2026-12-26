@@ -47,10 +47,16 @@ fn adoption_on(os: Os, behind: Option<&Behind>) -> Adoption {
 /// whole.
 const ASKS_FOR_A_CODE: &str = "Paste code";
 
-/// What `claude auth login` writes when it refuses a code typed back: the start of `Invalid
-/// code. Please make sure the full code was copied.`, which the register's
-/// `sign_in_takes_another_code` holds whole.
-const REFUSES_A_CODE: &str = "Invalid code";
+/// How each sentence `claude auth login` refuses a code typed back with starts: 2.1.289's one,
+/// then those of the builds since, which the register's `sign_in_takes_another_code` holds
+/// whole.
+const REFUSES_A_CODE: [&str; 5] = [
+    "Invalid code",
+    "That address only works in a browser",
+    "That's a web address, not the code",
+    "That looks like a verification code",
+    "That doesn't look like the full code",
+];
 
 impl Provider for Claude {
     fn id(&self) -> ProviderId {
@@ -271,7 +277,7 @@ impl Provider for Claude {
     // It prints no prompt again, so the refusal alone offers the field again
     // (`sign_in_takes_another_code`).
     fn refused_code(&self, since: &str) -> bool {
-        since.contains(REFUSES_A_CODE)
+        REFUSES_A_CODE.iter().any(|start| since.contains(start))
     }
 
     fn overridden_by(&self, ctx: &Context) -> Vec<String> {
@@ -460,20 +466,20 @@ mod tests {
         }
     }
 
-    /// The manual address 2.1.289 prints, with its values made up.
+    /// The manual address Claude Code prints, with its values made up.
     const ADDRESS: &str = "https://claude.com/cai/oauth/authorize?code=true\
         &client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code\
         &redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback\
         &scope=org%3Acreate_api_key+user%3Aprofile&code_challenge=c&code_challenge_method=S256\
         &state=s";
 
-    /// What `claude auth login` 2.1.289 writes before it opens the browser, piped, with the
-    /// address as its hyperlink helper wrote it: at the end of a line, and the prompt with no
+    /// What `claude auth login` 2.1.335 writes before it opens the browser, piped, with the
+    /// address as its hyperlink helper wrote it: on a line of its own, and the prompt with no
     /// newline after it.
     fn said(address: &str) -> String {
         format!(
             "Opening browser to sign in\u{2026}\n\
-             If the browser didn't open, visit: {address}\n\
+             If the browser didn't open, visit:\n{address}\n\
              Paste code here if prompted > "
         )
     }
@@ -487,38 +493,63 @@ mod tests {
         let read = Claude.read_sign_in(&said);
         assert_eq!(read.url.as_deref(), Some(ADDRESS));
         assert!(read.wants_code);
+        let on_one_line = said.replace("visit:\n", "visit: ");
+        assert_ne!(on_one_line, said, "as 2.1.309 wrote it");
+        assert_eq!(Claude.read_sign_in(&on_one_line), read);
 
         let opening = &said[..said.find('\n').expect("a first line")];
         assert_eq!(Claude.read_sign_in(opening), SignInView::default());
     }
 
-    /// A code typed back is refused by what the tool says after it: 2.1.289 writes its
+    /// A code typed back is refused by what the tool says after it: Claude Code writes its
     /// refusal to stderr and goes on reading. What it said before, its prompt among it, says
-    /// nothing of the code, and a refusal is read once all of it has come, in whatever
-    /// pieces.
+    /// nothing of the code, nor does what ends the sign-in, and a refusal is read once all of
+    /// it has come, in whatever pieces.
     #[test]
     fn a_code_is_refused_by_what_is_said_after_it() {
-        let refused = "Invalid code. Please make sure the full code was copied.\n";
-        assert!(Claude.refused_code(refused));
-        assert!(!Claude.refused_code(""));
-        assert!(!Claude.refused_code(&said(ADDRESS)));
-        assert!(!Claude.refused_code("Inval"));
-        assert!(Claude.refused_code(&["Inval", "id code. Please"].concat()));
+        // 2.1.289's one, then the four of 2.1.335
+        for refused in [
+            "Invalid code. Please make sure the full code was copied.\n",
+            "That address only works in a browser on this machine. Open the sign-in address \
+             shown above instead, and paste the code its last page shows.\n",
+            "That's a web address, not the code. If it's a sign-in link, open it in your \
+             browser. If the last page shows a code, paste it here.\n",
+            "That looks like a verification code. Enter it in your browser, on the page that \
+             asks for it. If a page then shows a longer code, paste it here.\n",
+            "That doesn't look like the full code. Copy all of it, including the # in the \
+             middle.\n",
+        ] {
+            assert!(Claude.refused_code(refused), "{refused}");
+            assert!(!Claude.refused_code(&refused[..5]), "{refused}");
+        }
+        for other in [
+            "",
+            &said(ADDRESS),
+            "Login successful.\n",
+            "Couldn't log in: Request failed with status code 400\n",
+        ] {
+            assert!(!Claude.refused_code(other), "{other}");
+        }
     }
 
-    /// What the register says 2.1.289 writes on refusing a code is read as a refusal, so a
-    /// build that words it otherwise is one the conformance run reports.
+    /// Each refusal the register holds is read as one, and each looked for but the older
+    /// builds' is held there, so a build that words one otherwise is one the conformance run
+    /// reports.
     #[test]
-    fn the_refusal_the_register_holds_is_read_as_one() {
+    fn the_refusals_the_register_holds_are_the_ones_looked_for() {
         let fact = crate::assumptions::named("sign_in_takes_another_code").expect("listed");
-        let written = fact
-            .probe
-            .iter()
-            .find(|probe| probe.contains("make sure the full code"))
-            .expect("the refusal is probed for");
-        let refusal = &written[written.find(REFUSES_A_CODE).expect("the refusal")..];
-        assert!(Claude.refused_code(refusal));
-        assert!(refusal.starts_with("Invalid code. Please make sure the full code was copied."));
+        let held: Vec<&str> = (fact.probe.iter().copied())
+            .filter(|probe| probe.starts_with("That"))
+            .collect();
+        assert_eq!(held.len(), 4);
+        for refusal in &held {
+            assert!(Claude.refused_code(refusal), "{refusal}");
+        }
+        let (older, now) = REFUSES_A_CODE.split_first().expect("some");
+        assert_eq!(*older, "Invalid code");
+        for start in now {
+            assert!(held.iter().any(|held| held.starts_with(start)), "{start}");
+        }
     }
 
     /// 2.1.289's hyperlink helper, which the address is printed through, writes it as an

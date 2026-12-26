@@ -3849,7 +3849,9 @@ fn a_sign_in_under_way_says_what_to_do_in_the_browser() {
     });
     model.give(Answer::SignInSaid {
         id,
-        text: "Invalid code. Please make sure the full code was copied.\n".into(),
+        text:
+            "That doesn't look like the full code. Copy all of it, including the # in the middle.\n"
+                .into(),
         step: None,
     });
     assert_eq!(

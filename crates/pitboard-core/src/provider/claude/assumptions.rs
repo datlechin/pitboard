@@ -196,12 +196,17 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     },
     // Read again in both Windows builds of 2.1.300, 2.1.303 and 2.1.309, where a line is read with
     // readline and trimmed, so one typed back with `\r\n` is one with `\n`.
-    read_from_2_1_309("sign_in_output"),
+    PerSystem {
+        name: "sign_in_output",
+        macos: Read("2.1.335"),
+        linux: Read("2.1.335"),
+        windows: Read("2.1.335"),
+    },
     PerSystem {
         name: "sign_in_takes_another_code",
-        macos: Read("2.1.289"),
-        linux: Read("2.1.289"),
-        windows: Read(WINDOWS_VERIFIED_AGAINST),
+        macos: Read("2.1.335"),
+        linux: Read("2.1.335"),
+        windows: Read("2.1.335"),
     },
     PerSystem {
         name: "project_settings_folder",
@@ -887,9 +892,10 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
     Assumption {
         name: "sign_in_output",
         fact: "`claude auth login` writes `Opening browser to sign in…`, then `If the browser \
-               didn't open, visit: <address>`, then `Paste code here if prompted > ` with no \
+               didn't open, visit:` and the address, then `Paste code here if prompted > ` with no \
                newline, all to stdout and before it opens the browser, and from then on reads \
-               a pasted `<code>#<state>` line from stdin. The address is the manual one: \
+               a pasted `<code>#<state>` line from stdin. The address is on a line of \
+               its own, and in 2.1.309 followed `visit:`. It is the manual one: \
                `https`, on claude.com for a claude.ai login and platform.claude.com for a \
                Console one, coming back to platform.claude.com's page that shows the code. The \
                browser it opens goes to another address, which comes back to the loopback. \
@@ -904,19 +910,20 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                `TERM_PROGRAM` is tmux 3.4 or later, or `TERM` contains kitty. A terminal \
                attached to a background session answers for the check instead, and \
                `auth login` has none. Only where its stdin is a terminal and the browser cannot \
-               come back to the loopback does it write `Sign in at: <address>` and `Paste code \
-               here > ` instead, and Pitboard's sign-in hands it a pipe",
+               come back to the loopback does it write `Sign in at:`, the address on the next \
+               line, and `Paste code here > ` instead, and Pitboard's sign-in hands it a pipe",
         read_from: "the `auth login` command's OAuth flow and `startOAuthFlow`, the authorize \
                     address builder and its constants, the hyperlink helper the address is \
                     printed through with `assumeSupport`, and the supports-hyperlinks check \
                     it asks",
-        // Read from 2.1.289, and again on 2026-10-23 from the four builds of 2.1.309.
-        verified_against: "2.1.309",
+        // Read from 2.1.289, on 2026-10-23 from the four builds of 2.1.309, and on 2026-12-26
+        // from those of 2.1.335.
+        verified_against: "2.1.335",
         depends: "provider::claude::engine's read_sign_in, provider::printed, which reads \
                   the hyperlink, and the address and code field the app's sign-in sheet \
                   offers",
         probe: &[
-            "If the browser didn't open, visit: ",
+            "If the browser didn't open, visit:",
             "Paste code here if prompted > ",
             r#"CLAUDE_AI_AUTHORIZE_URL:"https://"#,
             r#"CONSOLE_AUTHORIZE_URL:"https://"#,
@@ -933,28 +940,35 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
     Assumption {
         name: "sign_in_takes_another_code",
         fact: "`claude auth login` reads each line typed back while it waits, trims it and \
-               splits it at `#`. A line that is not `<code>#<state>` with both halves it \
-               refuses by writing `Invalid code. Please make sure the full code was copied.` \
-               and a newline to stderr, and it goes on reading in the same process, printing \
-               no prompt again, so another line can be typed back. The first line with both \
-               halves it takes, whatever its state half says. After that it still refuses a \
-               line without both halves, and ignores one with them; a code the token exchange \
-               then refuses ends the sign-in with `Login failed: ` on stderr and exit status 1",
+               splits it at `#`. It refuses a loopback address, any other web address, 4 to \
+               10 digits, and any other line that is not `<code>#<state>` with both halves, \
+               each with a sentence of its own and a newline on stderr, and it goes on reading \
+               in the same process. Piped, it prints no prompt again. 2.1.289 refused every \
+               such line with `Invalid code. Please make sure the full code was copied.` The \
+               first line with both halves it takes, whatever its state half says, and it \
+               ignores every line after that; a code the token exchange then refuses ends the \
+               sign-in with `Couldn't log in: ` on stderr and exit status 1",
         read_from: "the `auth login` command's handler for each line read from stdin, which \
-                    trims and splits the line and refuses it before it looks at whether a code \
-                    was taken, returns after the refusal and leaves the line reader open, and \
-                    the OAuth service's `waitForAuthorizationCode` and \
-                    `handleManualAuthCodeInput`, which takes a code only while its resolver is \
-                    set, hands on the code half alone and clears the resolver",
-        // Read on 2026-10-05 from the Windows arm64 build's sources and the macOS and Linux
-        // builds of 2.1.289, all of which hold every literal below; 2.1.110 holds none.
-        verified_against: "2.1.289",
+                    returns at once where a code was taken, the check it hands the line to, \
+                    which names what is wrong with it, the handler's write of that and its \
+                    return, which leaves the line reader open, and the OAuth service's \
+                    `waitForAuthorizationCode` and `handleManualAuthCodeInput`, which takes a \
+                    code only while its resolver is set and hands on the code half alone",
+        // Read from 2.1.289 on 2026-10-05, and on 2026-12-26 from the darwin-arm64, linux-x64,
+        // win32-x64 and win32-arm64 builds of 2.1.335, whose check is the same in each.
+        verified_against: "2.1.335",
         depends: "provider::claude::engine's refused_code, and the app model offering the \
                   code field again once Claude Code has refused a code",
         probe: &[
-            // The refusal, then the handler returning rather than ending the process.
-            "Invalid code. Please make sure the full code was copied.\n`);return}",
-            "if(this.manualAuthCodeResolver)this.authorizationCodeReceived=!0",
+            "That address only works in a browser on this machine. Open the sign-in address \
+             shown above instead, and paste the code its last page shows.",
+            "That's a web address, not the code. If it's a sign-in link, open it in your \
+             browser. If the last page shows a code, paste it here.",
+            "That looks like a verification code. Enter it in your browser, on the page that \
+             asks for it. If a page then shows a longer code, paste it here.",
+            "That doesn't look like the full code. Copy all of it, including the # in the \
+             middle.",
+            "tengu_oauth_manual_entry_refused",
         ],
         absent: &[],
     },

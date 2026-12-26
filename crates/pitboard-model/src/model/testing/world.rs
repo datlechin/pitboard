@@ -327,7 +327,7 @@ impl World {
 
     /// A stand-in for `claude`, the compiled one the tests start in place of every program,
     /// which this machine's core runs as `claude auth login` from now on. It writes what
-    /// 2.1.289 writes before it opens the browser, then reads each line typed back as the
+    /// 2.1.335 writes before it opens the browser, then reads each line typed back as the
     /// register's `sign_in_output` and `sign_in_takes_another_code` hold: one that is not
     /// `<code>#<state>` with both halves it refuses on stderr and reads on, and the first that
     /// is it takes, and ends signed in. It stores no login: `signed_in_privately` plants the
@@ -376,7 +376,7 @@ impl World {
         steps.extend([
             Step::Says("Opening browser to sign in\u{2026}\n".into()),
             Step::Says(
-                "If the browser didn't open, visit: \
+                "If the browser didn't open, visit:\n\
                  https://claude.com/cai/oauth/authorize?code=true&state=s\n"
                     .into(),
             ),
@@ -384,7 +384,7 @@ impl World {
             Step::ReadsCodes {
                 typed: stand_in.typed.clone(),
                 takes: "Login successful.\n".into(),
-                refuses: "Invalid code. Please make sure the full code was copied.\n".into(),
+                refuses: "That doesn't look like the full code. Copy all of it, including the # in the middle.\n".into(),
             },
         ]);
         let program = bin.join(format!("claude{}", std::env::consts::EXE_SUFFIX));

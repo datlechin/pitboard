@@ -45,8 +45,8 @@ Measured on 6 October 2026 on macOS 27.0, with `pitboard-ffi` built for
     with Try Again, where the Swift fixture listed claude/work under the notice. A service
     out of reach is held in oneTool instead, made so in its test.
   - The fixture's Claude Code refuses a line typed back without both halves of
-    `<code>#<state>`, with its own `Invalid code.` line, and reads another, as the register's
-    `sign_in_takes_another_code` holds of 2.1.289; the Swift fixture took any line. So a UI
+    `<code>#<state>`, with a sentence of its own, and reads another, as the register's
+    `sign_in_takes_another_code` holds of 2.1.335; the Swift fixture took any line. So a UI
     test types a code with its `#`, such as `fixture-code#state`, and one typed without
     meets the sheet saying the code was refused, with the field offered again.
   - A switch is logged as `use`, after the command, where the Swift fixture logged `switch`.
