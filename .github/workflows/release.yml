@@ -432,7 +432,7 @@ jobs:
           overwrite: true
       # Waits for the approval at SignPath, inside the job's two hours.
       - if: needs.guard.outputs.policy != ''
-        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -717,7 +717,7 @@ jobs:
           overwrite: true
       # Waits for the approval at SignPath, inside the job's two hours.
       - if: needs.guard.outputs.policy != ''
-        uses: signpath/github-action-submit-signing-request@f6d04783b4569d051e0c80105fe66e82819d0092 # v3.0
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
@@ -835,7 +835,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n '/^  Sparkle:$/,/^  [A-Za-z]/s/^    exactVersion: //p' apps/macos/project.yml)
           case $version in
-            2.10.1) pinned=1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27 ;;
+            2.11.1) pinned=d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98 ;;
             *)
               echo "apps/macos/project.yml pins Sparkle $version, and release.yml has no SHA-256 for its archive" >&2
               exit 1
@@ -1208,7 +1208,7 @@ jobs:
           overwrite: true
 
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-cyclonedx
       # One bill of materials per artefact, read out of the lockfile, so what is inside a
@@ -1378,7 +1378,7 @@ jobs:
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
       # An immutable release takes files only while a draft; softprops drafts only full releases.
       # GitHub makes each full release it publishes latest unless told otherwise.
-      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           body_path: ${{ runner.temp }}/notes.md
           make_latest: ${{ needs.guard.outputs.latest }}

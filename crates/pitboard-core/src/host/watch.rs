@@ -54,14 +54,12 @@ pub(crate) fn start(
         given: dir.to_path_buf(),
         names: names.to_vec(),
     };
-    let told = Arc::clone(&heard);
     let handler = move |event: notify::Result<notify::Event>| {
         if let Some(said) = folder.heard(event) {
-            told(said);
+            heard(said);
         }
     };
-    let watcher = super::os::watch::Watcher::on(dir, handler, move || heard(Heard::Ended))
-        .map_err(std::io::Error::other)?;
+    let watcher = super::os::watch::Watcher::on(dir, handler).map_err(std::io::Error::other)?;
     Ok(Watch { _watcher: watcher })
 }
 

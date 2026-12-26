@@ -87,7 +87,13 @@ pub(crate) fn agent(ctx: &Context) -> &Agent {
 pub(crate) fn made(ctx: &Context, resolver: impl ureq::unversioned::resolver::Resolver) -> Agent {
     // rustls's documented way to choose a crypto provider. Returns Err only when one is
     // already installed, which is exactly the state wanted.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    #[allow(
+        deprecated,
+        reason = "rustls 0.23.48 deprecates ring for having no post-quantum key exchange; \
+                  aws-lc-rs, which has one, is a C library every target would have to build"
+    )]
+    let ring = rustls::crypto::ring::default_provider();
+    let _ = ring.install_default();
     let mut config = Agent::config_builder()
         .proxy(ctx.proxy.for_ureq())
         .tls_config(
