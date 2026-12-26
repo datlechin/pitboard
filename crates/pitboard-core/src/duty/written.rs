@@ -275,13 +275,14 @@ mod tests {
         assert_eq!(settled(&mut written), Waited::Elapsed, "watched");
 
         for name in ["state.json", "usage.json"] {
-            let began = Instant::now();
             replaced(&dir, name);
+            // From here, since the write's own flushes take seconds on a busy disk.
+            let landed = Instant::now();
             assert_eq!(written.wait(PATIENCE), Waited::Written, "{name}");
             assert!(
-                began.elapsed() < look_every(),
+                landed.elapsed() < look_every(),
                 "{name} heard {:?} after it was written",
-                began.elapsed()
+                landed.elapsed()
             );
         }
     }
