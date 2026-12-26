@@ -65,6 +65,8 @@ Pitboard hands a login to `security` in hex on standard input, where `ps` cannot
 
 Past it, Pitboard passes the login as an argument, which another process running as you could read while the call lasts. A switch, a `--sign-in` enrolment or `pitboard stow` that does this says so. A renewal does not. `pitboard doctor` warns while Claude Code's login is that large.
 
+As read in 2.1.335, Claude Code can move what does not fit to a second keychain item instead. Pitboard leaves that item alone, and Claude Code goes on finding MCP server tokens there after a switch. Where the login itself is in it, Pitboard refuses with [`live_store_unsupported`](/reference/errors#claude-code-and-codex-files).
+
 With `PITBOARD_NO_ARGV=1`, Pitboard refuses such a write. It then parks no Codex account, and leaves a parked login that size unrenewed. Opened from Finder or at login, the app lacks your shell's `PITBOARD_NO_ARGV`. A renewal schedule installed while it is set keeps it.
 
 On Windows, no login goes on an argument line: Credential Manager takes a large login in up to 256 pieces, about 450 KB. A larger one stops a change with [`credential_too_large`](/reference/errors#parked-logins). `PITBOARD_NO_ARGV` changes nothing there, and `pitboard doctor` warns while it is set.

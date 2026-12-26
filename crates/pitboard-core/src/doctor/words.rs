@@ -502,6 +502,9 @@ pub(super) fn emptied(keys: &[&str]) -> String {
 pub(super) const SHAPE_CHANGED: &str =
     "The credential's shape changed. Do not switch accounts until this is understood.";
 
+pub(super) const LOGIN_MOVED: &str =
+    "Pitboard cannot switch from it. Change accounts with `/login` in Claude Code.";
+
 pub(super) const NOT_A_JSON_OBJECT: &str = "the stored login is not a JSON object";
 
 pub(super) fn oauth_not_an_object(keys: &[&str]) -> String {

@@ -125,7 +125,13 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     },
     PerSystem {
         name: "keychain_write_route",
-        macos: Read("2.1.309"),
+        macos: Read("2.1.335"),
+        linux: NO_KEYCHAIN_ON_LINUX,
+        windows: NO_KEYCHAIN_ON_WINDOWS,
+    },
+    PerSystem {
+        name: "keychain_overflow",
+        macos: Read("2.1.335"),
         linux: NO_KEYCHAIN_ON_LINUX,
         windows: NO_KEYCHAIN_ON_WINDOWS,
     },
@@ -616,21 +622,51 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
         name: "keychain_write_route",
         fact: "a write gives `security -i` the line `add-generic-password -U -a \"<account>\" \
                -s \"<service>\" -X \"<hex>\"` on stdin while that line is at most 4032 bytes, \
-               and the same command on the argument line above that; it never refuses or \
-               splits a login. The login goes as hex, two characters a byte, so stdin carries \
-               about 2 KB of it, and a larger one is on the argument line at every renewal. \
+               and the same command on the argument line above that, unless it splits the \
+               login (`keychain_overflow`). The login goes as hex, two characters a byte, so \
+               stdin carries about 2 KB of it, and a larger one that is not split is on the \
+               argument line at every renewal. \
                Each call has a 2 second timeout. A failed write is transient, and skips the \
                plaintext fallback, when it timed out or, from 2.1.281, when it \
                exited 36 after this process had seen the item; any other failure moves the \
                login to `.credentials.json`",
         read_from: "the keychain backend's update path and the fallback wrapper around it",
-        // Read again on 2026-10-23 from the darwin-arm64 build of 2.1.309.
-        verified_against: "2.1.309",
+        // Read again on 2026-12-26 from the darwin-arm64 build of 2.1.335.
+        verified_against: "2.1.335",
         depends: "host::macos::keychain::MAX_COMMAND_BYTES and the write path",
         probe: &[
-            "exceeds security -i stdin limit; using argv",
+            "the credentials exceed the security -i stdin limit; using argv",
             "primary_transient_skip_fallback",
             "keychain_locked_skip_fallback",
+        ],
+        absent: &[],
+    },
+    Assumption {
+        name: "keychain_overflow",
+        fact: "where the feature `tengu_sorted_hippo` is on, or the item was split before, a \
+               write past 4032 bytes moves what does not fit, sealed with AES-256-GCM, to a \
+               second item, `<service>-overflow-a` or `-b`, and leaves \
+               `keychainOverflow: {slot, key}` in the first. MCP servers' and plugins' logins \
+               go first, and reading merges those back whoever is signed in. The account's \
+               other grants go next, then `claudeAiOauth`, which moves only where the \
+               document also holds `enterpriseGateway` or an entry it does not know that \
+               names an organisation and an account. Where more than MCP servers' and \
+               plugins' logins moved, `keychainOverflow` also has `login`, `organizationUuid` \
+               and `member`, and the account's are merged back only while `login`, a hash of \
+               the `claudeAiOauth` left in the first item, matches. So a first item with \
+               `keychainOverflow.login` and no `claudeAiOauth` is not signed out. `key` opens \
+               the second item, and is a secret",
+        read_from: "the keychain backend's update and read paths, and the module that picks, \
+                    seals and merges the sections, in the darwin-arm64 build of 2.1.335, on \
+                    2026-12-26. Not measured: no split item was seen",
+        verified_against: "2.1.335",
+        depends: "document::moved and document::signed_out, and document::splice, which keeps \
+                  `keychainOverflow`",
+        probe: &[
+            "keychainOverflow",
+            "tengu_sorted_hippo",
+            "the credentials that have to stay in the item exceed the security -i stdin limit",
+            "keychain_overflow_lost",
         ],
         absent: &[],
     },
@@ -2692,6 +2728,7 @@ mod tests {
         );
         for name in [
             "keychain_write_route",
+            "keychain_overflow",
             "keychain_absence_codes",
             "no_keyring_off_macos",
             "headless_token_descriptor",

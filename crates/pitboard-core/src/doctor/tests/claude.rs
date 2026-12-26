@@ -967,6 +967,25 @@ fn a_signed_out_credential_is_said_to_be_one() {
     assert_eq!(check.detail, words::signed_out_keeps(&["mcpOAuth"]));
 }
 
+// It has no `claudeAiOauth` either, and somebody is signed in.
+#[test]
+fn a_login_in_the_second_keychain_item_is_not_said_to_be_signed_out() {
+    let mut facts = facts();
+    facts.credential = Ok(Some(serde_json::json!({
+        "keychainOverflow": {"slot": "a", "key": "a-key", "login": "0123456789abcdef"},
+    })));
+    let check = judge_credential(&facts);
+    assert_eq!(check.level, Level::Fail);
+    assert_eq!(check.detail, crate::provider::claude::document::MOVED);
+    assert_eq!(check.advice, words::LOGIN_MOVED);
+
+    facts.credential = Ok(Some(serde_json::json!({
+        "keychainOverflow": {"slot": "a", "key": "a-key"},
+    })));
+    let check = judge_credential(&facts);
+    assert_eq!(check.detail, words::signed_out_keeps(&["keychainOverflow"]));
+}
+
 // A switch refuses it as a shape it does not know, so it is no signed-out document.
 #[test]
 fn a_credential_that_is_not_an_object_is_a_failure() {

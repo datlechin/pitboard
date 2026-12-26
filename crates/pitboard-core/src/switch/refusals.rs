@@ -644,6 +644,51 @@ fn a_login_claude_code_emptied_is_replaced_without_asking() {
     assert_eq!(here.replaced_at, None, "no sign-in outside Pitboard did it");
 }
 
+// It read as nobody signed in, and the switch wrote over the only login, unparked
+// (`keychain_overflow`).
+#[test]
+fn a_login_claude_code_moved_to_its_second_keychain_item_is_never_written_over() {
+    let m = machine("overflow-login");
+    let left = serde_json::json!({
+        "enterpriseGateway": {"url": "https://gateway.test"},
+        "keychainOverflow": {
+            "slot": "a",
+            "key": "a-key",
+            "login": "0123456789abcdef",
+            "organizationUuid": "",
+            "member": "0123456789abcdef",
+        },
+    });
+    m.sign_in(&left);
+
+    let refused = switch(settled(&m), &m.key("there")).expect_err("refused");
+
+    assert_eq!(refused.code(), "live_store_unsupported", "{refused}");
+    assert_eq!(refused.exit_code(), 3);
+    assert!(!refused.to_string().contains("a-key"), "{refused}");
+    assert_eq!(m.live(), Some(left), "nothing is written");
+}
+
+// MCP servers' logins alone moved: Claude Code merges them back whoever is signed in.
+#[test]
+fn mcp_logins_in_the_second_keychain_item_stay_findable_after_a_switch() {
+    let m = machine("overflow-mcp");
+    let overflow = serde_json::json!({"slot": "b", "key": "a-key"});
+    let mut live = m.live().expect("a login");
+    live["keychainOverflow"] = overflow.clone();
+    m.sign_in(&live);
+
+    let (outcome, _) = switch(settled(&m), &m.key("there")).expect("a switch");
+
+    assert!(
+        matches!(&outcome, Outcome::Switched { to, .. } if to == "there"),
+        "{outcome:?}"
+    );
+    let live = m.live().expect("a login");
+    assert_eq!(live["claudeAiOauth"]["refreshToken"], "there-refresh");
+    assert_eq!(live["keychainOverflow"], overflow);
+}
+
 #[test]
 fn an_account_whose_login_claude_code_emptied_reads_as_in_use_and_refused() {
     let m = emptied_in_use("emptied-read");

@@ -17,8 +17,18 @@ pub(crate) const ACCOUNT_SCOPED: [&str; 6] = [
 
 // What `/logout` leaves: the account's keys deleted and the machine's, such as MCP tokens, kept.
 pub(crate) fn signed_out(document: &Value) -> bool {
-    document.is_object() && document.get("claudeAiOauth").is_none()
+    document.is_object() && document.get("claudeAiOauth").is_none() && !moved(document)
 }
+
+// Claude Code's login is in its second keychain item (`keychain_overflow`). It names the login
+// in what it leaves behind only where it moved more than MCP servers' logins and their like.
+pub(crate) fn moved(document: &Value) -> bool {
+    document.get("claudeAiOauth").is_none() && document["keychainOverflow"]["login"].is_string()
+}
+
+/// Why Pitboard acts on no login [`moved`] finds.
+pub(crate) const MOVED: &str =
+    "Claude Code keeps this login in a second keychain item, which Pitboard does not read";
 
 // What Claude Code leaves of a login Anthropic refused for good (`dead_login_is_emptied`). A
 // login that only lacks a token is another shape, which nothing says Claude Code left.
