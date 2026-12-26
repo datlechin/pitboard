@@ -408,7 +408,11 @@ mod tests {
     /// not there.
     #[test]
     fn each_keychain_fact_is_read_where_the_keychain_code_is() {
-        for name in ["keychain_write_route", "keychain_absence_codes"] {
+        for name in [
+            "keychain_write_route",
+            "keychain_overflow",
+            "keychain_absence_codes",
+        ] {
             assert_eq!(
                 read_on(ProviderId::Claude, name),
                 [Platform::MacOs],

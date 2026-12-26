@@ -381,6 +381,14 @@ pub(super) fn judge_credential(facts: &Facts) -> Check {
                     words::NOTHING_SIGNED_IN,
                 );
             }
+            if crate::provider::claude::document::moved(doc) {
+                return fail(
+                    "credential",
+                    "credential",
+                    crate::provider::claude::document::MOVED,
+                    words::LOGIN_MOVED,
+                );
+            }
             let changed =
                 |detail: String| fail("credential", "credential", detail, words::SHAPE_CHANGED);
             if !doc.is_object() {

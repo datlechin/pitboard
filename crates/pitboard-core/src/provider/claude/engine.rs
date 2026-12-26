@@ -335,6 +335,12 @@ impl Provider for Claude {
                 provider: ProviderId::Claude,
             });
         }
+        if document::moved(live) {
+            return Err(ProviderError::Unsupported {
+                provider: ProviderId::Claude,
+                reason: document::MOVED.into(),
+            });
+        }
         document::slice(live).map_err(|detail| ProviderError::ShapeUnexpected {
             provider: ProviderId::Claude,
             detail,
