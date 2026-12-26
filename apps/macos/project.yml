@@ -109,7 +109,7 @@ packages:
   # noticed.
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    exactVersion: 2.11.0
+    exactVersion: 2.11.1
 
 targets:
   Pitboard:

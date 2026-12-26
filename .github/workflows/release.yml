@@ -835,7 +835,7 @@ jobs:
           set -euo pipefail
           version=$(sed -n '/^  Sparkle:$/,/^  [A-Za-z]/s/^    exactVersion: //p' apps/macos/project.yml)
           case $version in
-            2.11.0) pinned=34940e60a4f8a0b1c3bcbb8a6ecc15a0708b55d0b667e9a3bfc732df354bb89e ;;
+            2.11.1) pinned=d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98 ;;
             *)
               echo "apps/macos/project.yml pins Sparkle $version, and release.yml has no SHA-256 for its archive" >&2
               exit 1
