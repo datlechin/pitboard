@@ -24,6 +24,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Anthropic refuses for good, and every switch from one stopped with `identity_unverifiable` and
   `Invalid request format`. A switch now replaces it without asking, and `pitboard status` and
   `pitboard doctor` say it no longer works (#520).
+- A switch parks everything a Claude Code account signs in to. The chat history token and an
+  organization's sign-in stayed behind for the next account, and the parked login lacked them.
 - An account whose ended login a switch replaced reads `nothing parked`. It read
   `login replaced outside Pitboard`, though Pitboard replaced it.
 - The sign-in sheet says when Claude Code refused a code, and takes another. Newer versions of
