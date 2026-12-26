@@ -7,31 +7,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
-
-- Pitboard reads and switches the Antigravity login `agy` uses since it moved to Google's unified
-  sign-in. It read and wrote the older login, which `agy` no longer reads, so usage was missing
-  and a switch changed nothing (#512).
-- Reading an Antigravity account's usage no longer opens Google's sign-in in the browser (#512).
-- Pitboard refuses an Antigravity login whose sign-in was not finished, which `agy` reads as
-  signed out, and `pitboard doctor` warns of one.
-- A switch refuses with `unread_login_not_parked` where it would write over an Antigravity login
-  that `agy` left behind and Pitboard has no copy of.
-- On macOS, a switch refuses with `live_store_unsupported` where Claude Code moved its login to a
-  second keychain item. Pitboard read that as nobody signed in, and wrote another login in without
-  keeping a copy of the one it replaced.
-- Pitboard switches away from a Claude Code login that has ended. Claude Code empties a login
-  Anthropic refuses for good, and every switch from one stopped with `identity_unverifiable` and
-  `Invalid request format`. A switch now replaces it without asking, and `pitboard status` and
-  `pitboard doctor` say it no longer works (#520).
-- A switch parks everything a Claude Code account signs in to. The chat history token and an
-  organization's sign-in stayed behind for the next account, and the parked login lacked them.
-- An account whose ended login a switch replaced reads `nothing parked`. It read
-  `login replaced outside Pitboard`, though Pitboard replaced it.
-- The sign-in sheet says when Claude Code refused a code, and takes another. Newer versions of
-  Claude Code refuse one in other words, so the sheet went on waiting.
-
-## [1.0.0] - 2026-12-04
+## [1.0.0] - 2026-12-27
 
 _On macOS, an update may take away a widget or control you placed, which then needs adding
 again._
@@ -72,6 +48,27 @@ again._
 
 ### Fixed
 
+- Pitboard reads and switches the Antigravity login `agy` uses since it moved to Google's unified
+  sign-in. It read and wrote the older login, which `agy` no longer reads, so usage was missing
+  and a switch changed nothing (#512).
+- Reading an Antigravity account's usage no longer opens Google's sign-in in the browser (#512).
+- Pitboard refuses an Antigravity login whose sign-in was not finished, which `agy` reads as
+  signed out, and `pitboard doctor` warns of one.
+- A switch refuses with `unread_login_not_parked` where it would write over an Antigravity login
+  that `agy` left behind and Pitboard has no copy of.
+- On macOS, a switch refuses with `live_store_unsupported` where Claude Code moved its login to a
+  second keychain item. Pitboard read that as nobody signed in, and wrote another login in without
+  keeping a copy of the one it replaced.
+- Pitboard switches away from a Claude Code login that has ended. Claude Code empties a login
+  Anthropic refuses for good, and every switch from one stopped with `identity_unverifiable` and
+  `Invalid request format`. A switch now replaces it without asking, and `pitboard status` and
+  `pitboard doctor` say it no longer works (#520).
+- A switch parks everything a Claude Code account signs in to. The chat history token and an
+  organization's sign-in stayed behind for the next account, and the parked login lacked them.
+- An account whose ended login a switch replaced reads `nothing parked`. It read
+  `login replaced outside Pitboard`, though Pitboard replaced it.
+- The sign-in sheet says when Claude Code refused a code, and takes another. Newer versions of
+  Claude Code refuse one in other words, so the sheet went on waiting.
 - Pitboard shows each of an Antigravity account's limits under the family of models it counts,
   so Gemini's limits and those of Claude and GPT no longer read as one.
 - Pitboard shows no reset time for an Antigravity limit nobody has used yet, where it said the
