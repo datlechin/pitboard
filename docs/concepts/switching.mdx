@@ -36,9 +36,12 @@ A Claude Desktop switch moves Claude's files instead, while Claude is closed: [W
 
 Where nothing is signed in to Claude Code or Codex, as on a new computer, a switch puts the incoming login in place and parks nothing. Where the tool has not made its folder yet, Pitboard makes it, private to you.
 
-Where Anthropic refuses for good the login Claude Code has in use, that login no longer works and cannot be parked. A switch then stops with `live_login_refused` and moves nothing. Once you agree, with **Replace** in the app or `pitboard use --yes`, it puts the incoming login in place of the refused one.
+Where Anthropic refuses for good the login Claude Code has in use, that login no longer works and cannot be parked. What a switch does depends on whether Claude Code has met the refusal itself:
 
-Both run under the same locks, journal and read-back as a switch. A write that does not hold stops with `install_failed` or `replace_failed`, and the incoming account keeps its parked login.
+- Claude Code empties a login it finds refused, read in 2.1.335. It holds no token to lose, so a switch puts the incoming login in its place.
+- A login that still holds its tokens stops the switch with `live_login_refused`, and nothing moves. Once you agree, with **Replace** in the app or `pitboard use --yes`, the switch puts the incoming login in its place.
+
+Each runs under the same locks, journal and read-back as a switch. A write that does not hold stops with `install_failed` or `replace_failed`, and the incoming account keeps its parked login.
 
 ## Open sessions
 

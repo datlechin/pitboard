@@ -17,6 +17,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   signed out, and `pitboard doctor` warns of one.
 - A switch refuses with `unread_login_not_parked` where it would write over an Antigravity login
   that `agy` left behind and Pitboard has no copy of.
+- Pitboard switches away from a Claude Code login that has ended. Claude Code empties a login
+  Anthropic refuses for good, and every switch from one stopped with `identity_unverifiable` and
+  `Invalid request format`. A switch now replaces it without asking, and `pitboard status` and
+  `pitboard doctor` say it no longer works (#520).
+- An account whose ended login a switch replaced reads `nothing parked`. It read
+  `login replaced outside Pitboard`, though Pitboard replaced it.
 
 ## [1.0.0] - 2026-12-04
 

@@ -475,6 +475,10 @@ pub(super) fn none_stored_since(in_use: &str, when: &str) -> String {
     format!("{in_use}, as Anthropic said {when}; no login is stored since")
 }
 
+pub(super) fn emptied_since(in_use: &str, when: &str) -> String {
+    format!("{in_use}, as Anthropic said {when} of a login Claude Code emptied since")
+}
+
 pub(super) fn as_anthropic_said(in_use: &str, when: &str) -> String {
     format!("{in_use}, as Anthropic said {when}")
 }
@@ -489,6 +493,10 @@ pub(super) fn none_stored(when: &str) -> String {
 
 pub(super) fn signed_out_keeps(keys: &[&str]) -> String {
     format!("signed out; the document keeps only {keys:?}")
+}
+
+pub(super) fn emptied(keys: &[&str]) -> String {
+    format!("no token: Claude Code emptied it once Anthropic refused it  ·  keys {keys:?}")
 }
 
 pub(super) const SHAPE_CHANGED: &str =
@@ -1928,6 +1936,10 @@ mod tests {
             "`here`, as Anthropic said at 09:00; no login is stored since"
         );
         assert_eq!(
+            emptied_since("`here`", "at 09:00"),
+            "`here`, as Anthropic said at 09:00 of a login Claude Code emptied since"
+        );
+        assert_eq!(
             as_anthropic_said("`here`", "at 09:00"),
             "`here`, as Anthropic said at 09:00"
         );
@@ -1947,6 +1959,11 @@ mod tests {
         assert_eq!(
             signed_out_keeps(&["mcpOAuth"]),
             "signed out; the document keeps only [\"mcpOAuth\"]"
+        );
+        assert_eq!(
+            emptied(&["claudeAiOauth"]),
+            "no token: Claude Code emptied it once Anthropic refused it  ·  keys \
+             [\"claudeAiOauth\"]"
         );
         assert_eq!(
             oauth_not_an_object(&["claudeAiOauth"]),

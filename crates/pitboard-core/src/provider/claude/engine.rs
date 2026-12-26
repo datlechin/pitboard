@@ -356,6 +356,10 @@ impl Provider for Claude {
         document::fingerprint_of(slice)
     }
 
+    fn emptied(&self, live: &Value) -> bool {
+        document::emptied(live)
+    }
+
     fn expiry(&self, slice: &Value) -> Expiry {
         let oauth = document::oauth_in(slice);
         // Claude Code records both in epoch milliseconds.

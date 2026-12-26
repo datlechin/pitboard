@@ -510,6 +510,14 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     },
     answers("account_refusals"),
     answers("token_refusals"),
+    // Read as bytes on 2026-12-26 from the darwin-arm64, linux-x64, win32-x64 and win32-arm64
+    // builds of 2.1.335.
+    PerSystem {
+        name: "dead_login_is_emptied",
+        macos: Read("2.1.335"),
+        linux: Read("2.1.335"),
+        windows: Read("2.1.335"),
+    },
     answers("validate_names_the_login"),
     answers("token_answer_names_the_login"),
     // Read as bytes on 2026-11-15 from the darwin-arm64, linux-x64, win32-x64 and win32-arm64
@@ -2246,10 +2254,15 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
                A 400 or 401 `invalid_grant` otherwise is a refresh token spent for good. \
                Descriptions it knows: `Refresh token expired`, `Refresh token not found or \
                invalid`, `No organization associated with this token`, `No account \
-               associated with this token`",
+               associated with this token`. A request the endpoint cannot take is answered \
+               400 in the envelope of `refusals_are_final`, `invalid_request_error` with \
+               `Invalid request format`, before the token is looked at: one whose \
+               `refresh_token` is empty is such a request, and says nothing of a login",
         read_from: "the refresh's error readers: the on-hold check, the dead-token check, the \
                     invalid-scope fallback and the descriptions its failure event names, and \
-                    the link check of the on-hold notice",
+                    the link check of the on-hold notice; the answer to an empty \
+                    `refresh_token` measured on 26 December 2026, with a made-up client id, \
+                    which a made-up refresh token got past to `Client with id <id> not found`",
         verified_against: "2.1.301",
         depends: "the Claude provider's renewal, which keeps a park of an account on hold and \
                   drops one only for `invalid_grant`",
@@ -2257,6 +2270,30 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
             "account_on_hold",
             "No organization associated with this token",
             "portal.anthropic.com",
+        ],
+        absent: &[],
+    },
+    Assumption {
+        name: "dead_login_is_emptied",
+        fact: "once a renewal is refused with `invalid_grant`, and not for an account on hold, \
+               Claude Code writes over the login it sent, where the store still holds that \
+               refresh token: `refreshToken` and `accessToken` become empty strings, \
+               `expiresAt` 0, and `loginEnded` `time_limit` where the login reached its end. \
+               Everything else stays, `refreshTokenExpiresAt`, the scopes and the plan in \
+               `claudeAiOauth` and the MCP logins beside it among them. Claude Code reads a \
+               login whose access token is empty as none, and asks for a sign-in",
+        read_from: "the refresh's error path, which calls the dead-token write, that write, and \
+                    the login reader, which takes a stored login only with an access token. The \
+                    darwin-arm64 build of 2.1.354 is bytecode: it holds the write's two event \
+                    names and `loginEnded`, and its code was not read. On 26 December 2026 a \
+                    person's switches from such a login were refused on 2.1.354 (#520)",
+        verified_against: "2.1.335",
+        depends: "document::fingerprint_of, which takes an empty refresh token for none, so no \
+                  renewal sends one, and the Claude provider's emptied, by which a switch \
+                  replaces such a login without asking and doctor says it has ended",
+        probe: &[
+            "tengu_oauth_refresh_token_marked_dead_invalid_grant",
+            "tengu_oauth_refresh_token_cleared_on_disk",
         ],
         absent: &[],
     },
@@ -2627,6 +2664,7 @@ mod tests {
                 "refusals_are_final",
                 "account_refusals",
                 "token_refusals",
+                "dead_login_is_emptied",
                 "validate_names_the_login",
                 "token_answer_names_the_login",
                 "refresh_token_end",

@@ -129,7 +129,7 @@ With nobody to ask, a refusal found only once the command runs shows only with `
 
 `pitboard spend-reset` asks before it spends a banked reset, which is not given back. It asks and takes `--yes` as these do, and with nobody to ask and no `--yes` it spends nothing and exits 2 with `confirmation_needed`.
 
-`pitboard use` asks only where Anthropic refuses the refresh token of Claude Code's login in use for good, before it puts the account's login in its place. It asks and takes `--yes` as these do. With nobody to ask and no `--yes`, it changes nothing and exits 1 with [`live_login_refused`](/reference/errors#switching).
+`pitboard use` asks only where Claude Code's login in use still holds a refresh token that Anthropic refuses for good, before it puts the account's login in its place. It asks and takes `--yes` as these do. With nobody to ask and no `--yes`, it changes nothing and exits 1 with [`live_login_refused`](/reference/errors#switching).
 
 ## Exit codes
 

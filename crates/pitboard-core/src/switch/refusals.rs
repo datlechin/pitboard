@@ -555,7 +555,9 @@ fn a_login_anthropic_refuses_for_good_is_replaced_once_agreed_to() {
     );
     let state = state::load(&m.ctx).expect("state");
     assert!(state.get(&m.key("there")).expect("there").parked.is_none());
-    assert!(state.get(&m.key("here")).expect("here").parked.is_none());
+    let here = state.get(&m.key("here")).expect("here");
+    assert!(here.parked.is_none());
+    assert_eq!(here.replaced_at, None, "no sign-in outside Pitboard did it");
     assert_eq!(
         state
             .account_in_use(ProviderId::Claude)
@@ -583,6 +585,125 @@ fn a_login_signed_in_since_the_refusal_is_parked_not_written_over() {
         Some(store::fingerprint("here-again")),
         "the login signed in since is parked"
     );
+}
+
+/// `here`'s login in use as Claude Code leaves it once Anthropic refuses its refresh token for
+/// good (`dead_login_is_emptied`), beside a server's MCP login. An empty refresh token sent is
+/// answered as Anthropic answers one (`token_refusals`).
+fn emptied_in_use(name: &str) -> harness::Rig {
+    let m = machine(name);
+    let mut emptied = harness::lapsed("here-dead");
+    emptied["claudeAiOauth"]["accessToken"] = serde_json::json!("");
+    emptied["claudeAiOauth"]["refreshToken"] = serde_json::json!("");
+    emptied["claudeAiOauth"]["expiresAt"] = serde_json::json!(0);
+    emptied["claudeAiOauth"]["loginEnded"] = serde_json::json!("time_limit");
+    emptied["mcpOAuth"] = serde_json::json!({"a-server": "token"});
+    m.sign_in(&emptied);
+    m.api.renew_trouble(
+        "",
+        Trouble::Answered(
+            400,
+            r#"{"type":"error","error":{"type":"invalid_request_error","message":"Invalid request format"}}"#,
+        ),
+    );
+    m
+}
+
+// Every switch from it refused with `identity_unverifiable` (#520).
+#[test]
+fn a_login_claude_code_emptied_is_replaced_without_asking() {
+    let m = emptied_in_use("emptied");
+
+    let (outcome, warnings) = switch(settled(&m), &m.key("there")).expect("a switch");
+
+    assert!(
+        matches!(&outcome, Outcome::Installed { to, .. } if to == "there"),
+        "{outcome:?}"
+    );
+    assert!(warnings.is_empty(), "{warnings:?}");
+    assert_eq!(
+        m.api.asked(),
+        [crate::api::scripted::Asked::Identity(
+            "access-there-refresh".into()
+        )],
+        "the emptied login has nothing to ask with"
+    );
+    let live = m.live().expect("a login");
+    assert_eq!(live["claudeAiOauth"]["refreshToken"], "there-refresh");
+    assert!(live["claudeAiOauth"].get("loginEnded").is_none(), "{live}");
+    assert_eq!(live["mcpOAuth"]["a-server"], "token");
+    let state = state::load(&m.ctx).expect("state");
+    assert_eq!(
+        state
+            .account_in_use(ProviderId::Claude)
+            .map(|a| a.label.as_str()),
+        Some("there")
+    );
+    let here = state.get(&m.key("here")).expect("here");
+    assert!(here.parked.is_none(), "nothing is parked for it");
+    assert_eq!(here.replaced_at, None, "no sign-in outside Pitboard did it");
+}
+
+#[test]
+fn an_account_whose_login_claude_code_emptied_reads_as_in_use_and_refused() {
+    let m = emptied_in_use("emptied-read");
+
+    let read = crate::service::Pitboard::new(m.ctx.clone())
+        .status(false)
+        .expect("a read");
+
+    let here = read
+        .value
+        .rows
+        .iter()
+        .find(|row| row.label.as_deref() == Some("here"))
+        .expect("here");
+    assert!(here.signed_in);
+    assert_eq!(here.stale, Some(crate::status::Stale::LoginRefused));
+}
+
+/// The login emptied is all a switch replaces without asking: one signed in since is left.
+#[test]
+fn a_login_signed_in_since_claude_code_emptied_one_is_not_written_over() {
+    let m = emptied_in_use("emptied-signed-in-since");
+    let state = state::load(&m.ctx).expect("state");
+    let tool = provider::document(ProviderId::Claude);
+    let live = live_store(&m.ctx, tool).expect("a store");
+    assert!(going_out(&m.ctx, &state, tool, &live, Going::Emptied).is_ok());
+
+    m.sign_in(&harness::lapsed("here-again"));
+
+    let refused = going_out(&m.ctx, &state, tool, &live, Going::Emptied).expect_err("changed");
+    assert_eq!(refused.code(), "signed_in_account_changed", "{refused:?}");
+}
+
+/// Killed before or after its write, the next change settles it with no request about the
+/// emptied login, which has nothing to ask with.
+#[test]
+fn a_replacement_of_an_emptied_login_killed_partway_is_settled_by_the_next_change() {
+    for (point, landed) in [
+        ("replace.journal_written", false),
+        ("replace.installed", true),
+    ] {
+        let m = emptied_in_use(&format!("emptied-killed-{landed}"));
+        let died = fault::killing(point, || switch(settled(&m), &m.key("there")).map(|_| ()));
+        assert_eq!(died.err().as_deref(), Some(point));
+
+        drop(settled(&m));
+
+        let there = crate::api::scripted::Asked::Identity("access-there-refresh".into());
+        let asked = m.api.asked();
+        assert!(asked.iter().all(|q| *q == there), "{point}: {asked:?}");
+        assert!(!journal::pending(&m.ctx), "{point}");
+        let state = state::load(&m.ctx).expect("state");
+        assert_eq!(
+            state.get(&m.key("there")).expect("there").parked.is_some(),
+            !landed,
+            "{point}"
+        );
+        let here = state.get(&m.key("here")).expect("here");
+        assert_eq!(here.replaced_at, None, "{point}");
+    }
 }
 
 /// Neither an account on hold, whose login comes back, nor an outage is a login to replace.
