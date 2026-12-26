@@ -707,6 +707,35 @@ fn a_renewed_login_is_not_a_warning() {
     assert_eq!(m.api.calls(), 0);
 }
 
+// The report of #520 gave the fingerprint of an empty refresh token and "0 days left", and said
+// the next `pitboard status` would ask whose the login is.
+#[test]
+fn a_login_claude_code_emptied_is_said_to_have_ended() {
+    use crate::switch::harness::{NOW, machine};
+    let m = machine("doctor-emptied");
+    m.sign_in(&json!({"claudeAiOauth": {
+        "accessToken": "",
+        "refreshToken": "",
+        "expiresAt": 0,
+        "refreshTokenExpiresAt": (NOW + 60) * 1000,
+        "loginEnded": "time_limit",
+    }}));
+
+    let checks = evaluate(&gather(&m.ctx));
+
+    let said = check(&checks, "credential");
+    assert_eq!(said.level, Level::Warn);
+    assert_eq!(said.detail, words::emptied(&["claudeAiOauth"]));
+    assert_eq!(said.advice, words::EXPIRED);
+    let said = check(&checks, "in_use");
+    assert_eq!(said.level, Level::Ok);
+    assert_eq!(
+        said.detail,
+        words::emptied_since("`here`", &time::moment(NOW, NOW))
+    );
+    assert_eq!(m.api.calls(), 0);
+}
+
 // As a sign-in leaves it, and another session starting on another login can.
 #[test]
 fn a_config_that_moved_since_is_a_warning() {

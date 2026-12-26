@@ -575,6 +575,17 @@ impl State {
         }
     }
 
+    /// [`State::identified`] for a login Pitboard itself put in the store. An account it
+    /// parked nothing for had a login that no longer worked, which no sign-in outside Pitboard
+    /// replaced.
+    pub(crate) fn installed(&mut self, which: ProviderId, found: InUse, at: i64) {
+        if let Some(replaced) = self.identified(which, found, at).replaced
+            && let Some(account) = self.accounts.iter_mut().find(|a| a.key() == replaced.key)
+        {
+            account.replaced_at = None;
+        }
+    }
+
     /// Whether another slot's record says `which` has `owner`'s login stored there, which a
     /// change in this slot leaves where it is.
     fn stored_in_another_slot(&self, which: ProviderId, owner: &Owner) -> bool {

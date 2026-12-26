@@ -188,7 +188,7 @@ Usage: pitboard use [OPTIONS] <LABEL>
 
 `use` parks the login the label's tool has stored and puts the account's parked login in its place. Where nothing is signed in to Claude Code or Codex, as before its first sign-in, it puts the account's login where the tool reads it and parks nothing.
 
-A Claude Code login whose refresh token Anthropic refuses for good no longer works, and cannot be parked. `use` says why, and asks before it puts the account's login in its place, which loses nothing. `use` never asks about a login Anthropic will not name, an account on hold, or when Anthropic cannot be reached.
+A Claude Code login whose refresh token Anthropic refuses for good no longer works, and cannot be parked. `use` says why, and asks before it puts the account's login in its place, which loses nothing. It replaces a login [Claude Code has emptied](/concepts/switching#switches-that-park-nothing) without asking. `use` never asks about a login Anthropic will not name, an account on hold, or when Anthropic cannot be reached.
 
 | Tool | Before a switch |
 | --- | --- |

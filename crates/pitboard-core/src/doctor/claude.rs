@@ -336,6 +336,12 @@ pub(super) fn judge_in_use(facts: &Facts, moment: &dyn Fn(i64, i64) -> String) -
     }
     // `Some(None)` where none is stored, and `None` where the store or its shape cannot be read.
     let claude_code = crate::provider::claude_code();
+    if let Ok(Some(document)) = &facts.credential
+        && last.owner.is_some()
+        && claude_code.emptied(document)
+    {
+        return Some(ok(code, name, words::emptied_since(&in_use, &when)));
+    }
     let stored = match &facts.credential {
         Ok(Some(document)) if crate::provider::claude::document::signed_out(document) => Some(None),
         Ok(Some(document)) => claude_code
@@ -383,9 +389,18 @@ pub(super) fn judge_credential(facts: &Facts) -> Check {
             let Some(oauth) = doc.get("claudeAiOauth").and_then(Value::as_object) else {
                 return changed(words::oauth_not_an_object(&keys));
             };
+            if crate::provider::claude_code().emptied(doc) {
+                return warn(
+                    "credential",
+                    "credential",
+                    words::emptied(&keys),
+                    words::EXPIRED,
+                );
+            }
             let fingerprint = oauth
                 .get("refreshToken")
                 .and_then(Value::as_str)
+                .filter(|token| !token.is_empty())
                 .map_or_else(|| words::NO_TOKEN.into(), store::fingerprint);
             let Some(at) = crate::provider::claude_code()
                 .expiry(doc)

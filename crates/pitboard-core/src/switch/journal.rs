@@ -229,7 +229,11 @@ fn apply(state: &mut State, journal: &Journal, repair: Repair, seen: Seen, at: i
                 known_at: at,
                 named: seen.named,
             };
-            state.identified(journal.provider, installed, at);
+            if journal.replaces() {
+                state.installed(journal.provider, installed, at);
+            } else {
+                state.identified(journal.provider, installed, at);
+            }
             state.discard(&journal.incoming_service, ParkKind::Vault);
         }
         // The destination was forgotten since, whichever account holds its label now, and an

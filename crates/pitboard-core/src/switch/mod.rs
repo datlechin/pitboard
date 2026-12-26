@@ -312,7 +312,8 @@ fn read_live(
 }
 
 // The bytes stored now, where they are what `going` says: the refused login, which still
-// nobody can tell whose it is, so a sign-in since is never taken for it, or no account's login.
+// nobody can tell whose it is, so a sign-in since is never taken for it, one its tool emptied,
+// or no account's login.
 fn going_out(
     ctx: &Context,
     state: &State,
@@ -328,6 +329,13 @@ fn going_out(
                 Ok(Some(_)) => Err(Error::SignedInAccountChanged),
                 Err(error) => Err(unidentified(ctx, tool.id(), error)),
             }
+        }
+        Going::Emptied => {
+            let (raw, emptied) = read_live(ctx, tool, live)?;
+            if !tool.emptied(&emptied) {
+                return Err(Error::SignedInAccountChanged);
+            }
+            Ok(Some(raw))
         }
         Going::Nothing => match read_stored(tool, live)? {
             Some(_) => Err(Error::SignedInAccountChanged),
@@ -364,7 +372,8 @@ pub(crate) fn replace(settled: Settled, key: &Key) -> Result<(Outcome, Vec<Warni
     switch_as(settled, key, OnRefusal::Replace)
 }
 
-/// What a switch does where the login in use is one its service refuses for good.
+/// What a switch does where the login in use is one its service refuses for good. One its tool
+/// emptied is replaced either way.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum OnRefusal {
     /// Refuses, saying the switch would put the account's login in its place.
@@ -420,7 +429,11 @@ fn switch_as(settled: Settled, key: &Key, refused: OnRefusal) -> Result<(Outcome
                 return Err(error);
             };
             restorable(&ctx, &state, key, &target)?;
+            let emptied = read_stored(tool, &live_store(&ctx, tool)?)?
+                .is_some_and(|(_, stored)| tool.emptied(&stored));
             return match refused {
+                // Nothing is lost by replacing it, so nobody is asked.
+                _ if emptied => put_in(state, &ctx, permit, tool, key, &target, Going::Emptied),
                 OnRefusal::Ask => Err(Error::LiveLoginRefused {
                     tool: key.provider,
                     label: state.typed(key),
@@ -495,6 +508,8 @@ fn restorable(ctx: &Context, state: &State, key: &Key, target: &Account) -> Resu
 enum Going {
     // A login whose refresh token its service refuses for good, which no longer works.
     Refused,
+    // One its tool emptied once its service refused it for good, which holds no token.
+    Emptied,
     // No account's login: a tool never signed in, or signed out whatever its own record names.
     Nothing,
 }
@@ -513,7 +528,7 @@ fn put_in(
     let which = key.provider;
     let to = state.typed(key);
     let from = match going {
-        Going::Refused => format!("{}'s refused login", which.name()),
+        Going::Refused | Going::Emptied => format!("{}'s refused login", which.name()),
         Going::Nothing => format!("{} signed in to nobody", which.name()),
     };
     let held = restorable(ctx, &state, key, target)?;
@@ -566,7 +581,7 @@ fn put_in(
     // The park going in is kept until the slot is seen to hold it, so a write that did not
     // land loses nothing; only a slot nobody can read keeps the record, for the next change.
     let failed = |detail: String| match going {
-        Going::Refused => Error::ReplaceFailed {
+        Going::Refused | Going::Emptied => Error::ReplaceFailed {
             tool: which,
             label: to.clone(),
             detail,
@@ -624,7 +639,7 @@ fn put_in(
 
     state.discard(&held.service, ParkKind::Vault);
     let named = tool.own_record(ctx);
-    state.identified(
+    state.installed(
         which,
         InUse {
             owner: Some(target.owner()),
@@ -652,7 +667,7 @@ fn put_in(
     // A session that started with no login keeps none, which no warning about a login says.
     let still_running = match going {
         Going::Nothing => None,
-        Going::Refused => still_running(which, &from, still_holding(ctx, which)),
+        Going::Refused | Going::Emptied => still_running(which, &from, still_holding(ctx, which)),
     };
     let warnings = on_the_command_line
         .into_iter()

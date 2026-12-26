@@ -20,6 +20,13 @@ pub(crate) fn signed_out(document: &Value) -> bool {
     document.is_object() && document.get("claudeAiOauth").is_none()
 }
 
+// What Claude Code leaves of a login Anthropic refused for good (`dead_login_is_emptied`). A
+// login that only lacks a token is another shape, which nothing says Claude Code left.
+pub(crate) fn emptied(document: &Value) -> bool {
+    let oauth = &document["claudeAiOauth"];
+    oauth["refreshToken"] == "" && oauth["accessToken"] == ""
+}
+
 // What a park holds: `claudeAiOauth` and the rest of ACCOUNT_SCOPED, so an account comes back
 // with every key it left with. Its size is measured in `account_scoped_keys`.
 pub(crate) fn slice(document: &Value) -> Result<Value, String> {
@@ -71,11 +78,13 @@ pub(crate) fn oauth_in(document: &Value) -> &Value {
     document.get("claudeAiOauth").unwrap_or(document)
 }
 
-/// A non-secret handle on the refresh token, or nothing where there is none.
+/// A non-secret handle on the refresh token, or nothing where there is none, as in a login
+/// Claude Code emptied (`dead_login_is_emptied`).
 pub(crate) fn fingerprint_of(document: &Value) -> String {
     oauth_in(document)
         .get("refreshToken")
         .and_then(Value::as_str)
+        .filter(|token| !token.is_empty())
         .map(store::fingerprint)
         .unwrap_or_default()
 }
@@ -396,7 +405,31 @@ mod tests {
     }
 
     #[test]
+    fn only_a_login_whose_two_tokens_are_empty_strings_is_emptied() {
+        let holds = |oauth: Value| emptied(&json!({ "claudeAiOauth": oauth }));
+        assert!(holds(
+            json!({"accessToken": "", "refreshToken": "", "expiresAt": 0})
+        ));
+        for other in [
+            json!({"accessToken": "a", "refreshToken": ""}),
+            json!({"accessToken": "", "refreshToken": "r"}),
+            json!({"accessToken": ""}),
+            json!({}),
+            json!(null),
+            json!("a string"),
+        ] {
+            assert!(!holds(other.clone()), "{other}");
+        }
+        assert!(!emptied(&json!({"mcpOAuth": {}})), "what `/logout` leaves");
+        assert!(!emptied(&json!(["claudeAiOauth"])));
+    }
+
+    #[test]
     fn a_credential_with_no_refresh_token_fingerprints_to_nothing_rather_than_panicking() {
         assert_eq!(fingerprint_of(&json!({"accessToken": "a"})), "");
+        assert_eq!(
+            fingerprint_of(&json!({"accessToken": "", "refreshToken": ""})),
+            ""
+        );
     }
 }

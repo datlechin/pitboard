@@ -793,8 +793,15 @@ pub(crate) trait Provider: Send + Sync + std::fmt::Debug {
     /// A short, non-secret handle on the refresh token inside a slice.
     ///
     /// Two slices with the same handle hold the same refresh chain. It is what lets an
-    /// interrupted switch work out which side landed without asking anybody.
+    /// interrupted switch work out which side landed without asking anybody. Empty where the
+    /// slice holds no refresh token.
     fn fingerprint(&self, slice: &Value) -> String;
+
+    /// Whether the tool itself emptied the login in `live` once its service refused it for
+    /// good, so it holds no token left to lose.
+    fn emptied(&self, _live: &Value) -> bool {
+        false
+    }
 
     /// When a slice stops being askable and stops being restorable.
     fn expiry(&self, slice: &Value) -> Expiry;
