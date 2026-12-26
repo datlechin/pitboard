@@ -1462,7 +1462,7 @@ jobs:
     # what each takes from apt: WebKit's 117 MB from Ubuntu's mirror ran out the job's 17 minutes
     # in run 40543539968. As the runner's user, who owns the checkout.
     container:
-      image: mcr.microsoft.com/playwright:v1.64.1-noble@sha256:2f05f8a734509a7b3f26a912639488ee08f58a7b292d14d62271bcff9038768f
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --user 1001
     # the test step's fifteen minutes, and seven for the image and the steps before it
     timeout-minutes: 22
