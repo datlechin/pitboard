@@ -48,7 +48,7 @@ pub(crate) const AGY_ADDRESS: &str = "https://accounts.google.com/o/oauth2/v2/au
 /// What Claude Code's sign-in writes, to stderr, for a line typed back that it refuses:
 /// the register's `sign_in_takes_another_code` holds it whole.
 pub(crate) const CLAUDE_REFUSES: &str =
-    "Invalid code. Please make sure the full code was copied.\n";
+    "That doesn't look like the full code. Copy all of it, including the # in the middle.\n";
 
 /// Claude Code's headless warm-up on a fixture's machine, which starts no program.
 // It prints what print mode prints for an answered request (`headless_result`), and starts the
@@ -177,7 +177,7 @@ fn play(
     let printed = match Tool::from(person.tool) {
         Tool::Claude => vec![
             "Opening browser to sign in\u{2026}\n".to_owned(),
-            format!("If the browser didn't open, visit: {CLAUDE_ADDRESS}\n"),
+            format!("If the browser didn't open, visit:\n{CLAUDE_ADDRESS}\n"),
             "Paste code here if prompted > ".to_owned(),
         ],
         Tool::Codex => vec![

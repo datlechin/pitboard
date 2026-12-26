@@ -23,6 +23,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `pitboard doctor` say it no longer works (#520).
 - An account whose ended login a switch replaced reads `nothing parked`. It read
   `login replaced outside Pitboard`, though Pitboard replaced it.
+- The sign-in sheet says when Claude Code refused a code, and takes another. Newer versions of
+  Claude Code refuse one in other words, so the sheet went on waiting.
 
 ## [1.0.0] - 2026-12-04
 
