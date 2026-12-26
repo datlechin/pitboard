@@ -197,7 +197,7 @@ struct Fed {
     _feed: Rc<WidgetFeed>,
     // each widget revision the store took, in order, the one it was made with first
     revisions: Rc<RefCell<Vec<u64>>>,
-    _listening: glib::JoinHandle<()>,
+    listening: glib::JoinHandle<()>,
     _scratch: tempfile::TempDir,
 }
 
@@ -236,7 +236,7 @@ impl Fed {
             shown,
             _feed: feed,
             revisions,
-            _listening: listening,
+            listening,
             _scratch: scratch,
         }
     }
@@ -262,6 +262,9 @@ impl Fed {
 impl Drop for Fed {
     fn drop(&mut self) {
         self.model.shutdown();
+        // Let go, the task would stay on the test's main context, whose last reference can be
+        // GDBus's own thread's, and glib aborts where a local task is dropped on another thread.
+        self.listening.abort();
     }
 }
 
