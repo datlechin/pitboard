@@ -147,9 +147,9 @@ pub(crate) const PER_SYSTEM: &[PerSystem] = &[
     everywhere("logout_skips_the_lock", VERIFIED_AGAINST),
     PerSystem {
         name: "account_scoped_keys",
-        macos: Read("2.1.303"),
-        linux: Read("2.1.303"),
-        windows: Read("2.1.303"),
+        macos: Read("2.1.335"),
+        linux: Read("2.1.335"),
+        windows: Read("2.1.335"),
     },
     PerSystem {
         name: "credential_cache",
@@ -726,18 +726,21 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
     },
     Assumption {
         name: "account_scoped_keys",
-        fact: "signing in again deletes claudeAiOauth, organizationUuid, trustedDeviceToken, \
+        fact: "signing in again deletes the twelve keys probed for below, and `/logout` clears \
+               the whole document but writes back `coworkRemoteDevice`, so those twelve belong \
+               to the account. 2.1.296 deleted five of them, and 2.1.303 seven: \
+               claudeAiOauth, organizationUuid, trustedDeviceToken, \
                trustedDeviceEnrolledAfterRefusalAtMs, enterpriseGateway, designOauth and \
-               cloudSessionsOauth, and `/logout` clears the whole document but writes back \
-               `coworkRemoteDevice`, so those seven belong to the account. 2.1.296 deleted \
-               five, without trustedDeviceEnrolledAfterRefusalAtMs and cloudSessionsOauth",
+               cloudSessionsOauth. hybridOauth is a sign-in to an organisation for its \
+               settings, which hybridGatewayAuth and hybridGatewayIdp are kept for, and can be \
+               stored with no claudeAiOauth beside it",
         read_from: "the re-login prune and the logout path, which also revokes \
-                    cloudSessionsOauth's refresh token, in the darwin-arm64, linux-x64, \
-                    win32-x64 and win32-arm64 builds of 2.1.303, read as bytes on 2026-10-20; \
-                    the win32-x64 builds of 2.1.300 to 2.1.302 prune the same seven. Measured on \
+                    cloudSessionsOauth's refresh token and chatHistoryOauth's access token, in \
+                    the darwin-arm64, linux-x64, win32-x64 and win32-arm64 builds of 2.1.335, \
+                    read as bytes on 2026-12-26: the prune is the same in each. Measured on \
                     one real account on 2026-09-22: its slice was 524 bytes, 506 of them the \
-                    OAuth block; one holding a device token was not measured",
-        verified_against: "2.1.303",
+                    OAuth block; one holding any other key was not measured",
+        verified_against: "2.1.335",
         depends: "document::ACCOUNT_SCOPED, and what a park holds",
         probe: &[
             "claudeAiOauth",
@@ -746,7 +749,12 @@ pub(crate) const ASSUMPTIONS: &[Assumption] = &[
             "trustedDeviceEnrolledAfterRefusalAtMs",
             "enterpriseGateway",
             "designOauth",
+            "chatHistoryOauth",
             "cloudSessionsOauth",
+            "cloudSessionsSignInEnded",
+            "hybridOauth",
+            "hybridGatewayAuth",
+            "hybridGatewayIdp",
         ],
         absent: &[],
     },

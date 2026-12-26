@@ -6,13 +6,18 @@ use crate::store;
 use serde_json::{Value, json};
 
 // Claude Code's sign-in prunes these with `claudeAiOauth` (account_scoped_keys).
-pub(crate) const ACCOUNT_SCOPED: [&str; 6] = [
+pub(crate) const ACCOUNT_SCOPED: [&str; 11] = [
     "organizationUuid",
     "trustedDeviceToken",
     "trustedDeviceEnrolledAfterRefusalAtMs",
     "enterpriseGateway",
     "designOauth",
+    "chatHistoryOauth",
     "cloudSessionsOauth",
+    "cloudSessionsSignInEnded",
+    "hybridOauth",
+    "hybridGatewayAuth",
+    "hybridGatewayIdp",
 ];
 
 // What `/logout` leaves: the account's keys deleted and the machine's, such as MCP tokens, kept.
@@ -173,6 +178,11 @@ mod tests {
             "designOauth": {"refreshToken": "design-of-a"},
             "trustedDeviceEnrolledAfterRefusalAtMs": 1_760_000_000_000_i64,
             "cloudSessionsOauth": {"refreshToken": "cloud-of-a"},
+            "chatHistoryOauth": {"accessToken": "history-of-a"},
+            "cloudSessionsSignInEnded": true,
+            "hybridOauth": {"refreshToken": "organisation-of-a"},
+            "hybridGatewayAuth": {"jwt": "gateway-of-a"},
+            "hybridGatewayIdp": {"bearer": "idp-of-a"},
             "mcpOAuth": {"a-server": "token"},
             "somethingOfThisMachine": true,
         });
@@ -186,6 +196,11 @@ mod tests {
                 "designOauth": {"refreshToken": "design-of-a"},
                 "trustedDeviceEnrolledAfterRefusalAtMs": 1_760_000_000_000_i64,
                 "cloudSessionsOauth": {"refreshToken": "cloud-of-a"},
+                "chatHistoryOauth": {"accessToken": "history-of-a"},
+                "cloudSessionsSignInEnded": true,
+                "hybridOauth": {"refreshToken": "organisation-of-a"},
+                "hybridGatewayAuth": {"jwt": "gateway-of-a"},
+                "hybridGatewayIdp": {"bearer": "idp-of-a"},
             }),
             "everything the account owns, and nothing the machine or another server owns"
         );
@@ -250,22 +265,30 @@ mod tests {
             "designOauth": {"refreshToken": "design-of-a"},
             "trustedDeviceEnrolledAfterRefusalAtMs": 1_760_000_000_000_i64,
             "cloudSessionsOauth": {"refreshToken": "cloud-of-a"},
+            "chatHistoryOauth": {"accessToken": "history-of-a"},
+            "cloudSessionsSignInEnded": true,
+            "hybridOauth": {"refreshToken": "organisation-of-a"},
+            "hybridGatewayAuth": {"jwt": "gateway-of-a"},
+            "hybridGatewayIdp": {"bearer": "idp-of-a"},
             "somethingOfThisMachine": true,
         });
         let after = splice(&before, &json!({"refreshToken": "new"})).expect("spliced");
         assert_eq!(after["claudeAiOauth"]["refreshToken"], "new");
         assert_eq!(after["somethingOfThisMachine"], true);
-        // What 2.1.303's sign-in prunes beside `claudeAiOauth` (account_scoped_keys).
-        for key in [
-            "organizationUuid",
-            "trustedDeviceToken",
-            "trustedDeviceEnrolledAfterRefusalAtMs",
-            "enterpriseGateway",
-            "designOauth",
-            "cloudSessionsOauth",
-        ] {
-            assert!(after.get(key).is_none(), "{key} was left behind");
-        }
+        assert_eq!(
+            after.as_object().map(serde_json::Map::len),
+            Some(2),
+            "nothing else is left: {after}"
+        );
+    }
+
+    /// What the register says a sign-in deletes is what a switch moves.
+    #[test]
+    fn the_accounts_keys_are_the_ones_the_register_holds() {
+        let fact = crate::assumptions::named("account_scoped_keys").expect("listed");
+        let mut moved = vec!["claudeAiOauth"];
+        moved.extend(ACCOUNT_SCOPED);
+        assert_eq!(fact.probe, moved);
     }
 
     fn on_plan(kind: Value, tier: Value) -> Value {
