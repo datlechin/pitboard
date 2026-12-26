@@ -1461,6 +1461,31 @@ test("the switch the hero's demo makes is where the page rests, and Reset comes 
   assert.deepEqual(model.get(), start());
 });
 
+test("a switch the hero's demo makes is never the visitor's to undo, not even while it is made", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const make of [
+    () => use("claude", "work", "app", false),
+    () => switchFromApp("claude", "work", "gnome", false),
+  ]) {
+    reset();
+    const seen: boolean[] = [];
+    const stop = model.subscribe((s) => seen.push(s.changed));
+    make();
+    t.mock.timers.tick(TAKES_MS.switch.gnome);
+    stop();
+    assert.equal(model.get().inUse.claude, "work");
+    assert.ok(seen.length > 1);
+    assert.ok(!seen.includes(true), "a figure would offer Reset, and the page would move");
+  }
+  // what the visitor changes while it runs is theirs still
+  reset();
+  switchFromApp("claude", "work", "gnome", false);
+  setShare(90);
+  t.mock.timers.tick(TAKES_MS.switch.gnome);
+  assert.equal(model.get().changed, true);
+  reset();
+});
+
 test("a simulated sign-in waits its 3 seconds, Claude Desktop's saving the account in use first, and can be cancelled", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   reset();

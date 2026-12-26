@@ -1014,7 +1014,8 @@ export type Outcome =
   | "parked_login_expired";
 
 // state.rs `switch`: a row's Switch, a menu's account, a notification's Switch, `pitboard use`.
-export function use(tool: Tool, label: string, caller: Caller = "app"): Outcome {
+// One the visitor did not make, as the hero's opening demo's, leaves them nothing to Reset.
+export function use(tool: Tool, label: string, caller: Caller = "app", visitors = true): Outcome {
   return change((s) => {
     const to = find(s, tool, label);
     if (!to) {
@@ -1032,7 +1033,7 @@ export function use(tool: Tool, label: string, caller: Caller = "app"): Outcome 
     switchTo(s, to, caller);
     afterChange(s);
     return "ok";
-  });
+  }, visitors);
 }
 
 // label.rs `check`: one word, with no tool's separator in it.
@@ -1487,21 +1488,22 @@ export const surfaces = (system: System) => ({ statusItem: system !== "gnome" })
 let token = 0;
 
 // The app's switch from a menu, the window's Switch or a notification's: the account reads
-// "Switching…" and the others are dimmed while it runs, then it is in use.
-export function switchFromApp(tool: Tool, label: string, system: System) {
+// "Switching…" and the others are dimmed while it runs, then it is in use. `visitors` is as `use`
+// has it.
+export function switchFromApp(tool: Tool, label: string, system: System, visitors = true) {
   const to = find(model.get(), tool, label);
   if (!to || model.get().switching) return;
   const mine = ++token;
   change((s) => {
     s.switching = { id: to.id, token: mine };
-  });
+  }, visitors);
   setTimeout(() => {
     if (model.get().switching?.token !== mine) return;
     change((s) => {
       s.switching = null;
     }, false);
     const now = model.get().accounts.find((a) => a.id === to.id);
-    if (now) use(now.tool, now.label);
+    if (now) use(now.tool, now.label, "app", visitors);
   }, TAKES_MS.switch[system]);
 }
 
