@@ -158,6 +158,11 @@ export async function handedOver(page: Page) {
   await expect(page.locator("html")).not.toHaveAttribute("data-demo", /^(start|move|hl|pick)$/, {
     timeout: 10_000,
   });
+  // GNOME's window takes a second past the pick to make it, and then its notice moves every Linux
+  // window's rows down, from under a press
+  await expect(
+    page.locator('#hero-gnome-window [data-part="switching"]:not([hidden])'),
+  ).toHaveCount(0);
 }
 
 // The attributes a live figure changes (plan 2.4, rule 2), and a style that only sets custom

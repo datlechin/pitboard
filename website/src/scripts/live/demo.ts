@@ -39,7 +39,7 @@ function pick() {
   const desk = shownDesk();
   if (phase === "playing" && desk && "switches" in desk)
     return (desk as HTMLElement & Switches).switches(() => settle());
-  use("claude", "work", "app");
+  use("claude", "work", "app", false);
   settle();
 }
 

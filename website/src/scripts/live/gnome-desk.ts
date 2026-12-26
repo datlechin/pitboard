@@ -23,7 +23,7 @@ class GnomeDesk extends LiveFigure implements Switches {
 
   // the demo's switch to work, made from the window's Switch, done once the window has made it
   switches(done: () => void) {
-    switchFromApp("claude", "work", "gnome");
+    switchFromApp("claude", "work", "gnome", false);
     const stop = model.subscribe((s) => {
       if (s.switching || s.inUse.claude !== "work") return;
       queueMicrotask(() => stop());

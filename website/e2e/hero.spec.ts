@@ -10,6 +10,7 @@ import {
   frames,
   handedOver,
   recordFrames,
+  systems,
   test,
   type System,
 } from "./fixtures.ts";
@@ -87,6 +88,33 @@ async function recordStates(page: Page, desk: "gnome" | "kde") {
 }
 const states = (page: Page) =>
   page.evaluate(() => (window as unknown as { states_: unknown[] }).states_);
+
+// Reset shown for the demo's own switch makes captions a line taller, for a moment too short to see
+// where it goes in the same task: the page moved under a press below the hero, and WebKit stopped a
+// scroll on its way.
+for (const system of systems)
+  test(`on ${system}, no figure offers Reset while the opening demo plays`, async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { resets_: typeof seen }).resets_ = seen;
+      new MutationObserver((changes) => {
+        for (const { target, oldValue } of changes)
+          // hidden again, so it was shown
+          if (oldValue === null && (target as Element).matches("[data-reset]"))
+            seen.push(document.documentElement.getAttribute("data-demo") ?? "over");
+      }).observe(document, { subtree: true, attributeFilter: ["hidden"], attributeOldValue: true });
+    });
+    await recordFrames(page);
+    await choose(page.context(), { system });
+    await page.goto("/");
+    await handedOver(page);
+    await expect(page.locator("html")).not.toHaveAttribute("data-demo", { timeout: 8000 });
+    expect((await frames(page)).map(({ demo }) => demo)).toContain("shut");
+    expect(await page.evaluate(() => (window as unknown as { resets_: string[] }).resets_)).toEqual(
+      [],
+    );
+    await expect(page.locator("[data-reset]:not([hidden])")).toHaveCount(0);
+  });
 
 test.describe("the opening demo", () => {
   test.skip(({ isMobile }) => isMobile, "the hero is below the fold on a phone");
