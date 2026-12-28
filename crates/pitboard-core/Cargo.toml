@@ -74,7 +74,7 @@ windows-sys = { workspace = true, features = [
 ] }
 # Task Scheduler's ITaskService is COM, which windows-sys does not wrap. The daily renewal's
 # task alone.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_System_Com",
     "Win32_System_Ole",
