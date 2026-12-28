@@ -74,7 +74,7 @@ windows-sys = { workspace = true, features = [
 ] }
 # Task Scheduler's ITaskService is COM, and Launcher WinRT, which windows-sys does not wrap.
 # Used by the task subcommand and sparse's launch alone.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Foundation",
     "System",
     "Win32_Foundation",
